@@ -300,7 +300,7 @@
   function toast(text){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role','status'); document.body.appendChild(t); }
     t.textContent = text; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 6000); }
   async function sysNotify(title, text){
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (window.ssPushOn || !('Notification' in window) || Notification.permission !== 'granted') return;   // with push on, the server sends it
     const body = String(text).slice(0, 180);
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg){ await reg.showNotification(title, {body, icon:'icon-192.png', tag:'chat'}); return; } } catch(e){}
     try { new Notification(title, {body, icon:'icon-192.png'}); } catch(e){}

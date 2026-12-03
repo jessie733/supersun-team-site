@@ -177,7 +177,7 @@
   function toast(msg){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role','status'); document.body.appendChild(t); }
     t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000); }
   async function sysNotify(t){
-    if (!('Notification' in window) || Notification.permission!=='granted') return;
+    if (window.ssPushOn || !('Notification' in window) || Notification.permission!=='granted') return;   // with push on, the server sends it
     const title = 'New task from ' + (fromName(t) || 'a teammate'), body = t.text + (t.due ? ' (due ' + md(D(t.due)) + ')' : '');
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, {body, icon: 'icon-192.png', tag: 'task-' + t.id}); return; } } catch(e){}
     try { new Notification(title, {body, icon: 'icon-192.png'}); } catch(e){}
@@ -192,7 +192,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('#ntBar,#ntAsk,#tkGo,[data-tkseen],[data-tkdel]'); if (!b) return;
     if (b.id==='ntBar'){ V.view = 'me'; V.me = myPerson; V.mt = 'today'; V.day = ''; saveV(); renderMe(); const nf = $('newFor'); if (nf) nf.scrollIntoView({block:'start'}); return; }
-    if (b.id==='ntAsk'){ try { await Notification.requestPermission(); } catch(e){} renderMe(); return; }
+    if (b.id==='ntAsk'){ try { await Notification.requestPermission(); } catch(e){} if (window.ssPushSave) window.ssPushSave(true); renderMe(); return; }
     if (b.dataset.tkseen){ const s = {...seen(), [b.dataset.tkseen]: 1}; Object.keys(s).forEach(k => { if (!TASKS.some(t => t.id===k)) delete s[k]; });
       try { await saveProg({seen: s}); } catch(err){} updateBadge(); renderMe(); return; }
     if (b.dataset.tkdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove? Click again'; return; }

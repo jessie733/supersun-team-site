@@ -110,7 +110,8 @@
   document.addEventListener('ss:badges', drawTabs);
   // The number on the home-screen icon: new tasks plus unread messages.
   document.addEventListener('ss:badges', () => { const b = window.ssBadges || {}, n = (b.tasks || 0) + (b.chat || 0);
-    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){} });
+    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){}
+    try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ssBadge: n}); } catch(e){} });
 
   function meCard(){
     const mine = SEATS.filter(s => s.y27 && s.y27.exists && (s.y27.holders || []).some(h => h.name === myPerson));
@@ -128,7 +129,7 @@
   document.addEventListener('click', async e => {
     const c = e.target.closest('[data-mycareer]');
     if (c){ V.view = 'org'; saveV(); selSeat = c.dataset.mycareer; renderMe(); window.scrollTo(0, 0); return; }
-    if (e.target.closest('#ssSignOut')){ try { await SS.client.auth.signOut(); } catch(err){} location.reload(); }
+    if (e.target.closest('#ssSignOut')){ try { if (window.ssPushForget) await window.ssPushForget(); } catch(err){} try { await SS.client.auth.signOut(); } catch(err){} location.reload(); }
   });
   document.addEventListener('change', e => { if (e.target.id === 'meSel' && EDIT){ V.leadMe = e.target.value; saveV(); } });
 
@@ -199,4 +200,10 @@
   // Everyone lands on Today when the app opens.
   V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = '';
   renderMe();
+  // Opened from an alert: ?go=msgs or ?go=today (a fresh start), or a message from the background worker (app already open).
+  const go0 = new URLSearchParams(location.search).get('go');
+  if (go0){ history.replaceState(null, '', location.pathname);
+    if (go0 === 'msgs') (async () => { await claude.use('db'); for (let i = 0; i < 60 && !loginsReady; i++) await new Promise(r => setTimeout(r, 100)); setTimeout(() => go('msgs'), 50); })(); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+    const g = e.data && e.data.ssGo; if (g === 'msgs' || g === 'today') go(g); });
 })();
