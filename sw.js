@@ -3,6 +3,14 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
+// Always check for the newest app files (a quick "has it changed?" check, not a full download),
+// so a phone never keeps running an old version after an update.
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  if (r.method !== 'GET' || new URL(r.url).origin !== self.location.origin) return;
+  e.respondWith(fetch(r, {cache: 'no-cache'}).catch(() => fetch(r)));
+});
+
 // The icon number. The open app sends the true count; each push adds one until the app is opened.
 const BADGE = 'ss-badge';
 async function getCount(){ try { const r = await (await caches.open(BADGE)).match('count'); return r ? (+(await r.text()) || 0) : 0; } catch(e){ return 0; } }

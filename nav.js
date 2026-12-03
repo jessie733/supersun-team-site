@@ -3,6 +3,35 @@
 (() => {
   const css = document.createElement('style');
   css.textContent = `
+  /* ---- phone-friendly sizing (screens under 640px wide) ---- */
+  @media (max-width:640px){
+    /* iPhones zoom the page when a text box is under 16px. Keep them at 16px. */
+    body.ssnav input:not([type=checkbox]):not([type=radio]), body.ssnav select, body.ssnav textarea{font-size:16px!important}
+    /* Comfortable thumb targets */
+    body.ssnav main button:not(.link):not(.oc):not(.chrow):not([data-unfile]){min-height:40px}
+    body.ssnav main input:not([type=checkbox]):not([type=radio]):not([type=file]), body.ssnav main select{min-height:40px}
+    body.ssnav main button.link{padding:10px 6px;margin:-10px -6px}
+    body.ssnav main a.open{display:inline-block;padding:10px 8px;margin:-10px -8px}
+    body.ssnav .dnav button[data-day]{font-size:24px;min-width:44px;min-height:44px;padding:0;margin:0}
+    body.ssnav main input[type=checkbox]{min-width:22px;min-height:22px}
+    body.ssnav .oc{min-height:36px}
+    /* Forms (assign a goal, edit a goal or seat): one column so nothing runs past the card edge */
+    body.ssnav main .editor{grid-template-columns:minmax(0,1fr)!important}
+    body.ssnav main .editor > *{grid-column:1!important;min-width:0}
+    body.ssnav main .editor label :is(input,select,textarea){width:100%;max-width:100%;box-sizing:border-box}
+    /* Quarter pickers share the row evenly instead of running off the edge */
+    body.ssnav .seg:has([data-pq]){display:flex;width:100%}
+    body.ssnav .seg [data-pq]{flex:1;white-space:normal;line-height:1.15;padding:6px 4px;font-size:13px}
+    /* Goals timeline: name on top, a full-width Jan-Dec bar under it, instead of a wide sideways grid */
+    body.ssnav #gantt{min-width:0!important;grid-template-columns:minmax(0,1fr)!important}
+    body.ssnav #gantt .hd:not(.l){display:none}
+    body.ssnav #gantt .hd.l{position:static;border-right:0}
+    body.ssnav #gantt .hd.l::after{content:' - bars run Jan to Dec';font-weight:500;color:var(--muted)}
+    body.ssnav #gantt .nm{grid-column:1;position:static;border-right:0;border-bottom:0;padding-bottom:2px}
+    body.ssnav #gantt .cells{grid-column:1;min-height:26px;margin:0 10px 6px;border:1px solid var(--line);border-radius:6px}
+    body.ssnav #gantt .gdet{position:static;max-width:none}
+    body.ssnav #gantt + *, body.ssnav .scroll:has(> #gantt){overflow-x:visible}
+  }
   body.ssnav .viewbar .seg, body.ssnav .ss-who, body.ssnav #ntBar, body.ssnav #chatPill{display:none!important}
   body.ssnav .viewbar{margin:0}
   body.ssnav main.wrap > h1{font-size:20px;margin:0}
@@ -149,7 +178,7 @@
     sub.hidden = !subs;
     $('meWrap').hidden = !(t === 'lead' && s === 'person');
     const vm = document.querySelector('.vm'); if (vm) vm.style.display = (t === 'team' && s === 'score') ? '' : 'none';
-    const up = $('updated'); if (up) up.hidden = t !== 'team';
+    const up = $('updated'); if (up) up.hidden = !(t === 'team' && s === 'score');
     if (V.view === 'me' && t !== 'lead'){
       const mv = $('meView');
       mv.querySelectorAll(':scope > .mtabs, :scope > .planhd > h2').forEach(x => { x.hidden = true; });
@@ -196,6 +225,23 @@
   });
   const baseRM2 = renderMe;
   renderMe = function(){ const r = baseRM2(); if (V.view !== 'org') document.body.classList.remove('ssseat'); return r; };
+
+  // Phones keep the app open in the background for days. When it comes back to the front, check whether
+  // a newer version was published and, if so, reload (unless the person is in the middle of typing).
+  (() => {
+    const FILES = ['index.html', 'shim.js', 'employee.js', 'chat.js', 'nav.js', 'push.js'];
+    const stamp = () => Promise.all(FILES.map(f => fetch(f, {method: 'HEAD', cache: 'no-cache'})
+      .then(r => r.headers.get('etag') || r.headers.get('last-modified') || '').catch(() => ''))).then(a => a.every(Boolean) ? a.join('|') : '');
+    let first = '', hiddenAt = 0;
+    stamp().then(s => { first = s; });
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden){ hiddenAt = Date.now(); return; }
+      if (!first || Date.now() - hiddenAt < 60000) return;
+      const now = await stamp(), a = document.activeElement;
+      const typing = a && a.matches && a.matches('input,textarea') && a.value;
+      if (now && now !== first && !typing) location.reload();
+    });
+  })();
 
   // Everyone lands on Today when the app opens.
   V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = '';
