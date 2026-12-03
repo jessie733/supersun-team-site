@@ -1,0 +1,1659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Supersun">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Supersun Team</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a team board on the shop wall - common goal up top, scoreboard, then the year as a Gantt. */
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#152238; --muted:#5b6778; --line:#d9dee6; --navy:#1f3864;
+  --sun:#e8a317; --sec:#d6dce4; --tot:#eef0f3; --hi:#fff4d6;
+  --good:#2e7d32; --bad:#c62828; --warn:#b26a00;
+  --team:#5b9a3c; --systems:#3f6fc0; --mkt:#e07a2f; --money:#b8860b; --personal:#7a3fa8;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1520; --panel:#161e2b; --ink:#e6ebf2; --muted:#9aa6b8; --line:#2a3546; --navy:#8fb0e6;
+  --sun:#f2b33d; --sec:#232e3f; --tot:#1d2633; --hi:#3a3120; --good:#6cc070; --bad:#ef6b6b; --warn:#e0a040; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1520; --panel:#161e2b; --ink:#e6ebf2; --muted:#9aa6b8; --line:#2a3546; --navy:#8fb0e6;
+  --sun:#f2b33d; --sec:#232e3f; --tot:#1d2633; --hi:#3a3120; --good:#6cc070; --bad:#ef6b6b; --warn:#e0a040; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+.wrap{max-width:1400px;margin:0 auto;padding-block:18px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--f-display);font-weight:700;font-size:30px;margin:0;color:var(--navy);display:flex;gap:10px;align-items:center;text-wrap:balance}
+h1 svg{width:16px;height:26px;flex:none}
+h2{font-family:var(--f-display);font-weight:700;font-size:22px;margin:26px 0 8px;color:var(--navy)}
+.sub{color:var(--muted);margin:2px 0 0}
+.viewbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:14px 0 0}
+.vm{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:14px}
+.stmt{border-radius:12px;padding:20px 22px;min-width:0;border:1px solid var(--line)}
+.stmt.vision{background:var(--navy);color:var(--panel);border-color:var(--navy)}
+.stmt.how{background:var(--panel);border-left:6px solid var(--sun)}
+.stmt .k{font-size:12px;text-transform:uppercase;letter-spacing:1px;opacity:.8;font-weight:600}
+.stmt .h{font-family:var(--f-display);font-weight:700;font-size:15px;letter-spacing:.3px;margin-top:2px;opacity:.85}
+.stmt p{font-family:var(--f-display);font-weight:600;font-size:clamp(19px,2.1vw,24px);line-height:1.3;margin:10px 0 0;text-wrap:balance}
+.mine{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.gcard .t{font-weight:600;line-height:1.35}
+.moves{font-size:12px;color:var(--navy);font-weight:600}
+.empty{background:var(--panel);border:1px dashed var(--muted);border-radius:10px;padding:16px 18px;color:var(--muted);max-width:80ch}
+.wk{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:8px}
+.wk h3{font-family:var(--f-display);font-size:15px;margin:0 0 6px;color:var(--navy)}
+.wk li{margin:3px 0}
+.lband,.lane{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 10px 12px;margin-top:12px}
+.lbl{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700;margin:0 0 8px}
+.ladders{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 12px;align-items:start;grid-auto-flow:dense}
+@media (min-width:720px){.lane.wide{grid-column:span 2}}
+.rung.multi{flex-wrap:nowrap}.rung.multi .seat{flex:1 1 0;min-width:0}
+.ladders .lane{margin-top:12px}
+.rung{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:stretch}
+.rung .or{align-self:center;font-size:12px;color:var(--muted);font-style:italic}
+.up{text-align:center;color:var(--muted);font-size:12px;line-height:1;margin:6px 0}
+.seat{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:8px;padding:8px 10px;flex:1 1 150px;max-width:230px;text-align:left;cursor:pointer;box-shadow:0 1px 0 var(--line)}
+.seat:hover,.seat:focus-visible{border-color:var(--sun)}
+.seat.sel{outline:2px solid var(--sun);outline-offset:1px}
+.seat.g-field{border-top-color:var(--team)} .seat.g-office{border-top-color:var(--systems)} .seat.g-ldr{border-top-color:var(--sun)}
+.seat .who{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.seat .nm{font-size:12.5px;font-weight:600;background:var(--bg);border-radius:99px;padding:1px 8px}
+.seat .opn{font-size:12px;color:var(--muted);border:1px dashed var(--muted);border-radius:99px;padding:0 9px;min-width:44px;text-align:center}
+.seat .pay{font-size:12px;margin-top:6px;font-weight:600;color:var(--navy)}
+.seat .pay.tbd{font-weight:400;color:var(--muted);font-style:italic}
+.outrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+.outrow .lbl{margin:0 6px 0 0}
+.oc{font:inherit;font-size:12px;border:1px dashed var(--muted);background:var(--bg);color:var(--ink);border-radius:99px;padding:2px 9px;cursor:pointer}
+.oc.sel{border-color:var(--sun);border-style:solid}
+.linkb{font:inherit;background:none;border:0;padding:0;color:var(--navy);font-weight:700;text-decoration:underline;cursor:pointer}
+.seat .st{font-family:var(--f-display);font-weight:700;font-size:14.5px;line-height:1.2;color:var(--navy)}
+.seat .nt{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+.seatd{background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:14px 16px;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 18px}
+.seatd h3{font-family:var(--f-display);font-size:20px;margin:0;color:var(--navy);grid-column:1/-1}
+.seatd ul{margin:4px 0 0;padding-left:18px} .seatd li{margin:2px 0}
+.seatd .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+.olegend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.olegend i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.mv{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:14px}
+.mv .card p{font-size:15.5px;margin:6px 0 0;line-height:1.45;max-width:65ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.kpi .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.kpi .v{font-family:var(--f-display);font-weight:700;font-size:24px;font-variant-numeric:tabular-nums}
+.kpi .t{font-size:12.5px;color:var(--muted)}
+.mission{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--sun);border-radius:10px;padding:16px 18px}
+.mission .k{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.mission p{font-family:var(--f-display);font-weight:600;font-size:21px;line-height:1.3;margin:6px 0 0;max-width:70ch;text-wrap:balance}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card .k{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.card .big{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}
+.card .big small{font-size:17px;color:var(--muted);font-weight:600}
+.meter{height:10px;background:var(--tot);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.meter i{display:block;height:100%;background:var(--good)}
+.qrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:760px){.qrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.qt{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.qt .q{font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--navy)}
+.qt .v{font-family:var(--f-display);font-weight:700;font-size:24px;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.bad{color:var(--bad)} .pill.warn{color:var(--warn)} .pill.mute{color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted)}
+input[type=number],input[type=date],select,input[type=text],textarea{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%}
+input[type=number]{width:120px;text-align:right}
+button.act,button.ghost,button.danger{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 10px;border-radius:8px;cursor:pointer}
+button.act{background:var(--navy);color:var(--panel);border-color:var(--navy);font-weight:600}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button.link{font:inherit;font-size:12px;border:0;background:none;color:var(--navy);cursor:pointer;padding:0 2px;text-decoration:underline}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink);padding:6px 11px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel);font-weight:600}
+.gtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:3px 10px;border-radius:99px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.chips button[aria-pressed="false"]{opacity:.4}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.scroll{overflow:auto;max-width:100%;max-height:80vh;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.gantt{display:grid;min-width:1000px}
+.gantt .hd{font-family:var(--f-display);font-weight:600;font-size:13px;color:var(--navy);padding:4px 6px 6px;border-bottom:2px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;line-height:1.2}
+.gantt .hd small{display:block;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;min-height:13px}
+.gantt .hd.qb{border-left:2px solid var(--muted)}
+.gantt .hd.l{text-align:left;left:0;z-index:3;border-right:1px solid var(--line)}
+.gantt .qs{grid-column:1/-1;background:var(--sec);color:var(--navy);font-family:var(--f-display);font-weight:700;padding:6px 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.gantt .qs.top{background:var(--hi)}
+.gantt .nm{grid-column:1;padding:7px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);font-size:13px;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:start;background:var(--panel);position:sticky;left:0;z-index:1}
+.gantt .nm .meta{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.gantt .nm.task{padding-left:30px;font-size:12.5px;background:var(--bg)}
+.gantt .nm .t{white-space:normal;line-height:1.3;font-weight:500}
+.gantt .nm .t.ed{cursor:pointer} .gantt .nm .t.ed:hover{text-decoration:underline}
+.gantt .nm .t.ed:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.hasd{font-size:11px;font-weight:600;color:var(--navy);border:1px solid var(--line);border-radius:99px;padding:0 7px;margin-left:4px;white-space:nowrap;vertical-align:1px}
+.gdet{grid-column:1/-1;background:var(--panel);border:1px solid var(--sun);border-radius:10px;margin:4px 6px 10px;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 22px;min-width:0}
+.gdet h3{grid-column:1/-1;margin:0;font-family:var(--f-display);font-size:19px;color:var(--navy);text-wrap:balance}
+.gdet .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+.gdet p{margin:4px 0 0;max-width:70ch} .gdet ol,.gdet ul{margin:4px 0 0;padding-left:20px} .gdet li{margin:3px 0}
+.gdet .due{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px}
+.gdet .btns{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.gantt .gdet{position:sticky;left:6px;max-width:min(980px,calc(100vw - 56px))}
+.gcard details summary{cursor:pointer;font-weight:600;color:var(--navy);font-size:13.5px}
+.gcard details .gdet{margin:8px 0 0;border-color:var(--line)}
+.gantt .nm select{font-size:11.5px;padding:1px 3px;color:var(--muted)}
+.gantt .own{font-size:12px;color:var(--muted)}
+.gantt .row-alt{background:var(--bg)}
+.gantt .cells{grid-column:2/-1;position:relative;border-bottom:1px solid var(--line);display:grid;min-height:46px;background:var(--panel)}
+.gantt .cells.row-alt{background:var(--bg)}
+.gantt .cells span{border-left:1px solid var(--line)}
+.gantt .cells span.qb{border-left:2px solid var(--muted)}
+.gantt .cells i{position:absolute;top:50%;height:16px;margin-top:-8px;border-radius:8px;min-width:8px;overflow:hidden;opacity:.45}
+.gantt .cells i b{position:absolute;inset:0 auto 0 0;background:inherit;filter:brightness(.75)}
+.gantt .cells i.full{opacity:1}
+.gantt .cells u{position:absolute;top:50%;height:16px;margin-top:-8px;border-radius:8px;min-width:8px;text-decoration:none}
+.gantt .cells b.tk{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:4px;background:var(--navy);opacity:.85}
+.gantt .cells b.tk.done{opacity:.3}
+.gantt .addrow{grid-column:1/-1;padding:6px 8px 8px 30px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg)}
+.chip{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff;font-weight:600;white-space:nowrap}
+.lead{font-size:11px;padding:1px 7px;border-radius:99px;border:1px dashed var(--muted);color:var(--muted);white-space:nowrap}
+.editor{background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}
+.editor label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.editor .wide{grid-column:1/-1}
+.editor .wide input,.editor .wide textarea{width:100%}
+.editor .btns{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+.editor .row{flex-direction:row;align-items:center;gap:6px}
+.status{font-size:12.5px;color:var(--muted);margin:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:26px;height:10px;border-radius:5px;vertical-align:-1px;margin-right:5px;background:linear-gradient(90deg,var(--navy) 60%,color-mix(in srgb,var(--navy) 45%,transparent) 60%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#152238; --muted:#5b6778; --line:#d9dee6; --navy:#1f3864;
+  --sun:#e8a317; --blue:#dcebf8; --green:#e3f0dc; --orange:#fbe6d6; --sec:#d6dce4; --tot:#eef0f3; --hi:#fff4d6;
+  --good:#2e7d32; --bad:#c62828; --warn:#b26a00;
+  --team:#5b9a3c; --systems:#3f6fc0; --mkt:#e07a2f; --money:#b8860b; --personal:#7a3fa8;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1520; --panel:#161e2b; --ink:#e6ebf2; --muted:#9aa6b8; --line:#2a3546; --navy:#8fb0e6;
+  --sun:#f2b33d; --blue:#1b2b40; --green:#1c2e22; --orange:#36261b; --sec:#232e3f; --tot:#1d2633; --hi:#3a3120;
+  --good:#6cc070; --bad:#ef6b6b; --warn:#e0a040; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1520; --panel:#161e2b; --ink:#e6ebf2; --muted:#9aa6b8; --line:#2a3546; --navy:#8fb0e6;
+  --sun:#f2b33d; --blue:#1b2b40; --green:#1c2e22; --orange:#36261b; --sec:#232e3f; --tot:#1d2633; --hi:#3a3120;
+  --good:#6cc070; --bad:#ef6b6b; --warn:#e0a040; color-scheme:dark}
+#cashView .brand{display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap}
+#cashView .brand h1{font-family:var(--f-display);font-weight:700;font-size:24px;margin:0;letter-spacing:.2px;color:var(--navy);text-wrap:balance}
+#cashView .brand .bolt{width:14px;height:22px;flex:none;align-self:center}
+#cashView .brand small{color:var(--muted);font-size:12.5px}
+#cashView .ctrls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-left:auto}
+#cashView .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#cashView .seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink);padding:6px 11px;cursor:pointer}
+#cashView .seg button[aria-pressed="true"]{background:var(--navy);color:var(--panel);font-weight:600}
+#cashView .tog{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+#cashView button.ghost,#cashView button.act{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 10px;border-radius:8px;cursor:pointer}
+#cashView button.act{background:var(--navy);color:var(--panel);border-color:var(--navy);font-weight:600}
+#cashView button.link{font:inherit;font-size:12px;border:0;background:none;color:var(--navy);cursor:pointer;padding:0 2px;text-decoration:underline}
+#cashView button.danger{font:inherit;font-size:13px;border:1px solid var(--bad);background:var(--panel);color:var(--bad);padding:6px 10px;border-radius:8px;cursor:pointer}
+#cashView button:focus-visible,#cashView input:focus-visible,#cashView select:focus-visible,#cashView a:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+#cashView nav.tabs{display:flex;gap:4px;overflow-x:auto;border-top:1px solid var(--line)}
+#cashView nav.tabs a{font-family:var(--f-display);font-weight:600;font-size:16px;letter-spacing:.3px;color:var(--muted);text-decoration:none;padding:8px 12px;border-bottom:3px solid transparent;white-space:nowrap}
+#cashView nav.tabs a[aria-current="page"]{color:var(--navy);border-bottom-color:var(--sun)}
+#cashView h2{font-family:var(--f-display);font-weight:700;font-size:22px;margin:22px 0 8px;color:var(--navy)}
+#cashView h3{font-family:var(--f-display);font-weight:600;font-size:17px;margin:18px 0 6px}
+#cashView p.lede{color:var(--muted);max-width:80ch;margin:4px 0 12px}
+#cashView .goalbar{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:14px;align-items:stretch}
+@media (max-width:820px){#cashView .goalbar{grid-template-columns:minmax(0,1fr)}}
+#cashView .hero{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--sun);border-radius:10px;padding:14px 16px;min-width:0}
+#cashView .hero .k{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+#cashView .hero .big{font-family:var(--f-display);font-weight:700;font-size:40px;line-height:1.05;font-variant-numeric:tabular-nums}
+#cashView .hero .big small{font-size:20px;color:var(--muted);font-weight:600}
+#cashView .meter{height:10px;background:var(--tot);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+#cashView .meter i{display:block;height:100%;background:var(--good)}
+#cashView .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:12px}
+#cashView .tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+#cashView .tile .k{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+#cashView .tile .v{font-family:var(--f-display);font-weight:700;font-size:28px;font-variant-numeric:tabular-nums;margin-top:2px}
+#cashView .tile .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+#cashView .pill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+#cashView .pill.good{color:var(--good)}
+#cashView .pill.bad{color:var(--bad)}
+#cashView .pill.warn{color:var(--warn)}
+#cashView .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+#cashView .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media (max-width:900px){#cashView .grid2{grid-template-columns:minmax(0,1fr)}}
+#cashView .scroll{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#cashView table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+#cashView th,#cashView td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-size:13px}
+#cashView th{font-weight:600;background:var(--panel);position:sticky;top:0;z-index:1}
+#cashView td.l,#cashView th.l{text-align:left}
+#cashView .cf td:first-child,#cashView .cf th:first-child{position:sticky;left:0;z-index:2;background:inherit;text-align:left;max-width:360px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+#cashView .cf th:first-child{z-index:3;background:var(--panel)}
+#cashView .cf tr{background:var(--panel)}
+#cashView .cf tr.R{background:var(--blue)}
+#cashView .cf tr.V{background:var(--green)}
+#cashView .cf tr.O{background:var(--orange);color:var(--muted)}
+#cashView .cf tr.sec{background:var(--sec);font-weight:600;color:var(--navy);cursor:pointer}
+#cashView .cf tr.tot{background:var(--tot);font-weight:600}
+#cashView .cf tr.key{background:var(--tot);font-weight:700}
+#cashView .cf tr.key td{border-top:1px solid var(--muted)}
+#cashView .cf td.neg{color:var(--bad)}
+#cashView .cf th.wk{font-size:11.5px;color:var(--muted);font-weight:500}
+#cashView .cf th.wk b{display:block;color:var(--ink);font-weight:600}
+#cashView .cf input.av{width:96px;text-align:right;font:inherit;font-size:12.5px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);font-variant-numeric:tabular-nums}
+#cashView .cf td.proj{color:var(--muted);font-style:italic}
+#cashView .cf th.closed{background:var(--hi)}
+#cashView .cf th.wk label{display:flex;gap:4px;justify-content:center;align-items:center;font-size:11px;color:var(--navy);font-weight:600;margin-top:2px;cursor:pointer}
+#cashView .cf td.pos{color:var(--good)}
+#cashView .legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12.5px;color:var(--muted);margin:8px 0}
+#cashView .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
+#cashView input[type=number],#cashView input[type=date],#cashView select,#cashView input[type=text]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%}
+#cashView input[type=number]{width:104px;text-align:right}
+#cashView input.sm{width:72px}
+#cashView .team tr.off td{opacity:.5}
+#cashView .team tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--team)}
+#cashView .team tr.new td:first-child{box-shadow:inset 3px 0 0 var(--sun)}
+#cashView .note{font-size:12.5px;color:var(--muted)}
+#cashView .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px 18px}
+#cashView .form label{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
+#cashView .form label span{min-width:0}
+#cashView .solver{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+#cashView .solver .res{flex-basis:100%;font-size:13.5px}
+#cashView svg text{fill:var(--muted);font-family:var(--f-body);font-size:11px}
+#cashView .gtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0 10px}
+#cashView .chips{display:flex;flex-wrap:wrap;gap:6px}
+#cashView .chips button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:3px 10px;border-radius:99px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+#cashView .chips button[aria-pressed="false"]{opacity:.4}
+#cashView .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+#cashView .gantt{display:grid;min-width:1000px}
+#cashView .gantt .hd{font-family:var(--f-display);font-weight:600;font-size:13px;color:var(--navy);padding:4px 6px 6px;border-bottom:2px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;line-height:1.2}
+#cashView .gantt .hd small{display:block;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;min-height:13px}
+#cashView .gantt .hd.qb{border-left:2px solid var(--muted)}
+#cashView .gantt .hd.l{text-align:left;left:0;z-index:3;border-right:1px solid var(--line)}
+#cashView .gantt .qs{grid-column:1/-1;background:var(--sec);color:var(--navy);font-family:var(--f-display);font-weight:700;padding:6px 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+#cashView .gantt .qs.top{background:var(--hi)}
+#cashView .gantt .nm{grid-column:1;padding:7px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);font-size:13px;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:start;background:var(--panel);position:sticky;left:0;z-index:1}
+#cashView .gantt .nm .meta{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
+#cashView .gantt .nm.task{padding-left:30px;font-size:12.5px;background:var(--bg);grid-template-columns:auto minmax(0,1fr)}
+#cashView .gantt .nm .t{white-space:normal;cursor:pointer;line-height:1.3;font-weight:500}
+#cashView .gantt .nm .t:hover{text-decoration:underline}
+#cashView .gantt .nm select{font-size:11.5px;padding:1px 3px;color:var(--muted)}
+#cashView .gantt .cells{grid-column:2/-1;position:relative;border-bottom:1px solid var(--line);display:grid;min-height:46px;background:var(--panel)}
+#cashView .gantt .row-alt,#cashView .gantt .cells.row-alt{background:var(--bg)}
+#cashView .gantt .cells span{border-left:1px solid var(--line)}
+#cashView .gantt .cells span.qb{border-left:2px solid var(--muted)}
+#cashView .gantt .cells i{position:absolute;top:50%;height:16px;margin-top:-8px;border-radius:8px;min-width:8px}
+#cashView .gantt .cells i.done{opacity:.35}
+#cashView .gantt .cells i.link{outline:2px dashed var(--panel);outline-offset:-3px}
+#cashView .gantt .cells b.tk{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:4px;background:var(--navy);opacity:.85}
+#cashView .gantt .cells b.tk.done{opacity:.3}
+#cashView .gantt .addrow{grid-column:1/-1;padding:6px 8px 8px 28px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg)}
+#cashView .chip{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff;font-weight:600;white-space:nowrap}
+#cashView .editor{background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}
+#cashView .editor label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+#cashView .editor .wide{grid-column:1/-1}
+#cashView .editor .wide input{width:100%}
+#cashView .editor .btns{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+#cashView .status{font-size:12.5px;color:var(--muted);margin:4px 0}
+#cashView .ctrls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0 4px}
+#cashView nav.tabs{border-top:0;border-bottom:1px solid var(--line);margin-bottom:6px}
+#cashView nav.tabs button{font-family:var(--f-display);font-weight:600;font-size:16px;letter-spacing:.3px;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;cursor:pointer;white-space:nowrap}
+#cashView nav.tabs button[aria-current="page"]{color:var(--navy);border-bottom-color:var(--sun)}
+.execseg button{border-color:var(--sun)}
+
+[hidden]{display:none!important}
+.pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin-top:10px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.pcard h3{font-family:var(--f-display);font-size:18px;margin:0;color:var(--navy)}
+.pcard .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.prow{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.prow .tx{flex:1;min-width:0}
+.prow .due{white-space:nowrap;font-size:12.5px;color:var(--muted)}
+.prow .due.late{color:var(--bad);font-weight:600}
+.prow.isdone .tx b{text-decoration:line-through;color:var(--muted);font-weight:500}
+.prow input[type=checkbox]{margin-top:3px;width:16px;height:16px}
+.prow .tx b{font-weight:600}
+.planhd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:14px 0 4px}
+.planhd h2{margin:0}
+.sumbar{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.sumbar .meter{width:160px;margin:0}
+.who{background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:16px 18px;max-width:60ch;margin-top:14px}
+.who h2{margin-top:0}
+</style>
+<style>body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body)}</style>
+</head>
+<body>
+
+<main class="wrap">
+  <h1><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M8 0 0 13h5l-2 9 11-14H8z" fill="var(--sun)"/></svg>Supersun 2027: Our Goals</h1>
+  <p class="sub" id="updated">Loading the board...</p>
+
+  <div class="viewbar">
+    <div class="seg" role="group" aria-label="View"><button type="button" id="vTeam">Whole team</button><button type="button" id="vGoals">Goals</button><button type="button" id="vMe">My plan</button><button type="button" id="vOrg">Org chart</button></div>
+    <div class="seg execseg" role="group" aria-label="Leaders" id="execSeg" hidden><button type="button" id="vAll">Everyone's 90 days</button><button type="button" id="vCash">Cash plan</button></div>
+    <span id="meWrap" hidden><label class="note" for="meSel">I am</label> <select id="meSel"></select></span>
+  </div>
+
+  <section class="vm" aria-label="Vision and mission">
+    <div class="stmt vision"><div class="k">Our vision</div><div class="h">Where we're going</div><p id="mVision"></p></div>
+    <div class="stmt how"><div class="k">Our mission</div><div class="h">How we get there</div><p id="mMission"></p></div>
+  </section>
+
+  <div id="meView" hidden></div>
+  <div id="allView" hidden><div id="allTop"></div><div id="assignBox" class="editor" style="margin-top:12px"></div><p class="status" id="aStatus2"></p><div id="allList"></div><div id="loginList"></div></div>
+  <div id="orgView" hidden></div>
+  <div id="teamView">
+  <h2>Scoreboard</h2>
+  <div id="scoreEdit"></div>
+  <div class="score" id="score"></div>
+  <div class="qrow" id="quarters"></div>
+  <h2>Our numbers</h2>
+  <p class="note" style="max-width:85ch">The few numbers that tell us if we're on track. Targets are for 2027; "now" is updated as the year goes.</p>
+  <div class="kpis" id="kpis"></div>
+
+  </div>
+  <div id="goalsView" hidden>
+  <h2>2027 goals, by quarter</h2>
+  <p class="note" style="max-width:85ch">Top goals first, then each quarter. Pick a quarter to see it week by week. The darker part of each bar shows how far along that goal is. Use <b>Show goals for</b> to find yours.</p>
+  <div class="gtools">
+    <div class="seg" role="group" aria-label="Zoom" id="zoom"></div>
+    <label class="note" for="ownerF">Show goals for</label><select id="ownerF"></select>
+    <span id="adminTools" hidden><button class="act" type="button" id="addGoal">+ Add goal</button> <button class="ghost" type="button" id="managePos">People &amp; positions</button></span>
+  </div>
+  <div class="chips" id="areaF"></div>
+  <div class="legend"><span><i></i>Bar = planned dates, darker part = progress</span></div>
+  <p class="status" id="gStatus"></p>
+  <div id="editor"></div>
+  <div class="scroll"><div class="gantt" id="gantt"></div></div>
+  </div>
+  <div id="cashView" hidden>
+  <h2 style="margin-top:14px">2027 Cash Plan <span class="lead">Jessie &amp; Gabe only</span></h2>
+  <div class="ctrls"><small id="c_planLabel"></small>
+      <label class="tog"><input type="checkbox" id="c_projOn"> <span id="c_projLab">Big GC project</span></label>
+      <button class="ghost" id="c_reset" type="button">Reset to plan</button>
+    </div>
+  <nav class="tabs" aria-label="Cash plan views"><button type="button" data-cv="overview">Overview</button><button type="button" data-cv="weekly">Weekly cash flow</button><button type="button" data-cv="team">Team &amp; hiring</button><button type="button" data-cv="projects">Big projects</button><button type="button" data-cv="whatif">What-ifs &amp; pricing</button></nav>
+  <p class="status" id="c_loadNote"></p>
+  
+  <section id="c_v-overview">
+    <div class="goalbar">
+      <div class="hero" id="c_heroProfit"></div>
+      <div class="hero" id="c_heroPrice" style="border-left-color:var(--navy)"></div>
+    </div>
+    <div class="tiles" id="c_tiles"></div>
+    <div class="grid2">
+      <div class="panel"><h3 style="margin-top:0">Cash at the end of each week</h3><div id="c_chart"></div>
+        <div class="legend"><span><i style="background:var(--navy)"></i>Total cash, all 4 accounts</span><span><i style="background:var(--sun)"></i>Checking (kept at the floor or above)</span><span><i style="background:var(--good)"></i>Profit (MMA)</span><span><i style="background:var(--bad)"></i>Cushion</span></div>
+      </div>
+      <div class="panel"><h3 style="margin-top:0">Plan vs goal by quarter</h3><div class="scroll" style="border:0"><table id="c_qtable"></table></div>
+        <p class="note">Profit = net operating profit (P&amp;L view): sales minus job costs and expenses. Loans, vehicle down payments, owner draws and taxes are left out.</p></div>
+    </div>
+  </section>
+
+  <section id="c_v-weekly" hidden>
+    <h2>Weekly cash flow 2027</h2>
+    <p class="lede">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast.</p>
+    <div class="gtools">
+      <div class="seg" role="group" aria-label="View"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button></div>
+      <div class="seg" role="group" aria-label="Period"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button></div>
+      <button class="ghost" type="button" id="c_csvBtn">Download CSV</button>
+      <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
+    <p class="status" id="c_aStatus"></p>
+    <div class="scroll" style="max-height:75vh"><table class="cf" id="c_cf"></table></div>
+  </section>
+
+  <section id="c_v-team" hidden>
+    <h2>Team &amp; hiring</h2>
+    <p class="lede">Your current team plus the 2027 hires. Change a start date, a pay rate or a raise and every week updates. Untick a new hire to switch them off.</p>
+    <div class="scroll"><table class="team" id="c_teamT"></table></div>
+    <h3>What the hiring plan costs, by quarter</h3>
+    <div class="scroll"><table id="c_hireQ"></table></div>
+  </section>
+
+  <section id="c_v-projects" hidden>
+    <h2>Big projects</h2>
+    <p class="lede">Your forecast for larger jobs, since QuickBooks has no projections for them. Each one is paid in three draws (start, mid-point, end) and its materials and labor are spread across the job. Tick Include to put it in the cash flow. Changes save for everyone who uses this page.</p>
+    <p class="status" id="c_pStatus"></p>
+    <div class="scroll"><table id="c_projT"></table></div>
+    <div style="margin-top:10px"><button class="act" type="button" id="c_addProj">+ Add a project</button></div>
+  </section>
+
+  
+  <section id="c_v-whatif" hidden>
+    <h2>What-ifs &amp; pricing</h2>
+    <div class="panel">
+      <h3 style="margin-top:0">Bake the profit goal into pricing</h3>
+      <p class="note" style="margin-top:0">Finds the price increase that lands net operating profit on your goal. It raises service sales from each date (not the big project or Hive), and materials and card fees rise with it.</p>
+      <div class="solver">
+        <label class="tog" for="c_solveGoal">Profit goal $ <input type="number" id="c_solveGoal" step="5000"></label>
+        <div class="seg" role="group" aria-label="Price increase timing"><button type="button" id="c_stp3">3 steps: Jan 4, Apr 5, Jul 5</button><button type="button" id="c_stp1">1 step: Jan 4</button></div>
+        <button class="act" type="button" id="c_solve">Set price increases</button>
+        <div class="res" id="c_solveRes"></div>
+      </div>
+    </div>
+    <h3>Other what-ifs</h3>
+    <p class="note">Try a number and watch the Overview. These don't change your Excel file. Reset to plan puts everything back.</p>
+    <div class="panel"><div class="form" id="c_wform"></div></div>
+    <h3>Monthly bills (base amount from Jan 1)</h3>
+    <div class="scroll"><table id="c_billsT"></table></div>
+  </section>
+
+  <div hidden><div id="c_zoom"></div><select id="c_ownerF"></select><button id="c_addGoal"></button><button id="c_managePos"></button><div id="c_areaF"></div><p id="c_gStatus"></p><div id="c_editor"></div><div id="c_gantt"></div></div>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="shim.js"></script>
+<script>
+const DAY = 86400000;
+const D = s => { const [y,m,d] = String(s).split('-').map(Number); return Date.UTC(y, m-1, d); };
+const ymd = t => new Date(t).toISOString().slice(0,10);
+const M = t => new Date(t).getUTCMonth()+1;
+const md = t => new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const fmt$ = v => (v<0?'-':'') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+const fmtK = v => v==null ? '-' : (v<0?'-':'') + '$' + (Math.abs(v)>=1e6 ? (Math.abs(v)/1e6).toFixed(2)+'M' : Math.round(Math.abs(v)/1000)+'K');
+const num = v => v==null||v===''?0:+v;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const AREA = {'Team':'var(--team)','Systems':'var(--systems)','Marketing & Sales':'var(--mkt)','Money':'var(--money)','Personal':'var(--personal)'};
+const WEEKS = (() => { const w = [[D('2027-01-01'), D('2027-01-03')]]; for (let s = D('2027-01-04'); s <= D('2027-12-31'); s += 7*DAY) w.push([s, Math.min(s+6*DAY, D('2027-12-31'))]); return w; })();
+
+let SEATS = [], selSeat = null, editSeat = false;
+let DB = null, EDIT = false, GOALS = [], LGOALS = [], TASKS = [], LTASKS = [], POS = [], BOARD = null, mode = 'loading';
+let V = { zoom: 0, ownerF: '', areas: {} };
+try { const s = JSON.parse(localStorage.getItem('ssTeam') || 'null'); if (s) V = Object.assign(V, s); } catch(e){}
+const saveV = () => { try { localStorage.setItem('ssTeam:' + (window.SS ? SS.me.email : ''), JSON.stringify(V)); } catch(e){} };
+let openG = null, editing = null, addTaskFor = null, confirmDel = false, editScore = false;
+
+// ------------------------------------------------------------- scoreboard
+function renderBoard(){
+  if (!BOARD){ $('mVision').textContent = mode==='loading' ? 'Loading...' : ''; $('score').innerHTML = ''; $('quarters').innerHTML = ''; return; }
+  const b = BOARD;
+  $('mMission').textContent = b.missionStmt || ''; $('mVision').textContent = b.vision || ''; renderMe();
+  const kf = (k, v) => v==null || v==='' ? '-' : (k.unit==='$' ? fmt$(v) : k.unit==='%' ? Math.round(num(v)*100)+'%' : Math.round(num(v)).toLocaleString('en-US'));
+  $('kpis').innerHTML = (b.kpis||[]).map(k => `<div class="kpi"><div class="k">${esc(k.label)}</div><div class="v">${kf(k,k.actual)}</div><div class="t">Target ${kf(k,k.target)}${k.note?' &middot; '+esc(k.note):''}</div></div>`).join('');
+  $('updated').textContent = b.updated ? 'Scoreboard updated ' + new Date(D(b.updated)).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}) : 'Scoreboard not updated yet - numbers start in January.';
+  const pg = num(b.profitGoal), py = b.profitYTD, rl = num(b.revenueLo), rh = num(b.revenueHi), ry = b.revenueYTD;
+  const bar = (v, goal, col) => `<div class="meter" role="img" aria-label="${goal?Math.round(Math.min(1,num(v)/goal)*100):0}% of goal"><i style="width:${goal?Math.min(100,num(v)/goal*100).toFixed(1):0}%;background:${col}"></i></div>`;
+  $('score').innerHTML = `
+    <div class="card"><div class="k">Profit 2027</div><div class="big">${py==null?'$0':fmtK(py)} <small>of ${fmtK(pg)} goal</small></div>${bar(py,pg,'var(--good)')}<div class="note">Profit is what's left after every job cost, wage and bill. It's what pays for raises, new trucks and the team bonus.</div></div>
+    <div class="card"><div class="k">Revenue 2027</div><div class="big">${ry==null?'$0':fmtK(ry)} <small>of ${fmtK(rl)}-${fmtK(rh)}</small></div>${bar(ry,rl,'var(--navy)')}<div class="note">Everything our customers paid us this year.</div></div>
+    <div class="card"><div class="k">Team bonus + party</div><div class="big">${(b.quarters||[]).filter(q=>q.actual!=null && num(q.actual)>=num(q.target)).length} <small>of 4 quarters earned</small></div><div class="note" style="margin-top:10px">${esc(b.bonusRule || '')}</div></div>`;
+  const qs = b.quarters || [];
+  $('quarters').innerHTML = qs.map((q,i) => {
+    const t = num(q.target), a = q.actual;
+    const st = a==null ? ['mute','Not started'] : (num(a)>=t ? ['good','Bonus earned'] : (q.final ? ['bad','Missed'] : ['warn', Math.round(num(a)/t*100)+'% there']));
+    return `<div class="qt"><div class="q">Q${i+1} profit</div><div class="v">${a==null?'-':fmtK(a)} <span class="note">of ${fmtK(t)}</span></div>${bar(a,t, st[0]==='good'?'var(--good)':'var(--sun)')}<span class="pill ${st[0]}">${st[1]}</span></div>`; }).join('');
+  if (EDIT && !editScore) $('scoreEdit').innerHTML = '<button class="ghost" type="button" id="editScoreBtn">Update scoreboard</button>';
+}
+function renderScoreEditor(){
+  if (!editScore){ $('scoreEdit').innerHTML = EDIT ? '<button class="ghost" type="button" id="editScoreBtn">Update scoreboard</button>' : ''; return; }
+  const b = BOARD || {}; const qs = b.quarters || [{},{},{},{}];
+  $('scoreEdit').innerHTML = `<div class="editor">
+    <label class="wide">Mission - how we get there<textarea id="sMS" rows="2">${esc(b.missionStmt||'')}</textarea></label>
+    <label class="wide">Vision - where we're going<textarea id="sVS" rows="2">${esc(b.vision||'')}</textarea></label>
+    ${(b.kpis||[]).map((k,i)=>`<label>${esc(k.label)} - now / target<span style="display:flex;gap:4px"><input type="number" id="sKA${i}" value="${k.actual??''}" step="any" placeholder="now"><input type="number" id="sKT${i}" value="${k.target??''}" step="any"></span></label>`).join('')}
+    <label>Profit so far this year $<input type="number" id="sPY" value="${b.profitYTD??''}" step="1000"></label>
+    <label>Revenue so far this year $<input type="number" id="sRY" value="${b.revenueYTD??''}" step="1000"></label>
+    <label>Profit goal $<input type="number" id="sPG" value="${b.profitGoal??''}" step="5000"></label>
+    <label>Revenue goal low / high $<span style="display:flex;gap:4px"><input type="number" id="sRL" value="${b.revenueLo??''}" step="50000"><input type="number" id="sRH" value="${b.revenueHi??''}" step="50000"></span></label>
+    ${qs.map((q,i)=>`<label>Q${i+1} profit so far / target $<span style="display:flex;gap:4px"><input type="number" id="sQA${i}" value="${q.actual??''}" step="1000" placeholder="so far"><input type="number" id="sQT${i}" value="${q.target??''}" step="1000"></span><span class="row note"><input type="checkbox" id="sQF${i}" ${q.final?'checked':''}> quarter is over</span></label>`).join('')}
+    <label class="wide">Bonus rule (shown on the scoreboard)<input type="text" id="sBR" value="${esc(b.bonusRule||'')}"></label>
+    <div class="btns"><button class="act" type="button" id="sSave">Save scoreboard</button><button class="ghost" type="button" id="sCancel">Cancel</button></div></div>`;
+}
+async function saveScore(){
+  const v = id => $(id).value==='' ? null : +$(id).value;
+  const kpis = (BOARD && BOARD.kpis || []).map((k,i) => ({...k, actual: v('sKA'+i), target: v('sKT'+i)}));
+  const doc = { missionStmt: $('sMS').value.trim(), vision: $('sVS').value.trim(), kpis, profitYTD: v('sPY'), revenueYTD: v('sRY'), profitGoal: v('sPG'), revenueLo: v('sRL'), revenueHi: v('sRH'),
+                bonusRule: $('sBR').value.trim(), updated: ymd(Date.now()),
+                quarters: [0,1,2,3].map(i => ({actual: v('sQA'+i), target: v('sQT'+i), final: $('sQF'+i).checked})) };
+  try { await DB.doc('settings/board').set(doc); editScore = false; renderScoreEditor(); } catch(e){ $('gStatus').textContent = 'The scoreboard did not save: ' + (e && e.code || 'error') + '.'; }
+}
+
+// ------------------------------------------------------------- gantt
+const allGoals = () => GOALS.map(g => ({...g, _c:'goals'})).concat(LGOALS.map(g => ({...g, _c:'lgoals', lead:true})));
+const allTasks = () => TASKS.map(t => ({...t, _c:'tasks'})).concat(LTASKS.map(t => ({...t, _c:'ltasks'})));
+const gS = g => g.start ? D(g.start) : null, gE = g => g.end ? D(g.end) : gS(g);
+function groupOf(g){ if (g.top) return 'top'; const s = gS(g), e = gE(g); if (s==null) return 'off';
+  if (e!=null && (e-s)/DAY >= 300) return 'all'; return 'q' + Math.ceil(M(Math.max(s, D('2027-01-01')))/3); }
+const GROUPS = [['top','TOP GOALS 2027'],['q1','Q1  JAN - MAR'],['q2','Q2  APR - JUN'],['q3','Q3  JUL - SEP'],['q4','Q4  OCT - DEC'],['all','ALL YEAR'],['off','NO DATES YET']];
+function renderGantt(){
+  const zoom = V.zoom;
+  $('zoom').innerHTML = ['Year','Q1','Q2','Q3','Q4'].map((l,i) => `<button type="button" data-z="${i}" aria-pressed="${zoom===i}">${l}${i?' by week':''}</button>`).join('');
+  const owners = [...new Set(POS.concat(allGoals().map(g=>g.owner).filter(Boolean)))];
+  $('ownerF').innerHTML = '<option value="">Everyone</option>' + owners.map(p => `<option${V.ownerF===p?' selected':''}>${esc(p)}</option>`).join('');
+  $('areaF').innerHTML = Object.keys(AREA).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${V.areas[a]!==false}"><span class="dot" style="background:${AREA[a]}"></span>${esc(a)}</button>`).join('');
+  $('adminTools').hidden = !EDIT;
+  if (mode==='loading'){ $('gantt').innerHTML = '<div class="nm" style="grid-column:1/-1">Loading the goals...</div>'; return; }
+  let cols;
+  if (!zoom) cols = [...Array(12).keys()].map(m => ({lab: new Date(Date.UTC(2027,m,1)).toLocaleString('en-US',{month:'short',timeZone:'UTC'}), s: Date.UTC(2027,m,1), e: Date.UTC(2027,m+1,0)}));
+  else cols = WEEKS.filter(([a]) => Math.ceil(M(a)/3)===zoom).map(([a,b]) => ({s:a, e:b, lab: md(a)}));
+  const c0 = cols[0].s, c1 = cols[cols.length-1].e + DAY, span = c1 - c0, pos = t => Math.max(0, Math.min(100, (t-c0)/span*100));
+  const qb = cols.map((c,i) => !zoom ? i%3===0 : (i===0 || M(c.s)!==M(cols[i-1].s)));
+  const tag = (c,i) => !zoom ? (i%3===0 ? 'Q'+(i/3+1) : '') : (qb[i] ? new Date(c.s).toLocaleString('en-US',{month:'short',timeZone:'UTC'}) : '');
+  let h = `<div class="hd l"><small>&nbsp;</small>Goal &middot; owner &middot; progress</div>` + cols.map((c,i) => `<div class="hd ${qb[i]&&i?'qb':''}"><small>${tag(c,i)}</small>${zoom?'wk '+c.lab:c.lab}</div>`).join('');
+  const bg = cols.map((c,i) => `<span class="${qb[i]&&i?'qb':''}"></span>`).join('');
+  const TK = allTasks();
+  const vis = g => V.areas[g.area]!==false && (!V.ownerF || g.owner===V.ownerF || TK.some(t => t.goal===g.id && t.owner===V.ownerF));
+  const inZoom = g => { if (!zoom) return true; const s = gS(g), e = gE(g); return s!=null && s < c1 && e >= c0; };
+  const ownerSel = (val, attrs) => `<select ${attrs} aria-label="Owner">${(POS.includes(val)||!val?POS:[val,...POS]).map(p=>`<option${p===val?' selected':''}>${esc(p)}</option>`).join('')}</select>`;
+  let alt = 0, shown = 0;
+  GROUPS.forEach(([gk, glab]) => {
+    const items = allGoals().filter(g => groupOf(g)===gk && vis(g) && inZoom(g)).sort((a,b) => (gS(a)??0)-(gS(b)??0) || (a.n||0)-(b.n||0));
+    if (!items.length) return;
+    h += `<div class="qs ${gk==='top'?'top':''}"><span>${glab}</span><span class="note">${items.length} goal${items.length>1?'s':''}</span></div>`;
+    items.forEach(g => {
+      shown++;
+      const s = gS(g), e = gE(g), st = g.status||'Not started', pr = Math.max(0, Math.min(100, num(g.progress) || (st==='Done'?100:0)));
+      const col = st==='Behind' ? 'var(--bad)' : (AREA[g.area]||'var(--muted)');
+      const ra = (alt++ % 2) ? 'row-alt' : '';
+      const stPill = {'Done':'good','Behind':'bad','In progress':'warn'}[st] || 'mute';
+      h += `<div class="nm ${ra}"><span class="chip" style="background:${AREA[g.area]||'var(--muted)'}">${esc((g.area||'').split(' ')[0])}</span>
+        <span class="t ed" data-open="${esc(g._c+'/'+g.id)}" tabindex="0" role="button" aria-expanded="${openG===g._c+'/'+g.id}" title="Show details">${g.top?'&#9733; ':''}${esc(g.text)}${g.details&&(g.details.why||(g.details.steps||[]).length)?'<span class="hasd">Details</span>':''}</span>
+        <span class="meta">${g.lead?'<span class="lead">Leadership only</span>':''}
+          ${EDIT ? ownerSel(g.owner, `data-own="${esc(g._c+'/'+g.id)}"`) : `<span class="own">${esc(g.owner||'')}</span>`}
+          ${EDIT ? `<select data-st="${esc(g._c+'/'+g.id)}" aria-label="Status">${['Not started','In progress','Done','Behind'].map(o=>`<option${o===st?' selected':''}>${o}</option>`).join('')}</select>` : `<span class="pill ${stPill}">${esc(st)}</span>`}
+          <span class="note">${pr ? pr+'% &middot; ' : ''}${s==null?'':md(s)+(e!==s?' - '+md(e):'')}</span>${g.kpi?`<span class="moves">&rarr; ${esc(g.kpi)}</span>`:''}</span></div>`;
+      const left = s==null ? 0 : pos(s), w = s==null ? 0 : Math.max(0.8, pos(e+DAY)-pos(s));
+      h += `<div class="cells ${ra}" style="grid-template-columns:repeat(${cols.length},1fr)">${bg}${s==null?'':`<i style="left:${left}%;width:${w}%;background:${col}" title="${md(s)} - ${md(e)}"></i><u style="left:${left}%;width:${w*pr/100}%;background:${col}"></u>`}</div>`;
+      if (openG===g._c+'/'+g.id) h += `<div class="gdet">${detHtml(g, g._c+'/'+g.id)}</div>`;
+      if (zoom){
+        TK.filter(t => t.goal===g.id && (!V.ownerF || t.owner===V.ownerF || g.owner===V.ownerF)).filter(t => { const x = D(t.week); return x>=c0 && x<c1; }).sort((a,b)=>D(a.week)-D(b.week)).forEach(t => {
+          const x = D(t.week);
+          h += `<div class="nm task">${EDIT?`<input type="checkbox" data-tdone="${esc(t._c+'/'+t.id)}" ${t.done?'checked':''} aria-label="Done">`:`<span>${t.done?'&#10003;':'&#9675;'}</span>`}<span>${esc(t.text)} <span class="note">wk of ${md(x)}</span></span>
+                <span class="meta">${EDIT?ownerSel(t.owner, `data-town="${esc(t._c+'/'+t.id)}"`)+`<button class="link" type="button" data-tdel="${esc(t._c+'/'+t.id)}">Remove</button>`:`<span class="own">${esc(t.owner||'')}</span>`}</span></div>`;
+          h += `<div class="cells" style="grid-template-columns:repeat(${cols.length},1fr)">${bg}<b class="tk ${t.done?'done':''}" style="left:${pos(x)+0.4}%;width:${Math.max(0.8,pos(x+7*DAY)-pos(x)-0.8)}%"></b></div>`;
+        });
+        if (EDIT){
+          if (addTaskFor===g._c+'/'+g.id) h += `<div class="addrow"><input type="text" id="ntText" placeholder="Weekly task" style="min-width:240px">${ownerSel(g.owner,'id="ntOwner"')}<select id="ntWeek" aria-label="Week">${cols.map(c=>`<option value="${ymd(c.s)}">Week of ${md(c.s)}</option>`).join('')}</select><button class="act" type="button" id="ntAdd">Add task</button><button class="ghost" type="button" id="ntCancel">Cancel</button></div>`;
+          else h += `<div class="addrow"><button class="link" type="button" data-addtask="${esc(g._c+'/'+g.id)}">+ weekly task for Q${zoom}</button></div>`;
+        }
+      }
+    });
+  });
+  if (!shown) h += `<div class="nm" style="grid-column:1/-1">${GOALS.length+LGOALS.length ? 'No goals match these filters.' : 'No goals on the board yet.'}</div>`;
+  const el = $('gantt'); el.style.cssText = `grid-template-columns:minmax(320px,400px) repeat(${cols.length}, minmax(${zoom?54:40}px,1fr))`; el.innerHTML = h;
+  renderEditor(); renderMe();
+}
+function detHtml(g, key, inline){
+  const d = g.details || {}, s = gS(g), e = gE(g);
+  const li = (a, tag) => (a&&a.length) ? `<${tag}>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>` : '';
+  const has = d.why || (d.steps&&d.steps.length) || (d.done&&d.done.length) || (d.res&&d.res.length);
+  let h = `${inline?'':`<h3>${esc(g.text)}</h3>`}<div class="due"><span><b>Owner:</b> ${esc(g.owner||'-')}</span><span><b>Due:</b> ${e==null?'-':md(e)}</span>${s!=null&&e!==s?`<span><b>Start:</b> ${md(s)}</span>`:''}<span><b>Status:</b> ${esc(g.status||'Not started')}</span></div>`;
+  if (!has) h += `<p class="note" style="grid-column:1/-1">No details written for this goal yet.</p>`;
+  else {
+    h += `<div>${d.why?`<div class="k">Why it matters</div><p>${esc(d.why)}</p>`:''}${d.done&&d.done.length?`<div class="k" style="margin-top:10px">Done when</div>${li(d.done,'ul')}`:''}${d.res&&d.res.length?`<div class="k" style="margin-top:10px">Resources</div>${li(d.res,'ul')}`:''}</div>`;
+    if (d.steps&&d.steps.length) h += `<div><div class="k">Steps</div>${li(d.steps,'ol')}</div>`;
+  }
+  if (!inline) h += `<div class="btns">${EDIT&&key?`<button class="ghost" type="button" data-edit="${esc(key)}">Edit goal + details</button>`:''}<button class="ghost" type="button" data-close="1">Close</button></div>`;
+  return h;
+}
+function findGoal(key){ const [c,id] = key.split('/'); return (c==='lgoals'?LGOALS:GOALS).find(g => g.id===id); }
+function renderEditor(){
+  const el = $('editor');
+  if (!editing){ el.innerHTML = ''; return; }
+  const g = editing.key ? findGoal(editing.key) : editing;
+  if (!g){ editing = null; el.innerHTML = ''; return; }
+  const lead = editing.key ? editing.key.startsWith('lgoals/') : !!g.lead;
+  el.innerHTML = `<div class="editor">
+    <label class="wide">Goal / milestone<input type="text" id="edText" value="${esc(g.text||'')}"></label>
+    <label>Area<select id="edArea">${Object.keys(AREA).map(a=>`<option${a===g.area?' selected':''}>${esc(a)}</option>`).join('')}</select></label>
+    <label>Owner<select id="edOwner">${POS.map(p=>`<option${p===g.owner?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+    <label>Start<input type="date" id="edStart" value="${g.start||''}"></label>
+    <label>End<input type="date" id="edEnd" value="${g.end||''}"></label>
+    <label>Status<select id="edStatus">${['Not started','In progress','Done','Behind'].map(o=>`<option${o===(g.status||'Not started')?' selected':''}>${o}</option>`).join('')}</select></label>
+    <label>Progress %<input type="number" id="edProg" min="0" max="100" step="5" value="${g.progress??''}"></label>
+    <label>Moves this number<select id="edKpi"><option value="">(none)</option>${((BOARD&&BOARD.kpis)||[]).map(k=>`<option${k.label===g.kpi?' selected':''}>${esc(k.label)}</option>`).join('')}</select></label>
+    <label class="wide">Why it matters<textarea id="edWhy" rows="2">${esc((g.details||{}).why||'')}</textarea></label>
+    <label class="wide">Steps (one per line)<textarea id="edSteps" rows="6">${esc(((g.details||{}).steps||[]).join('\n'))}</textarea></label>
+    <label class="wide">Done when (one per line)<textarea id="edDone" rows="3">${esc(((g.details||{}).done||[]).join('\n'))}</textarea></label>
+    <label class="wide">Resources (one per line)<textarea id="edRes" rows="2">${esc(((g.details||{}).res||[]).join('\n'))}</textarea></label>
+    <label class="row"><input type="checkbox" id="edTop" ${g.top?'checked':''}> Top goal for 2027</label>
+    <label class="row"><input type="checkbox" id="edLead" ${lead?'checked':''}> Leadership only (hidden from the team)</label>
+    <div class="btns"><button class="act" type="button" id="edSave">${editing.key?'Save':'Add goal'}</button><button class="ghost" type="button" id="edCancel">Cancel</button>
+      ${editing.key ? `<button class="danger" type="button" id="edDel">${confirmDel?'Click again to delete for good':'Delete goal'}</button>` : ''}</div></div>`;
+}
+const lns = id => $(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+async function saveEditor(){
+  const body = { text: $('edText').value.trim() || 'Untitled goal', area: $('edArea').value, owner: $('edOwner').value, start: $('edStart').value || null,
+                 end: $('edEnd').value || $('edStart').value || null, status: $('edStatus').value, top: $('edTop').checked,
+                 progress: $('edProg').value==='' ? null : Math.max(0, Math.min(100, +$('edProg').value)), kpi: $('edKpi').value || null,
+                 details: { why: $('edWhy').value.trim(), steps: lns('edSteps'), done: lns('edDone'), res: lns('edRes') } };
+  const toC = $('edLead').checked ? 'lgoals' : 'goals';
+  try {
+    if (!editing.key){ body.n = 1000 + GOALS.length + LGOALS.length; await DB.collection(toC).add(body); }
+    else {
+      const [c, id] = editing.key.split('/'); const old = findGoal(editing.key);
+      if (c===toC) await DB.collection(c).doc(id).update(body);
+      else {   // move between team-visible and leadership-only, tasks follow
+        const {id:_i, _c, lead, ...rest} = old; await DB.collection(toC).doc(id).set({...rest, ...body});
+        const tFrom = c==='lgoals'?'ltasks':'tasks', tTo = toC==='lgoals'?'ltasks':'tasks';
+        for (const t of (c==='lgoals'?LTASKS:TASKS).filter(t=>t.goal===id)){ const {id:tid, ...tr} = t; await DB.collection(tTo).doc(tid).set(tr); await DB.collection(tFrom).doc(tid).delete(); }
+        await DB.collection(c).doc(id).delete();
+      }
+    }
+    editing = null; confirmDel = false; renderGantt();
+  } catch(e){ $('gStatus').textContent = 'That change did not save: ' + (e && e.code || 'error') + '.'; }
+}
+const ref = key => { const [c,id] = key.split('/'); return DB.collection(c).doc(id); };
+async function upd(key, patch){ try { await ref(key).update(patch); } catch(e){ $('gStatus').textContent = 'That change did not save: ' + (e && e.code || 'error') + '.'; } }
+
+// ------------------------------------------------------------- my view (one person)
+function kpiTile(k){ const kf = v => v==null || v==='' ? '-' : (k.unit==='$' ? fmt$(v) : k.unit==='%' ? Math.round(num(v)*100)+'%' : Math.round(num(v)).toLocaleString('en-US'));
+  return `<div class="kpi"><div class="k">${esc(k.label)}</div><div class="v">${kf(k.actual)}</div><div class="t">Target ${kf(k.target)}</div></div>`; }
+function renderMe(){
+  let vv = V.view || (EDIT ? 'all' : 'me');
+  if ((vv==='cash' || vv==='all') && !EDIT) vv = 'me';
+  const locked = !EDIT && !!ME_ID;            // signed-in team member: their own plan only
+  const me = locked ? myPerson : (V.me || ''), on = vv==='me', org = vv==='org', gl = vv==='goals', cash = vv==='cash', all = vv==='all', tm = !on && !org && !gl && !cash && !all;
+  $('vTeam').setAttribute('aria-pressed', tm); $('vGoals').setAttribute('aria-pressed', gl); $('vMe').setAttribute('aria-pressed', on); $('vOrg').setAttribute('aria-pressed', org); $('vCash').setAttribute('aria-pressed', cash); $('vAll').setAttribute('aria-pressed', all);
+  $('meWrap').hidden = !on || locked; $('teamView').hidden = !tm; $('goalsView').hidden = !gl; $('meView').hidden = !on; $('orgView').hidden = !org; $('cashView').hidden = !cash; $('allView').hidden = !all;
+  document.querySelector('.vm').style.display = (cash || all || on) ? 'none' : '';
+  if (cash){ loadCash(); return; }
+  if (org){ renderOrg(); return; }
+  if (all){ renderAll(); return; }
+  $('meSel').innerHTML = '<option value="">Pick a name</option>' + POS.map(p => `<option${p===me?' selected':''}>${esc(p)}</option>`).join('');
+  if (!on) return;
+  if (locked && !loginsReady){ $('meView').innerHTML = '<p class="status" style="margin-top:14px">Loading your plan...</p>'; return; }
+  if (locked && !myPerson){ renderWho(); return; }
+  if (!me){ $('meView').innerHTML = `<div class="empty" style="margin-top:14px">Pick a name above to see that person's 90-day plan.</div>`; return; }
+  return renderPlan(me, locked);
+  const mine = allGoals().filter(g => g.owner===me).sort((a,b) => (gS(a)??0)-(gS(b)??0));
+  const today = Date.now(), wk0 = WEEKS.find(([a,b]) => today <= b + DAY);
+  const tasks = allTasks().filter(t => t.owner===me).sort((a,b)=>D(a.week)-D(b.week));
+  const upcoming = tasks.filter(t => !wk0 || D(t.week) >= wk0[0]).slice(0, 12);
+  const kpis = (BOARD && BOARD.kpis) || [];
+  const myK = kpis.filter(k => mine.some(g => g.kpi===k.label));
+  let h = `<h2>${esc(me)}'s 2027 goals</h2>`;
+  if (!mine.length) h += `<div class="empty">No goals are assigned to you yet. Your goals and weekly tasks show up here after our 90-day planning. Until then, here are the goals the whole team is working toward:</div>
+    <div class="mine">${allGoals().filter(g=>g.top).map(goalCard).join('')}</div>`;
+  else h += `<div class="mine">${mine.map(goalCard).join('')}</div>`;
+  h += `<h2>My weekly tasks</h2>`;
+  if (!upcoming.length) h += `<div class="empty">No weekly tasks yet. Each quarter's 90-day plan breaks your goals into weekly tasks, and they land here.</div>`;
+  else { const byW = {}; upcoming.forEach(t => (byW[t.week] = byW[t.week] || []).push(t));
+    h += Object.keys(byW).map(w => `<div class="wk"><h3>Week of ${md(D(w))}</h3><ul>${byW[w].map(t => `<li>${t.done?'&#10003; ':''}${esc(t.text)} <span class="note">(${esc((allGoals().find(g=>g.id===t.goal)||{}).text||'')})</span></li>`).join('')}</ul></div>`).join(''); }
+  h += `<h2>${myK.length ? 'The numbers my goals move' : 'Our numbers'}</h2><div class="kpis">${(myK.length?myK:kpis).map(kpiTile).join('')}</div>`;
+  $('meView').innerHTML = h;
+}
+function goalCard(g){ const s = gS(g), e = gE(g), st = g.status||'Not started', pr = Math.max(0, Math.min(100, num(g.progress) || (st==='Done'?100:0)));
+  const pill = {'Done':'good','Behind':'bad','In progress':'warn'}[st] || 'mute';
+  return `<div class="gcard"><div><span class="chip" style="background:${AREA[g.area]||'var(--muted)'}">${esc(g.area||'')}</span> <span class="pill ${pill}">${esc(st)}</span></div>
+    <div class="t">${esc(g.text)}</div><div class="note">${s==null?'':md(s)+(e!==s?' - '+md(e):'')}${g.owner?' &middot; '+esc(g.owner):''}</div>
+    <div class="meter" style="margin:2px 0"><i style="width:${pr}%;background:${AREA[g.area]||'var(--good)'}"></i></div>
+    ${g.kpi?`<div class="moves">Moves: ${esc(g.kpi)}</div>`:''}
+    ${g.details&&(g.details.why||(g.details.steps||[]).length)?`<details><summary>What this involves</summary><div class="gdet">${detHtml(g, null, true)}</div></details>`:''}</div>`; }
+
+// ------------------------------------------------------------- events
+$('vTeam').onclick = () => { V.view = 'team'; saveV(); renderMe(); };
+$('vMe').onclick = () => { V.view = 'me'; saveV(); renderMe(); };
+$('vOrg').onclick = () => { V.view = 'org'; saveV(); renderMe(); };
+$('vGoals').onclick = () => { V.view = 'goals'; saveV(); renderMe(); };
+$('vCash').onclick = () => { V.view = 'cash'; saveV(); renderMe(); };
+$('vAll').onclick = () => { V.view = 'all'; saveV(); renderMe(); };
+
+// ------------------------------------------------------------- logins + 90-day plans
+let USER = null, ME_ID = null, LOGINS = {}, PROG = {}, myPerson = '', loginsReady = false, NAMES = {};
+const QR = [1,2,3,4].map(q => [Date.UTC(2027,(q-1)*3,1), Date.UTC(2027,q*3,0)]);
+const QL = ['Q1 (Jan-Mar)','Q2 (Apr-Jun)','Q3 (Jul-Sep)','Q4 (Oct-Dec)'];
+function curQ(){ const t = Date.now(); for (let i=0;i<4;i++) if (t < QR[i][1] + DAY) return i+1; return 4; }
+const planQ = () => V.pq || curQ();
+const tDue = t => (t.due || t.week) ? D(t.due || t.week) : null;
+const tKey = t => t._c + '/' + t.id;
+const isDone = t => !!t.done || Object.values(PROG).some(p => p && p.done && p.done[tKey(t)]);
+const today0 = () => { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); };
+function pTasks(p, q){ const [a,b] = QR[q-1];
+  return allTasks().filter(t => t.owner===p && tDue(t)!=null && ((tDue(t) >= a && tDue(t) <= b) || (q===curQ() && tDue(t) < a && !isDone(t)))).sort((x,y) => tDue(x)-tDue(y)); }
+function pGoals(p, q){ const [a,b] = QR[q-1]; return allGoals().filter(g => g.owner===p && gS(g)!=null && gS(g) <= b && (gE(g) ?? gS(g)) >= a); }
+let MEMBERS = [];
+const idOf = p => (MEMBERS.find(m => m.person===p && m.active) || {}).email || null;
+const qSeg = q => `<div class="seg" role="group" aria-label="Quarter">${QL.map((l,i) => `<button type="button" data-pq="${i+1}" aria-pressed="${q===i+1}">${l}</button>`).join('')}</div>`;
+function sumBar(ts){ const d = ts.filter(isDone).length, n = ts.length, pc = n ? Math.round(d/n*100) : 0;
+  return `<span class="sumbar"><span class="meter"><i style="width:${pc}%"></i></span>${d} of ${n} done</span>`; }
+function taskRow(t, canTick){ const due = tDue(t), dn = isDone(t), late = !dn && due < today0();
+  const g = allGoals().find(x => x.id===t.goal);
+  return `<div class="prow${dn?' isdone':''}">${canTick ? `<input type="checkbox" data-pdone="${esc(tKey(t))}" ${dn?'checked':''} aria-label="Done: ${esc(t.text)}">` : `<span aria-hidden="true">${dn?'&#10003;':'&#9675;'}</span>`}
+    <div class="tx"><b>${esc(t.text)}</b>${g?`<div class="note">Goal: ${esc(g.text)}</div>`:''}${t.note?`<div class="note">${esc(t.note)}</div>`:''}</div>
+    <span class="due${late?' late':''}">${late?'Overdue &middot; ':''}${t.due?'Due ':'Wk of '}${md(due)}</span>${EDIT?`<button class="link" type="button" data-pdel="${esc(tKey(t))}" aria-label="Remove task">Remove</button>`:''}</div>`; }
+function renderPlan(p, locked){
+  const q = planQ(), ts = pTasks(p, q), gs = pGoals(p, q), canTick = EDIT || (locked && p===myPerson);
+  let h = `<div class="planhd"><h2>${esc(p)}'s 90-day plan</h2>${qSeg(q)}${sumBar(ts)}</div>`;
+  if (locked) h += `<p class="note">Tick a task when it's done; Jessie sees it right away.</p>`;
+  h += `<h3>My tasks this quarter</h3>`;
+  if (!ts.length) h += `<div class="empty">Nothing assigned for ${QL[q-1].split(' (')[0]} yet. Tasks Jessie assigns you show up here with their due dates.</div>`;
+  else { const byM = {}; ts.forEach(t => { const d = tDue(t), k = d < QR[q-1][0] ? 'Still open from earlier' : new Date(d).toLocaleString('en-US',{month:'long',timeZone:'UTC'}); (byM[k] = byM[k] || []).push(t); });
+    h += Object.keys(byM).map(k => `<div class="wk"><h3>${esc(k)}</h3>${byM[k].map(t => taskRow(t, canTick)).join('')}</div>`).join(''); }
+  h += `<h3 style="margin-top:18px">My goals this quarter</h3>`;
+  h += gs.length ? `<div class="mine">${gs.map(goalCard).join('')}</div>` : `<div class="empty">No goals of yours run this quarter.</div>`;
+  const kpis = (BOARD && BOARD.kpis) || [], myK = kpis.filter(k => allGoals().some(g => g.owner===p && g.kpi===k.label));
+  if (myK.length) h += `<h3 style="margin-top:18px">The numbers my goals move</h3><div class="kpis">${myK.map(kpiTile).join('')}</div>`;
+  $('meView').innerHTML = h;
+}
+function renderWho(){
+  const taken = new Set(Object.values(LOGINS).map(x => x && x.person));
+  $('meView').innerHTML = `<div class="who"><h2>Welcome! Who are you?</h2><p class="note">Pick your name once. After that this board opens straight to your own 90-day plan. If you pick the wrong name, Jessie can fix it.</p>
+    <label class="note" for="whoSel">I am</label> <select id="whoSel"><option value="">Pick your name</option>${POS.filter(p => !taken.has(p)).map(p => `<option>${esc(p)}</option>`).join('')}</select>
+    <button class="act" type="button" id="whoGo">That's me</button><p class="status" id="whoSt"></p></div>`;
+}
+let assignDraft = {to:'', text:'', due:'', goal:'', note:''};
+function renderAssign(){
+  const a = assignDraft, gl = allGoals().filter(g => !a.to || g.owner===a.to);
+  $('assignBox').innerHTML = `<div class="wide"><h3 style="margin:0">Assign a task</h3><span class="note">It lands in that person's 90-day plan under the quarter it's due.</span></div>
+    <label>Who<select id="asTo"><option value="">Pick a person</option>${POS.map(p => `<option${p===a.to?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+    <label class="wide">Task<input type="text" id="asText" value="${esc(a.text)}" placeholder="What needs to get done"></label>
+    <label>Due<input type="date" id="asDue" value="${esc(a.due)}"></label>
+    <label>Goal it supports (optional)<select id="asGoal"><option value="">None</option>${gl.map(g => `<option value="${esc(g.id)}"${g.id===a.goal?' selected':''}>${esc(g.text.length>70?g.text.slice(0,68)+'...':g.text)}</option>`).join('')}</select></label>
+    <label class="wide">Details (optional)<input type="text" id="asNote" value="${esc(a.note)}" placeholder="What done looks like, links, who to ask"></label>
+    <div class="btns"><button class="act" type="button" id="asGo">Assign task</button></div>`;
+}
+function renderAll(){
+  const q = planQ();
+  $('allTop').innerHTML = `<div class="planhd"><h2>Everyone's 90-day plans</h2>${qSeg(q)}</div><p class="note">Only leaders see this view. Each person sees just their own plan when they sign in.</p>`;
+  if (!$('assignBox').innerHTML || !$('assignBox').contains(document.activeElement)) renderAssign();
+  const people = POS.filter(p => p);
+  $('allList').innerHTML = `<div class="pcards">${people.map(p => { const ts = pTasks(p, q), gs = pGoals(p, q), id = idOf(p);
+    return `<div class="pcard"><div class="hd"><h3>${esc(p)}</h3><span class="pill ${id?'good':'mute'}">${id?'Can sign in':'Not on team list'}</span>${sumBar(ts)}</div>
+      <div class="note" style="margin:4px 0 6px">${gs.length} goal${gs.length===1?'':'s'} this quarter &middot; <button class="link" type="button" data-openp="${esc(p)}">Open plan</button> &middot; <button class="link" type="button" data-asfor="${esc(p)}">+ Assign</button></div>
+      ${ts.length ? ts.map(t => taskRow(t, true)).join('') : '<div class="note">Nothing assigned this quarter.</div>'}</div>`; }).join('')}</div>`;
+  renderMembers();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-pq],[data-openp],[data-asfor],[data-pdel],[data-unlink],#whoGo,#asGo'); if (!b) return;
+  if (b.dataset.pq){ V.pq = +b.dataset.pq; saveV(); renderMe(); return; }
+  if (b.dataset.openp){ V.view = 'me'; V.me = b.dataset.openp; saveV(); renderMe(); window.scrollTo(0,0); return; }
+  if (b.dataset.asfor){ assignDraft.to = b.dataset.asfor; renderAssign(); $('assignBox').scrollIntoView({block:'center'}); $('asText').focus(); return; }
+  if (b.dataset.pdel && EDIT){ try { await ref(b.dataset.pdel).delete(); } catch(err){ $('aStatus2').textContent = 'Remove did not go through.'; } return; }
+  if (b.dataset.unlink && EDIT){ try { await DB.collection('logins').doc(b.dataset.unlink).delete(); } catch(err){ $('aStatus2').textContent = 'Unlink did not go through.'; } return; }
+  if (b.id==='whoGo'){ const p = $('whoSel').value; if (!p){ $('whoSt').textContent = 'Pick your name first.'; return; }
+    try { await DB.collection('logins').doc(ME_ID).set({person: p}); } catch(err){ $('whoSt').textContent = 'That did not save. Ask Jessie to check your access.'; } return; }
+  if (b.id==='asGo'){ const a = assignDraft; a.to = $('asTo').value; a.text = $('asText').value.trim(); a.due = $('asDue').value; a.goal = $('asGoal').value; a.note = $('asNote').value.trim();
+    if (!a.to || !a.text || !a.due){ $('aStatus2').textContent = 'Pick a person, write the task and set a due date.'; return; }
+    const d = D(a.due), wk = WEEKS.find(([s,e2]) => d >= s && d <= e2), doc = {goal: a.goal, text: a.text, owner: a.to, toEmail: idOf(a.to) || '', due: a.due, week: wk ? ymd(wk[0]) : a.due, note: a.note, done: false, assigned: ymd(Date.now()), created: new Date().toISOString(), by: ME_ID, byName: myPerson};
+    try { await DB.collection('tasks').add(doc); $('aStatus2').textContent = `Assigned to ${a.to}.`; assignDraft = {to: a.to, text:'', due:'', goal:'', note:''}; renderAssign(); }
+    catch(err){ $('aStatus2').textContent = 'The task did not save.'; } }
+});
+document.addEventListener('input', e => { const m = {asText:'text', asDue:'due', asNote:'note', asGoal:'goal'}[e.target.id]; if (m) assignDraft[m] = e.target.value; });
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id==='asGoal'){ assignDraft.goal = t.value; return; }
+  if (t.id==='asTo'){ assignDraft.to = t.value; assignDraft.text = $('asText').value; assignDraft.due = $('asDue').value; assignDraft.note = $('asNote').value; assignDraft.goal = ''; renderAssign(); return; }
+  if (!t.dataset || !t.dataset.pdone) return;
+  const key = t.dataset.pdone;
+  if (EDIT){ upd(key, {done: t.checked}); return; }
+  if (!ME_ID) return;
+  const cur = (PROG[ME_ID] && PROG[ME_ID].done) || {}, nd = {...cur};
+  if (t.checked) nd[key] = true; else delete nd[key];
+  try { const nx = {...(PROG[ME_ID] || {}), done: nd}; PROG[ME_ID] = nx; await DB.collection('progress').doc(ME_ID).set(nx); } catch(err){ t.checked = !t.checked; }
+});
+let cashLoading = false;
+async function loadCash(){
+  if (CASH){ CASH.show(); return; }
+  if (cashLoading || !DB || !EDIT) return; cashLoading = true;
+  const note = document.getElementById('c_loadNote'); note.textContent = 'Loading the cash plan...';
+  const tm = setTimeout(() => { if (!CASH) note.textContent = "Can't reach the cash plan yet. Check your connection."; }, 10000);
+  try { const s = await DB.doc('exec/model').get(); clearTimeout(tm);
+    if (!s.exists){ note.textContent = 'The cash plan has not been loaded into this board yet.'; cashLoading = false; return; }
+    note.textContent = ''; CASH = startCash(JSON.parse(s.data().json)); }
+  catch(e){ clearTimeout(tm); note.textContent = 'The cash plan is only open to Jessie and Gabe.'; cashLoading = false; }
+}
+// ------------------------------------------------------------- org chart: 2027 career ladder
+const LANES = [
+  {name:'Field ladder', cls:'g-field', rungs:[['sm'],['headtech','sales'],['tech'],['installer'],['apprentice']]},
+  {name:'Office ladder', cls:'g-office', rungs:[['ops'],['ea','csr']]},
+  {name:'Growth & sales ladder', cls:'g-ldr', rungs:[['bd','social']]}
+];
+const LEADROWS = [['ceo'],['mkt','cso','finance','coo'],['people']];
+const NEXT = {apprentice:['installer'], installer:['tech'], tech:['headtech','sales'], headtech:['sm'], sales:['sm'], ea:['ops'], csr:['ops']};
+function renderOrg(){
+  const S = id => SEATS.find(y => y.id===id);
+  const live = SEATS.filter(x => x.y27 && x.y27.exists);
+  const gcl = g => ({lead:'g-ldr', office:'g-office', field:'g-field'})[g] || '';
+  const who = x => { const hs = x.y27.holders||[], o = +x.y27.open||0;
+    return hs.map(h => `<span class="nm">${esc(h.name)}</span>`).join('') + Array.from({length:o}, () => '<span class="opn">Open</span>').join('') || '<span class="opn">Not filled yet</span>'; };
+  const card = (id, cls) => { const x = S(id); if (!x || !x.y27 || !x.y27.exists) return '';
+    return `<div class="seat ${cls||gcl(x.group)} ${selSeat===id?'sel':''}" data-seat="${esc(id)}" tabindex="0" role="button" aria-label="${esc(x.title)}">
+      <div class="st">${esc(x.title)}</div><div class="who">${who(x)}</div>
+      <div class="pay ${x.payRange?'':'tbd'}">${x.payRange?esc(x.payRange):'Pay range coming'}</div>
+      ${x.y27.note?`<div class="nt">${esc(x.y27.note)}</div>`:''}</div>`; };
+  let h = `<p class="note" style="margin-top:14px;max-width:80ch">Where we'll be at the end of 2027. Each box is a seat: a role, what it owns, and what it pays. <b>Open</b> means a seat we plan to fill. Read each ladder from the bottom up to see how you can grow here, then click any seat for its details.</p>`;
+  if (!live.length){ $('orgView').innerHTML = h + '<div class="empty" style="margin-top:12px">The org chart has not been set up yet.</div>'; return; }
+  h += `<div class="lband"><div class="lbl">Owners</div><div class="rung">${card('owners','g-ldr')}</div></div><div class="up" aria-hidden="true" style="text-align:center">&#9660;</div>`;
+  h += `<div class="lband"><div class="lbl">Leadership ladder</div>${LEADROWS.map((r,i) => `${i?'<div class="up" aria-hidden="true">&#9660;</div>':''}<div class="rung">${r.map(id => card(id,'g-ldr')).join('')}</div>`).join('')}</div>`;
+  h += `<div class="ladders">${LANES.map(l => `<div class="lane ${l.rungs.some(r=>r.length>1)?'wide':''}"><div class="lbl">${esc(l.name)}</div>${l.rungs.map((r,i) =>
+      `${i?'<div class="up" aria-hidden="true">&#9650;</div>':''}<div class="rung ${r.length>1?'multi':''}">${r.map(id => card(id,l.cls)).join(r.length>1?'<span class="or">or</span>':'')}</div>`).join('')}</div>`).join('')}</div>`;
+  const outs = live.filter(x => x.outside);
+  if (outs.length) h += `<div class="outrow"><span class="lbl">Outside support</span>${outs.map(o => `<button type="button" class="oc ${selSeat===o.id?'sel':''}" data-seat="${esc(o.id)}">${esc(o.title)}</button>`).join('')}</div>`;
+  const x = S(selSeat);
+  if (x){
+    const li = a => (a&&a.length) ? `<ul>${a.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="note" style="margin:4px 0 0">To be written.</p>';
+    const nx = NEXT[x.id] || [];
+    const nextHtml = x.outside ? '<p class="note" style="margin:4px 0 0">Outside support, not a seat on our ladder.</p>'
+      : nx.length ? `<p style="margin:4px 0 0">${nx.map(id => `<button type="button" class="linkb" data-seat="${esc(id)}">${esc((S(id)||{}).title||id)}</button>`).join(' or ')}</p>`
+      : '<p class="note" style="margin:4px 0 0">Top of this ladder. The next step is a leadership conversation with Jessie and Gabe.</p>';
+    const from = Object.keys(NEXT).filter(k => NEXT[k].includes(x.id)).map(k => (S(k)||{}).title).filter(Boolean);
+    if (editSeat && EDIT){
+      h += `<div class="editor" style="margin-top:12px"><label class="wide">Seat title<input type="text" id="seTitle" value="${esc(x.title)}"></label>
+        <label>Pay range (everyone on the team sees this)<input type="text" id="sePay" value="${esc(x.payRange||'')}" placeholder="e.g. $18-24/hr"></label>
+        <label>Open seats to fill by end of 2027<input type="number" min="0" step="1" id="seOpen" value="${+x.y27.open||0}"></label>
+        <label>Who sits here at end of 2027 (one per line)<textarea id="seY27" rows="3">${esc((x.y27.holders||[]).map(h=>h.name).join('\n'))}</textarea></label>
+        <label>Change coming in 2027 (shows on the seat)<textarea id="seNote" rows="3">${esc(x.y27.note||'')}</textarea></label>
+        <label class="wide">Purpose<textarea id="sePurpose" rows="2">${esc(x.purpose||'')}</textarea></label>
+        <label class="wide">Responsibilities (one per line)<textarea id="seResp" rows="5">${esc((x.resp||[]).join('\n'))}</textarea></label>
+        <label class="wide">How we measure it (one per line)<textarea id="seKpi" rows="3">${esc((x.kpis||[]).join('\n'))}</textarea></label>
+        <label class="wide">What to learn to grow into this seat (one per line; these feed quarterly goals)<textarea id="seMods" rows="4">${esc((x.modules||[]).join('\n'))}</textarea></label>
+        <label class="wide">Role documents (one per line)<textarea id="seDocs" rows="2">${esc((x.docs||[]).join('\n'))}</textarea></label>
+        <label class="wide">Job description link (Google Drive, starts with https://)<input type="text" id="seJd" value="${esc((x.jd||{}).url||'')}"></label>
+        <div class="btns"><button class="act" type="button" id="seSave">Save seat</button><button class="ghost" type="button" id="seCancel">Cancel</button></div></div>`;
+    } else {
+      const hs = (x.y27.holders||[]).map(h=>h.name), o = +x.y27.open||0;
+      const whoTxt = [hs.join(', '), o ? (o>1 ? o+' open seats' : 'Open seat') : ''].filter(Boolean).join(' + ') || 'Open seat';
+      h += `<div class="seatd"><h3>${esc(x.title)}</h3>
+        <div><div class="k">Purpose</div><p style="margin:4px 0 0">${esc(x.purpose||'')}</p>
+          <div class="k" style="margin-top:10px">End of 2027</div><p style="margin:4px 0 0">${esc(whoTxt)}${x.y27.note?'<br><span class="note">'+esc(x.y27.note)+'</span>':''}</p>
+          <div class="k" style="margin-top:10px">Pay range</div><p style="margin:4px 0 0">${x.payRange?'<b>'+esc(x.payRange)+'</b>':'<span class="note">Coming soon</span>'}</p>
+          <div class="k" style="margin-top:10px">Reports to</div><p style="margin:4px 0 0">${esc((S(x.y27.parent)||{}).title||'-')}${x.dotted?'<br><span class="note">'+esc(x.dotted)+'</span>':''}</p></div>
+        <div><div class="k">What this seat owns</div>${li(x.resp)}<div class="k" style="margin-top:10px">How we measure it</div>${li(x.kpis)}</div>
+        <div><div class="k">Job description</div>${x.jd && /^https:\/\//.test(x.jd.url||'') ? `<p style="margin:4px 0 0"><a href="${esc(x.jd.url)}" target="_blank" rel="noopener">${esc(x.jd.title||'Open the job description')}</a></p>` : '<p class="note" style="margin:4px 0 0">No job description written yet.</p>'}
+          <div class="k" style="margin-top:10px">Next step up</div>${nextHtml}${from.length?`<div class="k" style="margin-top:10px">People usually come from</div><p style="margin:4px 0 0">${esc(from.join(' or '))}</p>`:''}
+          <div class="k" style="margin-top:10px">What to learn to grow into this seat</div>${(x.modules&&x.modules.length)?li(x.modules):'<p class="note" style="margin:4px 0 0">Added during 90-day planning.</p>'}
+          ${x.docs&&x.docs.length?`<div class="k" style="margin-top:10px">Role documents</div>${(() => `<ul>${x.docs.map(t => { const m = String(t).match(/^(.*?)\s*[—|-]\s*(https:\/\/\S+)$/); return `<li>${m ? `<a href="${esc(m[2])}" target="_blank" rel="noopener">${esc(m[1])}</a>` : esc(t)}</li>`; }).join('')}</ul>`)()}`:''}
+          ${EDIT?'<div style="margin-top:10px"><button class="ghost" type="button" id="seEdit">Edit this seat</button></div>':''}</div></div>`;
+    }
+  } else h += `<p class="note" style="margin-top:10px">Click any seat to see what it owns, what it pays, and the next step up.</p>`;
+  $('orgView').innerHTML = h;
+}
+$('orgView').addEventListener('click', async e => {
+  const st = e.target.closest('[data-seat]'); if (st){ e.stopPropagation(); const id = st.dataset.seat; selSeat = (selSeat===id && !st.classList.contains('linkb')) ? null : id; editSeat = false; renderOrg(); const d = $('orgView').querySelector('.seatd'); if (d && st.classList.contains('linkb')) d.scrollIntoView({block:'nearest'}); return; }
+  if (e.target.id==='seEdit'){ editSeat = true; renderOrg(); return; }
+  if (e.target.id==='seCancel'){ editSeat = false; renderOrg(); return; }
+  if (e.target.id==='seSave'){
+    const lines = id => $(id).value.split('\n').map(t=>t.trim()).filter(Boolean);
+    const x = SEATS.find(y => y.id===selSeat);
+    const patch = { title: $('seTitle').value.trim() || x.title, payRange: $('sePay').value.trim(), purpose: $('sePurpose').value.trim(), resp: lines('seResp'), kpis: lines('seKpi'),
+                    modules: lines('seMods'), docs: lines('seDocs'), jd: /^https:\/\//.test($('seJd').value.trim()) ? {...(x.jd||{}), url: $('seJd').value.trim()} : null,
+                    y27: {...x.y27, holders: lines('seY27').map(n => ({name:n})), open: Math.max(0, Math.round(+$('seOpen').value||0)), note: $('seNote').value.trim()} };
+    try { await DB.collection('seats').doc(selSeat).update(patch); editSeat = false; } catch(err){ $('gStatus').textContent = 'The seat did not save.'; }
+    renderOrg();
+  }
+});
+$('orgView').addEventListener('keydown', e => { const st = e.target.closest('[data-seat]'); if (st && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); st.click(); } });
+$('meSel').addEventListener('change', e => { V.me = e.target.value; saveV(); renderMe(); });
+$('zoom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.zoom = +b.dataset.z; addTaskFor = null; saveV(); renderGantt(); });
+$('ownerF').addEventListener('change', e => { V.ownerF = e.target.value; saveV(); renderGantt(); });
+$('areaF').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.areas[b.dataset.a] = V.areas[b.dataset.a]===false; saveV(); renderGantt(); });
+$('addGoal').onclick = () => { editing = {text:'', area:'Team', owner: V.ownerF || 'Jessie', start: V.zoom ? ymd(Date.UTC(2027,(V.zoom-1)*3,1)) : '2027-01-04', end: V.zoom ? ymd(Date.UTC(2027,V.zoom*3,0)) : '2027-03-31', status:'Not started'}; confirmDel = false; renderEditor(); $('edText').focus(); };
+$('managePos').onclick = () => { editing = null;
+  $('editor').innerHTML = `<div class="editor"><label class="wide">People and positions you can assign (one per line)<textarea id="posList" rows="8">${esc(POS.join('\n'))}</textarea></label><div class="btns"><button class="act" type="button" id="posSave">Save list</button><button class="ghost" type="button" id="posCancel">Cancel</button></div></div>`; };
+$('editor').addEventListener('click', async e => {
+  const id = e.target.id;
+  if (id==='edCancel' || id==='posCancel'){ editing = null; confirmDel = false; $('editor').innerHTML = ''; }
+  else if (id==='edSave') await saveEditor();
+  else if (id==='edDel'){ if (!confirmDel){ confirmDel = true; renderEditor(); return; }
+    try { const [c,gid] = editing.key.split('/'); await DB.collection(c).doc(gid).delete();
+      for (const t of (c==='lgoals'?LTASKS:TASKS).filter(t=>t.goal===gid)) await DB.collection(c==='lgoals'?'ltasks':'tasks').doc(t.id).delete(); } catch(err){ $('gStatus').textContent = 'Delete did not go through.'; }
+    editing = null; confirmDel = false; renderGantt(); }
+  else if (id==='posSave'){ const list = $('posList').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    try { await DB.doc('settings/team').set({positions: list}); } catch(err){ $('gStatus').textContent = 'The list did not save.'; } $('editor').innerHTML = ''; }
+});
+$('scoreEdit').addEventListener('click', async e => { const id = e.target.id;
+  if (id==='editScoreBtn'){ editScore = true; renderScoreEditor(); } else if (id==='sCancel'){ editScore = false; renderScoreEditor(); } else if (id==='sSave') await saveScore(); });
+$('gantt').addEventListener('click', async e => {
+  const t = e.target;
+  const op = t.closest('[data-open]');
+  if (op){ openG = openG===op.dataset.open ? null : op.dataset.open; renderGantt(); return; }
+  if (t.dataset.close){ openG = null; renderGantt(); return; }
+  if (t.dataset.edit){ editing = {key: t.dataset.edit}; confirmDel = false; renderEditor(); $('editor').scrollIntoView({block:'nearest'}); }
+  else if (t.dataset.addtask){ addTaskFor = t.dataset.addtask; renderGantt(); const x = $('ntText'); if (x) x.focus(); }
+  else if (t.id==='ntCancel'){ addTaskFor = null; renderGantt(); }
+  else if (t.id==='ntAdd'){ const text = $('ntText').value.trim(); if (!text){ $('ntText').focus(); return; }
+    const [c, gid] = addTaskFor.split('/');
+    try { await DB.collection(c==='lgoals'?'ltasks':'tasks').add({goal: gid, text, owner: $('ntOwner').value, week: $('ntWeek').value, done: false}); } catch(err){ $('gStatus').textContent = 'The task did not save.'; }
+    addTaskFor = null; renderGantt(); }
+  else if (t.dataset.tdel){ try { await ref(t.dataset.tdel).delete(); } catch(err){ $('gStatus').textContent = 'Remove did not go through.'; } }
+});
+$('gantt').addEventListener('keydown', e => { if ((e.target.dataset.edit||e.target.dataset.open) && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); e.target.click(); } });
+$('gantt').addEventListener('change', async e => { const t = e.target;
+  if (t.dataset.st) await upd(t.dataset.st, {status: t.value});
+  else if (t.dataset.own) await upd(t.dataset.own, {owner: t.value});
+  else if (t.dataset.tdone) await upd(t.dataset.tdone, {done: t.checked});
+  else if (t.dataset.town) await upd(t.dataset.town, {owner: t.value});
+});
+
+// ------------------------------------------------------------- data
+async function init(){
+  renderBoard(); renderGantt();
+  try { DB = await claude.use('db'); } catch(e){ DB = null; }
+  if (!DB){ mode = 'off'; $('updated').textContent = 'Sign in to see the board.'; $('gStatus').textContent = 'The goals could not be loaded in this view.'; renderBoard(); renderGantt(); return; }
+  try { USER = await claude.use('user'); EDIT = USER ? !!(await USER.canEdit()) : false; ME_ID = USER ? await USER.id() : null; } catch(e){ EDIT = false; }
+  $('execSeg').hidden = !EDIT; renderMe();
+  try { V = Object.assign({ zoom: 0, ownerF: '', areas: {} }, JSON.parse(localStorage.getItem('ssTeam:' + ME_ID) || 'null') || {}); } catch(e){}
+  V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = '';   // everyone opens the app on Today
+  myPerson = (USER && USER.person) ? USER.person() : ''; loginsReady = true;
+  if (EDIT && !V.me) V.me = myPerson;
+  if (EDIT) loadMembers();
+  renderMe();
+  DB.collection('progress').onSnapshot(s => { PROG = {}; s.docs.forEach(d => { PROG[d.id] = d.data(); }); renderMe(); renderGantt(); }, () => {});
+  const timer = setTimeout(() => { if (mode==='loading'){ $('gStatus').textContent = "Can't reach the goals yet. Check your connection."; } }, 10000);
+  const done = () => { clearTimeout(timer); mode = 'ready'; };
+  DB.collection('goals').onSnapshot(s => { done(); GOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => { done(); $('gStatus').textContent = 'The goals could not be loaded.'; renderGantt(); });
+  DB.collection('tasks').onSnapshot(s => { TASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
+  if (EDIT){
+    DB.collection('lgoals').onSnapshot(s => { LGOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
+    DB.collection('ltasks').onSnapshot(s => { LTASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
+  }
+  DB.doc('settings/team').onSnapshot(s => { POS = (s.exists && Array.isArray(s.data().positions)) ? s.data().positions.slice() : []; renderGantt(); }, () => {});
+  DB.collection('seats').onSnapshot(s => { SEATS = s.docs.map(d => ({id:d.id, ...d.data()})); if (V.view==='org' && !editSeat) renderOrg(); }, () => {});
+  DB.doc('settings/board').onSnapshot(s => { BOARD = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; renderBoard(); if (editScore) renderScoreEditor(); }, () => {});
+}
+// ------------------------------------------------------------- team list (who can sign in)
+let memDraft = {email:'', person:'', role:'member'};
+async function loadMembers(){ try { MEMBERS = await SS.members.list(); } catch(e){ MEMBERS = []; } if (V.view==='all') renderAll(); }
+function renderMembers(){
+  const box = $('loginList'); if (!box) return;
+  if (box.contains(document.activeElement)) return;
+  const rows = MEMBERS.map(m => `<div class="prow"><div class="tx"><b>${esc(m.person)}</b> <span class="note">${esc(m.email)}</span></div>
+      <select data-mrole="${esc(m.email)}" aria-label="Role for ${esc(m.person)}"><option value="member"${m.role==='member'?' selected':''}>Team member</option><option value="leader"${m.role==='leader'?' selected':''}>Leader (sees everything)</option></select>
+      <label class="note"><input type="checkbox" data-mact="${esc(m.email)}" ${m.active?'checked':''}> Can sign in</label>
+      ${m.email===SS.me.email?'':`<button class="link" type="button" data-mdel="${esc(m.email)}">Remove</button>`}</div>`).join('');
+  box.innerHTML = `<h2>Team logins</h2>
+    <p class="note" style="max-width:85ch">People on this list sign in with their email and a 6-digit code. Team members see their own 90-day plan plus the team pages. Leaders also see everyone's plans, leadership goals and the cash plan.</p>
+    <div class="wk">${rows || '<div class="note">Nobody on the list yet.</div>'}</div>
+    <div class="editor" style="margin-top:10px">
+      <label>Person<select id="mPerson"><option value="">Pick a name</option>${POS.map(p => `<option${p===memDraft.person?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+      <label>Email<input type="email" id="mEmail" value="${esc(memDraft.email)}" placeholder="name@example.com"></label>
+      <label>Access<select id="mRole"><option value="member">Team member</option><option value="leader"${memDraft.role==='leader'?' selected':''}>Leader (sees everything)</option></select></label>
+      <div class="btns"><button class="act" type="button" id="mAdd">Add to team list</button></div></div>
+    <p class="status" id="mSt"></p>`;
+}
+document.addEventListener('input', e => { if (e.target.id==='mEmail') memDraft.email = e.target.value; });
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id==='mPerson'){ memDraft.person = t.value; return; }
+  if (t.id==='mRole'){ memDraft.role = t.value; return; }
+  const em = t.dataset && (t.dataset.mrole || t.dataset.mact); if (!em) return;
+  const m = MEMBERS.find(x => x.email===em); if (!m) return;
+  if (t.dataset.mrole) m.role = t.value; else m.active = t.checked;
+  try { await SS.members.save(m); } catch(err){ $('mSt').textContent = 'That change did not save.'; }
+  loadMembers();
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#mAdd,[data-mdel]'); if (!b) return;
+  if (b.id==='mAdd'){
+    memDraft.email = $('mEmail').value.trim().toLowerCase(); memDraft.person = $('mPerson').value; memDraft.role = $('mRole').value;
+    if (!memDraft.person || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(memDraft.email)){ $('mSt').textContent = 'Pick a name and type their email.'; return; }
+    try { await SS.members.save({...memDraft, active: true}); memDraft = {email:'', person:'', role:'member'}; $('mSt').textContent = ''; document.activeElement.blur(); await loadMembers(); $('mSt').textContent = 'Added. They can sign in now.'; }
+    catch(err){ $('mSt').textContent = 'That did not save.'; }
+    return; }
+  if (b.dataset.mdel){ const m = MEMBERS.find(x => x.email===b.dataset.mdel);
+    if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = `Remove ${m ? m.person : ''}? Click again`; return; }
+    try { await SS.members.remove(b.dataset.mdel); } catch(err){ $('mSt').textContent = 'Remove did not go through.'; } loadMembers(); }
+});
+
+init();
+
+// ======================= cash plan (leaders only; model comes from the db)
+let CASH = null;
+function startCash(MODEL){
+
+
+const DAY = 86400000;
+const D = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); };
+const ymd = t => new Date(t).toISOString().slice(0,10);
+const Y = t => new Date(t).getUTCFullYear(), M = t => new Date(t).getUTCMonth()+1, DD = t => new Date(t).getUTCDate();
+const EOM = t => Date.UTC(Y(t), M(t), 0);
+const mkDate = (y,m,d) => Date.UTC(y, m-1, d);
+const dim = t => DD(EOM(t));
+const fmt$ = v => (v<0?'-':'') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+const fmtK = v => (v<0?'-':'') + '$' + (Math.abs(v)>=1e6 ? (Math.abs(v)/1e6).toFixed(2)+'M' : Math.round(Math.abs(v)/1000)+'K');
+const pct = v => (v*100).toFixed(1).replace(/\.0$/,'') + '%';
+const num = v => v==null||v===''?0:+v;
+const md = t => new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+
+const BASE = JSON.parse(JSON.stringify(MODEL));
+let S;
+function freshState(){
+  return { inputs: JSON.parse(JSON.stringify(BASE.inputs)),
+           people: JSON.parse(JSON.stringify(BASE.people)), bills: BASE.bills.map(b=>({key:b.key, base:b.base})),
+           period: 'W', steps: 3, profitGoal: BASE.goals.prof_lo, zoom: 0, areas: {}, ownerF: '' };
+}
+function load(){ try { const s = JSON.parse(localStorage.getItem('ss27') || 'null'); if (s && s.v===5) return s.state; } catch(e){} return null; }
+function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S})); } catch(e){} }
+S = load() || freshState();
+
+// ------------------------------------------------------------------ engine (mirrors the Excel formulas)
+function compute(over, act){
+  if (act === undefined) act = ACT;
+  const I = Object.assign({}, S.inputs, over||{}), W = BASE.weeks.map(([a,b]) => ({ws:D(a), we:D(b)}));
+  const P = S.people.map(p => ({...p, start: p.start? D(p.start):0, r1d: p.r1d? D(p.r1d):0, r2d: p.r2d? D(p.r2d):0}));
+  P.forEach(p => { p.on = num(p.rate)>0 && !(p.status==='New hire' && !p.start);
+                   p.wk0 = !p.on ? 0 : (p.payType==='Salary' ? p.rate/52 : p.rate*p.hrs);
+                   p.Q = !p.on ? 0 : (p.start ? p.start + p.wait*DAY : D('2026-01-01')); p.g = 0; });
+  const pick = name => { const p = P.find(x => x.name.startsWith(name)); return p ? p.start : 0; };
+  const startBD = pick('Business Development'), startJ1 = pick('Journeyman #1'), startJ2 = pick('Journeyman #2');
+  const proj = PROJECTS.map(p => ({...p, include: num(p.include), contract: num(p.contract), months: num(p.months)||1, start: p.start? D(p.start):0}));
+  proj.forEach(p => { p.end = (p.start && p.include) ? p.start + (Math.round(p.months*365/12)-1)*DAY : 0; p.mid = p.start + Math.round(p.months*365/24)*DAY; });
+  const veh = BASE.vehicles.map((v,i) => ({...v, start: i===0 ? startJ2 : (v.start? D(v.start):0)}));
+  const bills = BASE.bills.map((b,i) => ({...b, base: num(S.bills[i].base), ch: b.changes.map(([d,a]) => [D(d), a]).sort((x,y)=>x[0]-y[0])}));
+  const billAmt = (b,t) => { let a = b.base; for (const [d,v] of b.ch) if (d<=t) a = v; return a; };
+  const hol = BASE.holidays.map(([d,f]) => [D(d), f]);
+  const pullIn = (dd, w) => { const pA = mkDate(Y(w.ws), M(w.ws), Math.min(dd, dim(w.ws))); if (pA>=w.ws && pA<=w.we) return pA;
+                              if (w.dB>0){ const pB = mkDate(Y(w.nx), M(w.nx), Math.min(dd, dim(w.nx))); if (pB<=w.we) return pB; } return 0; };
+  W.forEach(w => { w.nx = EOM(w.ws)+DAY; w.dA = (Math.min(w.we, EOM(w.ws)) - w.ws)/DAY + 1; w.dB = (w.we-w.ws)/DAY + 1 - w.dA;
+                   w.fA = w.dA/dim(w.ws); w.fB = w.dB/dim(w.nx); w.mo = M(w.ws); w.qt = Math.ceil(w.mo/3);
+                   w.d1 = DD(w.ws)===1 ? w.ws : (w.dB>0 ? w.nx : 0); w.n = (w.we-w.ws)/DAY+1;
+                   w.hol = 1 - hol.reduce((s,[d,f]) => s + ((d>=w.ws && d<=w.we) ? 1-f : 0), 0); });
+  const daysEmp = (p,w) => !p.start ? 0 : (p.start<=w.ws ? w.n : (p.start<=w.we ? (w.we-p.start)/DAY+1 : 0));
+  const ramp = (p,w) => { const r = p.ramp||1; const x = (w.ws-p.start)/DAY/(r*365/12); return Math.min(1, x); };
+  const sHire = W.map(w => P.reduce((s,p) => s + ((p.start && p.start<=w.ws) ? p.sales*ramp(p,w) : 0), 0) * w.n/7);
+  const cs = W.map(w => P.reduce((s,p) => s + ((p.start && p.start<=w.ws && p.comm) ? p.sales*ramp(p,w) : 0), 0) * w.n/7);
+  const baseAnnual = num(I.goal) - sHire.reduce((a,b)=>a+b,0);
+  const monthBase = BASE.shares.map(s => Math.round(s*baseAnnual));
+  const R = {}; const row = k => (R[k] = R[k] || new Array(W.length).fill(0));
+  const pInc = [[startBD, num(I.p1)], [startJ1, num(I.p2)], [startJ2, num(I.p3)]];
+  W.forEach((w,j) => {
+    const sb = (monthBase[w.mo-1]*w.fA + (w.dB>0 ? monthBase[M(w.nx)-1]*w.fB : 0)) * w.hol;
+    const up = (sb + sHire[j]) * (pInc.reduce((f,[d,p]) => f*(1+(w.ws>=d ? p:0)), 1) - 1);
+    row('s_sales')[j] = sb + sHire[j] + up; row('s_base')[j] = sb; row('s_hire')[j] = sHire[j]; row('s_up')[j] = up;
+    const inW = t => t>=w.ws && t<=w.we;
+    row('s_proj')[j] = proj.reduce((s,p) => s + ((p.include && p.end>0) ? p.contract*((inW(p.start)?p.d1:0)+(inW(p.mid)?p.d2:0)+(inW(p.end)?p.d3:0)) : 0), 0);
+    row('c5016')[j] = proj.reduce((s,p) => s + ((p.include && p.end>0) ? p.contract*p.cost*Math.max(0,(Math.min(w.we,p.end)-Math.max(w.ws,p.start))/DAY+1)/((p.end-p.start)/DAY+1) : 0), 0);
+    bills.forEach(b => {
+      let v;
+      if (b.day===0) v = billAmt(b,w.ws)*w.fA + (w.dB>0 ? billAmt(b,w.nx)*w.fB : 0);
+      else { v = 0; const pA = mkDate(Y(w.ws), M(w.ws), Math.min(b.day, dim(w.ws))); if (inW(pA)) v += billAmt(b,pA);
+             if (w.dB>0){ const pB = mkDate(Y(w.nx), M(w.nx), Math.min(b.day, dim(w.nx))); if (pB<=w.we) v += billAmt(b,pB); } }
+      row('e'+b.key)[j] = v;
+    });
+    let gross = {Field:0, Office:0, Officer:0}, wc = 0;
+    P.forEach(p => { if (!p.on) return;
+      const rate = (p.r2d && w.ws>=p.r2d) ? p.r2 : ((p.r1d && w.ws>=p.r1d) ? p.r1 : p.rate);
+      const wk = p.payType==='Salary' ? rate/52 : rate*p.hrs;
+      const days = !p.start ? w.n : Math.max(0, (w.we - Math.max(w.ws, p.start))/DAY + 1);
+      const g = wk*days/7; p.g += g; gross[p.dept] += g; wc += (p.wc||0)*g; });
+    row('c5060')[j] = gross.Field*num(I.net); row('c5065')[j] = gross.Field*num(I.tax);
+    row('e6105')[j] = gross.Officer*num(I.net); row('e6106')[j] = gross.Office*num(I.net);
+    row('e6108')[j] = (gross.Office+gross.Officer)*num(I.tax); row('e6109')[j] = wc;
+    const pB = pullIn(BASE.billing.ben, w), pT = pullIn(BASE.billing.tech, w), pV = pullIn(BASE.billing.van, w), pI = pullIn(BASE.billing.vins, w);
+    const pVp = pullIn(5, w), pVi = pullIn(16, w);
+    row('e_hl')[j] = pB ? P.reduce((s,p) => s + ((p.Q>0 && p.Q<=pB) ? p.ben : 0), 0) : 0;
+    row('e6216')[j] = P.reduce((s,p) => s + (p.start ? p.fuel*daysEmp(p,w) : 0), 0)*12/365;
+    row('e6640k')[j] = pT ? P.reduce((s,p) => s + ((p.start && p.start<=pT) ? p.tech*p.techCost : 0), 0) : 0;
+    row('e6640l')[j] = pT ? P.reduce((s,p) => s + ((p.start && p.start<=pT && p.wk0>0) ? p.tech*p.att : 0), 0) : 0;
+    row('e6229')[j] = pV ? P.reduce((s,p) => s + ((p.start && p.start + BASE.billing.vanLag*DAY<=pV) ? p.van*p.vanPmt : 0), 0) : 0;
+    row('e6685n')[j] = P.reduce((s,p) => s + ((inW(p.start) && p.wk0>0) ? (p.uni||0)*BASE.billing.uniAmt : 0), 0);
+    row('e6221')[j] = (pI ? P.reduce((s,p) => s + ((p.start && p.start<=pI) ? p.van*p.vanIns : 0), 0) : 0)
+                    + (pVi ? veh.reduce((s,v) => s + ((v.include && v.start>0 && v.start<=pVi) ? v.ins : 0), 0) : 0);
+    row('e6232')[j] = pVp ? veh.reduce((s,v) => s + ((v.include && v.start>0 && v.start<=pVp) ? v.pmt : 0), 0) : 0;
+    row('e6250')[j] = P.reduce((s,p) => s + ((inW(p.start) && p.wk0>0) ? p.van*p.vanOne : 0), 0) + veh.reduce((s,v) => s + ((v.include && inW(v.start)) ? v.down : 0), 0);
+    row('e6690')[j] = P.reduce((s,p) => s + ((inW(p.start) && p.wk0>0) ? p.hireOne : 0), 0);
+    row('c5015')[j] = row('s_sales')[j]*num(I.supp);
+    row('e6316')[j] = (w.d1 && (M(w.d1)-1)%3===0) ? num(I.pt50) : 0;
+    row('x2200')[j] = BASE.taxes.reduce((s,[d,a]) => s + (inW(D(d)) ? a : 0), 0);
+  });
+  const closed = j => act && act[j] && act[j].closed;
+  const av = (j,k) => { const v = act[j].v || {}; return v[k]==null ? 0 : num(v[k]); };
+  const has = (j,k) => act[j].v && act[j].v[k]!=null && act[j].v[k]!=='';
+  W.forEach((w,j) => { if (closed(j)) EARLY_KEYS.forEach(k => { if (k!=='c5210' && k!=='e6107') row(k)[j] = av(j,k); }); });
+  const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
+  let cq = 0;
+  W.forEach((w,j) => {
+    row('c5210')[j] = w.d1 ? num(I.proc)*(M(w.d1)===1 ? num(I.dec26) : mSales[M(w.d1)-2]) : 0;
+    cq = (j>0 && W[j-1].qt===w.qt) ? cq + cs[j] : cs[j];
+    const thr = BASE.billing.commThr; row('e6107')[j] = BASE.billing.commPct*(Math.max(0,cq-thr) - Math.max(0,cq-cs[j]-thr));
+    if (closed(j)){ row('c5210')[j] = av(j,'c5210'); row('e6107')[j] = av(j,'e6107'); }
+  });
+  const G = {
+    t_inc: ['s_sales','s_proj'],
+    t_cogs: ['e5000','e5005','e5010','c5015','c5016','e5055','c5060','c5065','e5200','c5210','e6825'],
+    t6100: ['e6105','e6106','e6107','e6108','e6109','e6110','e_hl'],
+    t6200: ['e6210','e6215','e6216','e6220','e6221','e6230','e6232','e6240','e6245','e6227','e6228','e6229','e6250'],
+    t6300: ['e6305','e6310','e6316','e6315','e6320','e6330'],
+    t6400: ['e6403','e6405','e6406','e6410'],
+    t6845: ['e6655','e6665','e6846','e6847','e6848','e6849','e6850'],
+    t6600: ['e6615','e6620','e6630','e6635','e6640a','e6640c','e6640d','e6640e','e6640f','e6640g','e6640h','e6640i','e6640j','e6640k','e6640l','e6645','e6650','e6660','e6670a','e6670b','e6670c','e6670d','e6675','e6680','e6685','e6685n','e6690','e6830','e6835','e6840','e6840a','t6845'],
+    t6900: ['e6905','e6920'],
+    t_cash: ['e3125','x3126','e2100','e2101','x2200','eRENT'],
+  };
+  const sumRows = (keys, j) => keys.reduce((s,k) => s + (R[k] ? R[k][j] : 0), 0);
+  let chk = num(I.chk0), own = num(I.own0), tax = num(I.tax0), prof = num(I.prof0), topups = 0;
+  W.forEach((w,j) => {
+    let draw = 0, bonus = 0;
+    if (j===0) draw = num(I.draw_jan);
+    else if (w.d1 && (M(w.d1)-1)%3===0 && M(w.d1)>1){
+      const pq = Math.ceil(M(w.d1)/3)-1; let net = 0, np = 0;
+      for (let k=0;k<j;k++) if (W[k].qt===pq){ net += R.k_net[k]; np += R.np[k]; }
+      draw = Math.max(num(I.draw_min), num(I.draw_pct)*Math.max(0, net));
+      bonus = np >= num(I.bonus_tgt) ? num(I.bonus_amt) : 0;
+    }
+    if (closed(j)){ draw = av(j,'x3126'); bonus = av(j,'e6110'); }
+    row('x3126')[j] = draw; row('e6110')[j] = bonus;
+    ['t_cogs','t6100','t6200','t6300','t6400','t6845','t6600','t6900','t_cash','t_inc'].forEach(t => row(t)[j] = sumRows(G[t], j));
+    row('gp')[j] = R.t_inc[j] - R.t_cogs[j];
+    row('k_out')[j] = R.t_cogs[j] + R.t6100[j] + R.t6200[j] + R.t6300[j] + R.t6400[j] + R.t6600[j] + R.t6900[j] + R.t_cash[j];
+    row('k_net')[j] = R.t_inc[j] - R.k_out[j];
+    row('np')[j] = R.gp[j] - R.t6100[j] - (R.t6200[j] - R.e6227[j] - R.e6228[j] - R.e6229[j] - R.e6250[j]) - R.t6300[j] - R.t6400[j] - R.t6600[j] - R.t6900[j];
+    const floor = (I.pf_fdate && w.ws >= D(I.pf_fdate)) ? num(I.pf_famt) : num(I.pf_floor);
+    const flow = R.k_net[j] + draw + R.x2200[j];
+    const pool = chk + flow - floor;            // above the floor: sweep it.  below: top checking back up from Profit (MMA)
+    let po = Math.max(0,pool)*num(I.pf_own), pt = Math.max(0,pool)*num(I.pf_tax), pp = pool - po - pt;
+    if (closed(j)){ po = av(j,'pf_o'); pt = av(j,'pf_t'); pp = av(j,'pf_p'); chk = chk + flow - po - pt - pp; }
+    else { if (pool < 0) topups -= pool; chk = floor; }
+    row('pf_o')[j] = po; row('pf_t')[j] = pt; row('pf_p')[j] = pp;
+    own = own + po - draw; tax = tax + pt - R.x2200[j]; prof = prof + pp;
+    if (closed(j)){ const b = act[j].bal || {};
+      if (b.b_chk!=null && b.b_chk!=='') chk = num(b.b_chk); if (b.b_prof!=null && b.b_prof!=='') prof = num(b.b_prof);
+      if (b.b_tax!=null && b.b_tax!=='') tax = num(b.b_tax); if (b.b_own!=null && b.b_own!=='') own = num(b.b_own); }
+    row('b_chk')[j] = chk; row('b_own')[j] = own; row('b_tax')[j] = tax; row('b_prof')[j] = prof; row('k_bal')[j] = chk+own+tax+prof;
+    row('hc')[j] = P.reduce((s,p) => s + ((p.wk0>0 && (p.start||0)<=w.we) ? 1 : 0), 0);
+  });
+  const lastClosed = W.reduce((m,w,j) => closed(j) ? j : m, -1);
+  return {W, R, P, baseAnnual, topups, lastClosed};
+}
+const npOf = o => o.R.np.reduce((a,b)=>a+b,0);
+function solvePrice(goal, steps){
+  const f = x => npOf(compute(steps===1 ? {p1:x, p2:0, p3:0} : {p1:x, p2:x, p3:x}));
+  if (f(0) >= goal) return 0;
+  let lo = 0, hi = 0.6; if (f(hi) < goal) return null;
+  for (let i=0;i<40;i++){ const m = (lo+hi)/2; if (f(m) >= goal) hi = m; else lo = m; }
+  return Math.ceil(hi*1000)/1000;     // round up to 0.1%
+}
+
+// ------------------------------------------------------------------ weekly layout (same order as the Excel weekly tab)
+const BL = k => { const b = BASE.bills.find(x => x.key===k); const sfx = b.cashOnly && /^62/.test(k) ? '  [CASH ONLY]' : (b.day ? ` (pulls ${b.day}${b.day===1||b.day===21||b.day===31?'st':b.day===2||b.day===22?'nd':b.day===3||b.day===23?'rd':'th'})` : ''); return ['e'+k, b.label + sfx, b.day ? 'R':'V']; };
+var LAYOUT_ = null;
+const LAYOUT = [
+ ['sec','INCOME'], ['s_sales','4000 - Sales (service work, all crews, incl. price increases)',''], ['s_proj','4020 - Big project draws (Big projects tab)',''], ['t_inc','Total Income','tot'],
+ ['sec','COST OF GOODS SOLD'], BL('5000'), BL('5005'), BL('5010'), ['c5015','5015 - Supplies & materials (16% of sales)','V'], ['c5016','5016 - Big project materials + rented labor','V'], BL('5055'),
+   ['c5060','5060 - Wages (field: Gabe, Gary, Aiden + new field hires)','V'], ['c5065','5065 - Taxes (field payroll)','V'], BL('5200'), ['c5210','5210 - Processing Fee (pulls 1st)','R'], BL('6825'), ['t_cogs','Total Cost Of Goods Sold','tot'],
+ ['gp','GROSS PROFIT','key'],
+ ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105','6105 - Officer Salary (Jessie)','V'], ['e6106','6106 - Admin Wages (Jaydah + BD rep + CSR)','V'], ['e6107','6107 - BD commission','V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
+ ['sec','6200 - AUTO EXPENSES'], BL('6210'), BL('6215'), ['e6216','6216 - Fuel / mileage - new hires','V'], BL('6220'), ['e6221','6221 - Insurance - new van + Gabe Tesla (pulls 16th)','R'], BL('6230'), ['e6232','6232 - Gabe sales vehicle (Tesla) (pulls 5th)','R'], BL('6240'), BL('6245'), BL('6227'), BL('6228'), ['e6229','6229 - New service van loan  [CASH ONLY, starts 30 days after hire]','R'], ['e6250','6250 - Van wrap ($5K) + vehicle down payments  [CASH ONLY]','R'], ['t6200','Total 6200 - Auto Expenses','tot'],
+ ['sec','6300 - ADVERTISING AND BUSINESS DEVELOPMENT'], BL('6305'), BL('6310'), ['e6316','6316 - PT50 sponsorship (quarterly, pulls 1st)','R'], BL('6315'), BL('6320'), BL('6330'), ['t6300','Total 6300 - Advertising and Business Development','tot'],
+ ['sec','6400 - BUSINESS DEVELOPMENT'], BL('6403'), BL('6405'), BL('6406'), BL('6410'), ['t6400','Total 6400 - Business Development','tot'],
+ ['sec','6600 - OFFICE & GENERAL BUSINESS EXPENSES'], BL('6615'), BL('6620'), BL('6630'), BL('6635'), BL('6640a'), BL('6640c'), BL('6640d'), BL('6640e'), BL('6640f'), BL('6640g'), BL('6640h'), BL('6640i'), BL('6640j'),
+   ['e6640k','6640k - Technology: laptops + tablets (new hires)','R'], ['e6640l','6640l - AT&T lines + software seats (new hires)','R'], BL('6645'), BL('6650'), BL('6660'), BL('6670a'), BL('6670b'), BL('6670c'), BL('6670d'), BL('6675'), BL('6680'), BL('6685'), ['e6685n','6685a - Uniforms - new field hires ($200 each)','R'],
+   ['e6690','6690 - New-hire one-time costs','R'], BL('6830'), BL('6835'), BL('6840'), BL('6840a'), BL('6655'), BL('6665'), BL('6846'), BL('6847'), BL('6848'), BL('6849'), BL('6850'), ['t6600','Total 6600 - Office & General Business Expenses','tot'],
+ ['sec','6900 - UTILITIES, REPAIRS & MAINTENANCE'], BL('6905'), BL('6920'), ['t6900','Total 6900 - Utilities, Repairs & Maintenance','tot'],
+ ['sec','CASH ONLY - NOT ON P&L'], BL('3125'), ['x3126',"3126 - Quarterly owner draw (from owner's comp)",'R'], BL('2100'), BL('2101'), ['x2200','2200 - Estimated tax payments (from tax account)','R'], BL('RENT'),
+   ['pf_o',"Owner's Comp transfer to Fifth Third (Profit First)",'O'], ['pf_t','Tax set-aside transfer to 5/3 (Profit First)','O'], ['pf_p','Transfer to MMA / Profit (negative = top-up back to checking)','O'],
+ ['sec','TOTALS & BALANCES'], ['k_out','TOTAL MONEY LEAVING ACCOUNT','key'], ['k_net','NET WEEKLY CASH FLOW','key'],
+   ['b_chk','CHECKING - Bus Complete x7311 (end of week)','bal'], ['b_prof','SAVINGS - MMA / Profit','bal'], ['b_tax','TAXES - 5/3 x2395','bal'], ['b_own',"OWNER'S COMP - Fifth Third x6019",'bal'], ['k_bal','TOTAL CASH - ALL ACCOUNTS','key'],
+   ['np','Net operating profit (P&L view)','tot'], ['hc','People on payroll','cnt'],
+];
+
+// ------------------------------------------------------------------ rendering
+let OUT;
+const $ = id => document.getElementById('c_' + id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const qSum = (k, q) => OUT.W.reduce((s,w,j) => s + (w.qt===q ? OUT.R[k][j] : 0), 0);
+const qEnd = (k, q) => { let v = 0; OUT.W.forEach((w,j) => { if (w.qt===q) v = OUT.R[k][j]; }); return v; };
+const yr = k => OUT.R[k].reduce((a,b)=>a+b,0);
+const last = k => OUT.R[k][OUT.R[k].length-1];
+
+function renderOverview(){
+  const g = BASE.goals, rev = yr('s_sales')+yr('s_proj'), np = yr('np'), goal = num(S.profitGoal);
+  const pctg = Math.max(0, Math.min(1, np/goal));
+  $('heroProfit').innerHTML = `<div class="k">Top goal: net operating profit 2027</div>
+    <div class="big">${fmtK(np)} <small>of ${fmtK(goal)}</small></div>
+    <div class="meter" role="img" aria-label="${Math.round(pctg*100)}% of goal"><i style="width:${(pctg*100).toFixed(1)}%;background:${np>=goal?'var(--good)':'var(--warn)'}"></i></div>
+    <div class="note">${np>=goal ? '<span class="pill good">On plan</span> Price increases cover the gap.' : `<span class="pill bad">${fmtK(goal-np)} short</span> Set price increases on the What-ifs &amp; pricing tab to close it.`}</div>`;
+  const I = S.inputs, steps = [[I.p1,'Jan 4 (BD rep starts)'],[I.p2,'Apr 5 (Journeyman #1)'],[I.p3,'Jul 5 (Journeyman #2)']].filter(([p])=>num(p)>0);
+  const comp = [I.p1,I.p2,I.p3].reduce((f,p)=>f*(1+num(p)),1)-1;
+  $('heroPrice').innerHTML = `<div class="k">Pricing baked into this plan</div>
+    <div class="big">${steps.length ? '+'+pct(comp) : 'None'} <small>${steps.length ? 'by July' : ''}</small></div>
+    <div class="note" style="margin-top:8px">${steps.length ? steps.map(([p,l])=>`+${pct(num(p))} from ${l}`).join('<br>') : 'No price increase yet.'}</div>
+    <div class="note">Service work: ${fmtK(num(I.goal))} at today's prices.</div>`;
+  const minProf = Math.min(...OUT.R.b_prof), minIdx = OUT.R.b_prof.indexOf(minProf);
+  const tiles = [
+    ['Revenue 2027', fmtK(rev), rev>=g.rev_lo ? ['good', rev>g.rev_hi?'Above $1.4M':'In $1.2-1.4M range'] : ['bad','Below $1.2M goal'], 'Service sales + big projects'],
+    ['Total cash Dec 31', fmtK(last('k_bal')), last('k_bal')>=num(S.inputs.cushion) ? ['good','Above cushion'] : ['bad','Below cushion'], 'All four accounts'],
+    ['Profit account Dec 31', fmtK(last('b_prof')), last('b_prof')>=g.kpi_pacct ? ['good','Hits $100K'] : ['warn','Short of $100K'], 'MMA / Profit'],
+    ['Checking', fmtK(num(S.inputs.pf_floor)) + '+', ['good','Never below the floor'], `Topped up from MMA: ${fmtK(OUT.topups)} this year`],
+    ['Lowest profit account', fmtK(minProf), minProf<0 ? ['bad','Runs out'] : ['good','OK'], 'week of ' + md(OUT.W[minIdx].ws)],
+    ['People on payroll', String(last('hc')), ['good', '+' + (last('hc') - OUT.R.hc[0]) + ' over the year'], 'by Dec 31'],
+  ];
+  $('tiles').innerHTML = tiles.map(([k,v,[c,s],sub]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s"><span class="pill ${c}">${s}</span></div><div class="s">${sub}</div></div>`).join('');
+  const sh = q => BASE.shares.slice((q-1)*3, q*3).reduce((a,b)=>a+b,0), qs = [1,2,3,4];
+  const rows = [
+    ['Revenue (plan)', q => qSum('s_sales',q)+qSum('s_proj',q), 1],
+    ['Seasonal revenue target', q => g.rev_lo*sh(q), 0],
+    ['Net operating profit', q => qSum('np',q), 2],
+    ['Profit goal, seasonal', q => goal*sh(q), 0],
+    ['Profit account, end of quarter', q => qEnd('b_prof',q), 1],
+    ['Total cash, end of quarter', q => qEnd('k_bal',q), 1],
+    ['Booked appts needed / mo', q => qSum('s_sales',q)/3/(g.kpi_sold*g.kpi_tick), 3],
+  ];
+  $('qtable').innerHTML = '<tr><th class="l"></th>' + qs.map(q=>`<th>Q${q}</th>`).join('') + '<th>2027</th></tr>' + rows.map(([l,f,b]) => {
+    const vs = qs.map(f), tot = b===3 ? vs.reduce((a,c)=>a+c,0)/4 : (l.includes('end of quarter') ? vs[3] : vs.reduce((a,c)=>a+c,0));
+    const cell = v => b===3 ? Math.round(v) : fmtK(v);
+    return `<tr${b===1||b===2?' style="font-weight:600"':''}><td class="l">${l}</td>${vs.map(v=>`<td>${cell(v)}</td>`).join('')}<td><b>${cell(tot)}</b></td></tr>`; }).join('');
+  drawChart();
+}
+function drawChart(){
+  const el = $('chart'), Wd = Math.max(320, el.clientWidth || 700), H = 260, pad = {l:52, r:10, t:10, b:26};
+  const series = [['k_bal','var(--navy)',2.4], ['b_chk','var(--sun)',1.8], ['b_prof','var(--good)',1.8]];
+  const all = series.flatMap(([k]) => OUT.R[k]).concat([num(S.inputs.cushion), 0]);
+  let lo = Math.min(...all), hi = Math.max(...all); const step = niceStep((hi-lo)/5); lo = Math.floor(lo/step)*step; hi = Math.ceil(hi/step)*step;
+  const n = OUT.W.length, x = i => pad.l + i*(Wd-pad.l-pad.r)/(n-1), y = v => pad.t + (hi-v)*(H-pad.t-pad.b)/(hi-lo);
+  let s = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" height="${H}" role="img" aria-label="Weekly cash balances">`;
+  for (let v=lo; v<=hi+1; v+=step) s += `<line x1="${pad.l}" x2="${Wd-pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="${v===0?1.5:1}"/><text x="${pad.l-6}" y="${y(v)+4}" text-anchor="end">${fmtK(v)}</text>`;
+  const seen = {}; OUT.W.forEach((w,i) => { if (!seen[w.mo]){ seen[w.mo]=1; s += `<text x="${x(i)}" y="${H-8}">${new Date(w.ws).toLocaleString('en-US',{month:'short',timeZone:'UTC'})}</text>`; } });
+  s += `<line x1="${pad.l}" x2="${Wd-pad.r}" y1="${y(num(S.inputs.cushion))}" y2="${y(num(S.inputs.cushion))}" stroke="var(--bad)" stroke-dasharray="5 4"/>`;
+  series.forEach(([k,c,wd]) => { const pts = OUT.R[k].map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    s += `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linejoin="round"/>`;
+    s += `<circle cx="${x(n-1)}" cy="${y(OUT.R[k][n-1])}" r="3.5" fill="${c}"/>`; });
+  el.innerHTML = s + '</svg>';
+}
+function niceStep(r){ const p = Math.pow(10, Math.floor(Math.log10(Math.max(r,1)))); const m = r/p; return (m<=1?1:m<=2?2:m<=5?5:10)*p; }
+
+let folded = {};
+function weekLab(w, j, closedW){ const a = new Date(w.ws), b = new Date(w.we), mo = d => d.toLocaleString('en-US',{month:'short',timeZone:'UTC'});
+  return `<b>${mo(a)} ${a.getUTCDate()}-${a.getUTCMonth()===b.getUTCMonth()?'':mo(b)+' '}${b.getUTCDate()}</b>${closedW?'(A)':'(P)'}`; }
+const isEdit = cls => !['tot','key','bal','cnt'].includes(cls);
+function renderWeekly(){
+  const byM = S.period==='M', vm = S.vmode || 'A';
+  const P0 = (vm!=='A') ? PROJ : null;
+  const src = vm==='P' ? PROJ : OUT;
+  const isC = j => ACT[j] && ACT[j].closed;
+  const cols = byM ? [...Array(12).keys()].map(m => ({lab: new Date(Date.UTC(2027,m,1)).toLocaleString('en-US',{month:'short',timeZone:'UTC'}), idx: OUT.W.map((w,j)=>w.mo===m+1?j:-1).filter(j=>j>=0)}))
+                   : OUT.W.map((w,j) => ({lab: weekLab(w, j, vm!=='P' && isC(j)), idx:[j], j}));
+  const head = c => { if (byM || vm!=='A') return `<th class="wk">${c.lab}</th>`;
+    const cl = isC(c.j); return `<th class="wk ${cl?'closed':''}">${c.lab}<label><input type="checkbox" data-close="${c.j}" ${cl?'checked':''}> Actual</label></th>`; };
+  let h = '<thead><tr><th>Category / Week</th>' + cols.map(head).join('') + '<th>TOTAL 2027</th></tr></thead><tbody>';
+  let sec = null;
+  const f2 = v => Math.abs(v)<0.005 ? '-' : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  LAYOUT.forEach(r => {
+    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td>` + cols.map(()=>'<td></td>').join('') + '<td></td></tr>'; return; }
+    if (folded[sec] && !['tot','key'].includes(r[2])) return;
+    const [k, lab, cls] = r, arr = src.R[k]; if (!arr) return;
+    const isBal = cls==='bal' || k==='k_bal' || cls==='cnt';
+    const agg = (A, c) => isBal ? A[c.idx[c.idx.length-1]] : c.idx.reduce((s,j)=>s+A[j],0);
+    const trc = cls==='tot' ? 'tot' : cls==='key' ? 'key' : cls==='bal' ? (k==='b_chk'?'tot':'R') : (cls||'');
+    let cells, tot;
+    if (vm==='V'){
+      const d = c => c.idx.every(isC) ? agg(OUT.R[k], c) - agg(PROJ.R[k], c) : null;
+      cells = cols.map(c => { const v = d(c); return v==null ? '<td></td>' : `<td class="${v<-0.004?'neg':v>0.004?'pos':''}">${cls==='cnt'?Math.round(v):f2(v)}</td>`; }).join('');
+      const closedIdx = OUT.W.map((w,j)=>j).filter(isC);
+      tot = closedIdx.length ? (isBal ? null : closedIdx.reduce((s,j)=>s+OUT.R[k][j]-PROJ.R[k][j],0)) : null;
+      h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td>${tot==null?'':`<b>${f2(tot)}</b>`}</td></tr>`;
+      return;
+    }
+    cells = cols.map(c => {
+      const v = agg(arr, c);
+      if (vm==='A' && !byM && isC(c.j)){
+        if (isEdit(cls)){ const sv = ACT[c.j].v && ACT[c.j].v[k]; return `<td><input class="av" id="c_a_${c.j}_${k}" data-j="${c.j}" data-k="${k}" value="${sv==null?'':sv}" inputmode="decimal" aria-label="${esc(lab)} actual"></td>`; }
+        if (cls==='bal'||k==='k_bal'){ if (k==='k_bal') return `<td class="${v<-0.004?'neg':''}">${f2(v)}</td>`;
+          const bv = ACT[c.j].bal && ACT[c.j].bal[k]; return `<td><input class="av" id="c_b_${c.j}_${k}" data-j="${c.j}" data-b="${k}" value="${bv==null?'':bv}" placeholder="${f2(v)}" inputmode="decimal" aria-label="${esc(lab)} bank balance"></td>`; }
+      }
+      const proj = vm==='A' && !byM && !isC(c.j) && isEdit(cls);
+      return `<td class="${v<-0.004?'neg':''} ${proj?'proj':''}">${cls==='cnt'?String(v):f2(v)}</td>`; }).join('');
+    tot = isBal ? arr[arr.length-1] : arr.reduce((a,b)=>a+b,0);
+    h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td class="${tot<-0.004?'neg':''}"><b>${cls==='cnt'?String(tot):f2(tot)}</b></td></tr>`;
+  });
+  const keep = document.activeElement && document.activeElement.id;
+  $('cf').innerHTML = h + '</tbody>';
+  if (keep && keep.startsWith('a_') || keep && keep.startsWith('b_')){ const el = $(keep); if (el){ el.focus(); el.select && el.select(); } }
+  $('perW').setAttribute('aria-pressed', !byM); $('perM').setAttribute('aria-pressed', byM);
+  ['A','P','V'].forEach(x => $('vm'+x).setAttribute('aria-pressed', vm===x));
+  const nC = Object.values(ACT).filter(a => a && a.closed).length;
+  if (!$('aStatus').dataset.err) $('aStatus').textContent = (actMode==='db' ? '' : actMode==='loading' ? 'Loading saved actuals... ' : 'Actuals are not saving in this view (sign in to save). ')
+    + (nC ? `${nC} week${nC>1?'s':''} closed. Forecast runs from week ${OUT.lastClosed+2} on.` : 'No weeks closed yet. Tick Actual on a week to start.');
+}
+
+function renderTeam(){
+  const P = OUT.P;
+  let h = '<thead><tr><th class="l">On</th><th class="l">Name / role</th><th class="l">Dept</th><th>Pay</th><th>Rate</th><th class="l">Start date</th><th class="l">Raise 1</th><th class="l">Raise 2</th><th>Technology</th><th>New van</th><th>Uniforms</th><th>2027 gross</th><th>Monthly cost at full</th></tr></thead><tbody>';
+  S.people.forEach((p,i) => {
+    const cur = p.status==='Current', Pi = P[i], on = Pi.on;
+    const full = Pi.wk0*52/12*(num(S.inputs.net)+num(S.inputs.tax)+(p.wc||0)) + p.ben + p.tech*(p.techCost+p.att) + p.van*(p.vanPmt+p.vanIns) + p.fuel;
+    h += `<tr class="${cur?'cur':'new'} ${on?'':'off'}">
+      <td class="l">${cur ? '<span class="note">staff</span>' : `<input type="checkbox" id="c_on${i}" data-i="${i}" data-f="on" ${p.start?'checked':''} aria-label="Hire ${esc(p.name)}">`}</td>
+      <td class="l"><b>${esc(p.name)}</b><div class="note">${esc(p.position||'')}</div></td>
+      <td class="l">${esc(p.dept)}</td><td>${p.payType==='Salary'?'$/yr':'$/hr'}</td>
+      <td><input type="number" id="c_rate${i}" data-i="${i}" data-f="rate" value="${p.rate??''}" step="${p.payType==='Salary'?1000:0.5}" aria-label="Rate for ${esc(p.name)}"></td>
+      <td class="l">${cur ? '<span class="note">on staff</span>' : `<input type="date" id="c_st${i}" data-i="${i}" data-f="start" value="${p.start||''}" min="2027-01-01" max="2027-12-31" aria-label="Start date for ${esc(p.name)}">`}</td>
+      <td class="l"><input type="date" id="c_r1d${i}" data-i="${i}" data-f="r1d" value="${p.r1d||''}" aria-label="Raise 1 date"> <input type="number" class="sm" id="c_r1${i}" data-i="${i}" data-f="r1" value="${p.r1??''}" step="0.5" aria-label="Raise 1 rate"></td>
+      <td class="l"><input type="date" id="c_r2d${i}" data-i="${i}" data-f="r2d" value="${p.r2d||''}" aria-label="Raise 2 date"> <input type="number" class="sm" id="c_r2${i}" data-i="${i}" data-f="r2" value="${p.r2??''}" step="0.5" aria-label="Raise 2 rate"></td>
+      <td>${cur?'':`<label class="tog"><input type="checkbox" id="c_tech${i}" data-i="${i}" data-f="tech" ${p.tech?'checked':''}> <span class="note">${p.dept==='Field'?'tablet':'laptop'} + AT&amp;T</span></label>`}</td>
+      <td>${p.dept==='Field' && !cur ? `<input type="checkbox" id="c_van${i}" data-i="${i}" data-f="van" ${p.van?'checked':''} aria-label="New service van">` : ''}</td>
+      <td>${cur?'':`<input type="checkbox" id="c_uni${i}" data-i="${i}" data-f="uni" ${p.uni?'checked':''} aria-label="Uniforms">`}</td>
+      <td>${fmt$(Pi.g||0)}</td><td>${on?fmt$(full):'-'}</td></tr>`;
+  });
+  $('teamT').innerHTML = h + '</tbody>';
+  const hireRows = [['Payroll cash (all staff: wages + taxes + comp)', ['c5060','c5065','e6105','e6106','e6108','e6109']], ['Benefits (health)', ['e_hl']], ['Technology (laptops, tablets, AT&T lines, seats)', ['e6640k','e6640l']],
+    ['New van + Gabe Tesla (payments, insurance, fuel, wrap, down)', ['e6229','e6221','e6232','e6216','e6250']], ['One-time hiring costs + uniforms', ['e6690','e6685n']], ['BD commission', ['e6107']], ['Added sales from new hires', ['s_hire']]];
+  $('hireQ').innerHTML = '<tr><th class="l"></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>2027</th></tr>' + hireRows.map(([l,ks]) => {
+    const v = q => ks.reduce((s,k)=>s+qSum(k,q),0); return `<tr><td class="l">${l}</td>${[1,2,3,4].map(q=>`<td>${fmt$(v(q))}</td>`).join('')}<td><b>${fmt$([1,2,3,4].reduce((s,q)=>s+v(q),0))}</b></td></tr>`; }).join('')
+    + `<tr><td class="l" colspan="6"><span class="note">Wages post at ${Math.round(S.inputs.net*100)}% take-home plus ${Math.round(S.inputs.tax*100)}% payroll taxes, calibrated to your Q4 2026 books.</span></td></tr>`;
+}
+
+// ------------------------------------------------------------------ Gantt (goals + weekly tasks live in the artifact's database)
+const AREA = {'Team':'var(--team)','Systems':'var(--systems)','Marketing & Sales':'var(--mkt)','Money':'var(--money)','Personal':'var(--personal)'};
+const DEFAULT_POS = ['Jessie','Gabe','Jaydah','Gary','Aiden','BD rep','CSR','Journeyman #1','Journeyman #2','Apprentice #2','Head technician','Lead tech (sales)','Bookkeeper / CPA'];
+let PROJECTS = [], projMode = 'plan';
+let ACT = {}, actMode = 'loading', PROJ = null;
+const EARLY_KEYS = [];   // filled after LAYOUT is defined
+
+let DB = null, GOALS = [], TASKS = [], POS = DEFAULT_POS.slice(), gMode = 'loading', editing = null, addTaskFor = null, confirmDel = false;
+function refDate(ref){ const [n,off] = ref; const find = s => (S.people.find(p=>p.name.startsWith(s))||{}).start;
+  const gp = PROJECTS.find(p => p.id==='gc250'), gpOn = gp && num(gp.include) && gp.start;
+  const m = {BD: find('Business Development'), CSR: find('Customer Service'), J1: find('Journeyman #1'), J2: find('Journeyman #2'), PS: gpOn ? gp.start : null, ADS: '2027-07-01'};
+  if (n==='PE'){ return gpOn ? D(gp.start) + (Math.round(num(gp.months)*365/12)-1+off)*DAY : null; }
+  if (n==='TES') return m.J2 ? D(m.J2) + off*DAY : null;
+  return m[n] ? D(m[n]) + off*DAY : null; }
+const gStart = g => g.startRef ? refDate(g.startRef) : (g.start ? D(g.start) : null);
+const gEnd = g => g.endRef ? refDate(g.endRef) : (g.end ? D(g.end) : null);
+function groupOf(g){ if (g.top) return 'top'; const s = gStart(g), e = gEnd(g); if (s==null) return 'off';
+  if (e!=null && (e-s)/DAY >= 300) return 'all'; return 'q' + Math.ceil(M(Math.max(s, D('2027-01-01')))/3); }
+const GROUPS = [['top','TOP GOALS 2027'],['q1','Q1  JAN - MAR'],['q2','Q2  APR - JUN'],['q3','Q3  JUL - SEP'],['q4','Q4  OCT - DEC'],['all','ALL YEAR'],['off','SWITCHED OFF (hire or project is off)']];
+
+function planProjects(){ return BASE.projects.filter(p => !String(p.name).startsWith('(add')).map((p,i) => ({id: i===0 ? 'gc250' : 'plan'+i, ...p, n: i})); }
+async function initDb(){
+  try { DB = await claude.use('db'); } catch(e){ DB = null; }
+  if (!DB){ projMode = 'local'; actMode = 'local'; try { ACT = JSON.parse(localStorage.getItem('ss27act') || '{}'); } catch(e){ ACT = {}; } renderAll(); }
+  if (DB){
+    const t = setTimeout(() => { if (actMode==='loading'){ $('aStatus').textContent = "Can't reach saved actuals yet. Showing the plan."; } }, 10000);
+    DB.collection('actuals').onSnapshot(snap => { clearTimeout(t); actMode = 'db'; const n = {};
+        snap.docs.forEach(d => { const j = parseInt(d.id.slice(1),10)-1; if (j>=0) n[j] = JSON.parse(JSON.stringify(d.data())); });
+        const ae = document.activeElement; const typing = ae && ae.classList && ae.classList.contains('av');
+        ACT = n; if (!typing) renderAll(); },
+      () => { clearTimeout(t); actMode = 'local'; renderAll(); });
+    DB.collection('projects').onSnapshot(snap => { projMode = 'db'; PROJECTS = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b)=>(a.n||0)-(b.n||0)); renderAll(); },
+      () => { projMode = 'local'; renderAll(); });
+  }
+  gMode = 'local'; GOALS = []; renderGantt();
+}
+async function writeGoal(id, patch){ if (gMode!=='db') { const g = GOALS.find(x=>x.id===id); Object.assign(g, patch); renderGantt(); return; }
+  try { await DB.collection('goals').doc(id).update(patch); } catch(e){ $('gStatus').textContent = 'That change did not save: ' + (e && e.code || 'error') + '.'; } }
+
+function renderGantt(){
+  const zoom = S.zoom;   // 0 = year, 1-4 = quarter by week
+  $('zoom').innerHTML = ['Year','Q1','Q2','Q3','Q4'].map((l,i) => `<button type="button" data-z="${i}" aria-pressed="${zoom===i}">${l}${i?' by week':''}</button>`).join('');
+  $('ownerF').innerHTML = '<option value="">Everyone</option>' + POS.map(p => `<option${S.ownerF===p?' selected':''}>${esc(p)}</option>`).join('');
+  $('areaF').innerHTML = Object.keys(AREA).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${S.areas[a]!==false}"><span class="dot" style="background:${AREA[a]}"></span>${esc(a)}</button>`).join('');
+  if (gMode==='loading') { $('gantt').innerHTML = '<div class="nm" style="grid-column:1/-1">Loading saved goals...</div>'; return; }
+  if (gMode==='db' && !$('gStatus').textContent.startsWith("That")) $('gStatus').textContent = GOALS.length ? '' : 'No goals saved yet. Use + Add goal to start the list.';
+  if (gMode==='local' && !$('gStatus').textContent) $('gStatus').textContent = 'Sign in to save edits. Showing the plan as built.';
+  // columns
+  let cols;
+  if (!zoom) cols = [...Array(12).keys()].map(m => ({lab: new Date(Date.UTC(2027,m,1)).toLocaleString('en-US',{month:'short',timeZone:'UTC'}), s: Date.UTC(2027,m,1), e: Date.UTC(2027,m+1,0)}));
+  else cols = BASE.weeks.map(([a,b]) => ({s:D(a), e:D(b)})).filter(w => Math.ceil(M(w.s)/3)===zoom).map(w => ({...w, lab: md(w.s)}));
+  const c0 = cols[0].s, c1 = cols[cols.length-1].e + DAY, span = c1 - c0;
+  const pos = t => Math.max(0, Math.min(100, (t-c0)/span*100));
+  const nameW = 'minmax(320px,400px)';
+  const grid = `grid-template-columns:${nameW} repeat(${cols.length}, minmax(${zoom?54:40}px,1fr))`;
+  const cellsBg = cols.map((c,i) => `<span class="${i && (!zoom ? i%3===0 : M(c.s)!==M(cols[i-1].s)) ? 'qb':''}"></span>`).join('');
+  let alt = 0;
+  const qbIdx = cols.map((c,i) => !zoom ? i%3===0 : (i===0 || M(c.s)!==M(cols[i-1].s)));
+  const qTag = (c,i) => !zoom ? (i%3===0 ? 'Q'+(i/3+1) : '') : (qbIdx[i] ? new Date(c.s).toLocaleString('en-US',{month:'short',timeZone:'UTC'}) : '');
+  let h = `<div class="hd l"><small>&nbsp;</small>Goal &middot; owner &middot; status</div>` + cols.map((c,i) => `<div class="hd ${qbIdx[i]&&i?'qb':''}"><small>${qTag(c,i)}</small>${zoom ? 'wk '+c.lab : c.lab}</div>`).join('');
+  const vis = g => S.areas[g.area]!==false && (!S.ownerF || g.owner===S.ownerF || TASKS.some(t => t.goal===g.id && t.owner===S.ownerF));
+  const inZoom = g => { if (!zoom) return true; const s = gStart(g), e = gEnd(g); return s!=null && s < c1 && (e ?? s) >= c0; };
+  const ownerSel = (val, attrs) => `<select ${attrs} aria-label="Owner">${(POS.includes(val)||!val?POS:[val,...POS]).map(p=>`<option${p===val?' selected':''}>${esc(p)}</option>`).join('')}</select>`;
+  GROUPS.forEach(([gk, glab]) => {
+    const items = GOALS.filter(g => groupOf(g)===gk && vis(g) && inZoom(g)).sort((a,b) => (gStart(a)??0)-(gStart(b)??0) || (a.n||0)-(b.n||0));
+    if (!items.length) return;
+    h += `<div class="qs ${gk==='top'?'top':''}"><span>${glab}</span><span class="note">${items.length} goal${items.length>1?'s':''}</span></div>`;
+    items.forEach(g => {
+      const s = gStart(g), e = gEnd(g), linked = !!(g.startRef||g.endRef), st = g.status||'Not started';
+      const ra = (alt++ % 2) ? 'row-alt' : '';
+      h += `<div class="nm ${ra}"><span class="chip" style="background:${AREA[g.area]||'var(--muted)'}">${esc((g.area||'').split(' ')[0])}</span>
+              <span class="t" data-edit="${esc(g.id)}" tabindex="0" role="button" title="Edit">${g.top?'&#9733; ':''}${esc(g.text)}</span>
+              <span class="meta">${ownerSel(g.owner, `data-own="${esc(g.id)}"`)}
+              <select data-st="${esc(g.id)}" aria-label="Status">${['Not started','In progress','Done','Behind'].map(o=>`<option${o===st?' selected':''}>${o}</option>`).join('')}</select>
+              <span class="note">${s==null?'':md(s)+(e!=null&&e!==s?' - '+md(e):'')}</span></span></div>`;
+      h += `<div class="cells ${ra}" style="grid-template-columns:repeat(${cols.length},1fr)">${cellsBg}${s==null?'':`<i class="${st==='Done'?'done':''} ${linked?'link':''}" style="left:${pos(s)}%;width:${Math.max(0.8,pos((e??s)+DAY)-pos(s))}%;background:${st==='Behind'?'var(--bad)':(AREA[g.area]||'var(--muted)')}" title="${md(s)} - ${md(e??s)}${linked?' (follows a hire or project date)':''}"></i>`}</div>`;
+      if (zoom){
+        TASKS.filter(t => t.goal===g.id && (!S.ownerF || t.owner===S.ownerF || g.owner===S.ownerF)).filter(t => { const w = D(t.week); return w>=c0 && w<c1; })
+          .sort((a,b)=>D(a.week)-D(b.week)).forEach(t => {
+            const w = D(t.week);
+            h += `<div class="nm task"><input type="checkbox" data-tdone="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done"><span>${esc(t.text)} <span class="note">wk of ${md(w)}</span></span>
+                  <span class="meta">${ownerSel(t.owner, `data-town="${esc(t.id)}"`)}<button class="link" type="button" data-tdel="${esc(t.id)}">Remove</button></span></div>`;
+            h += `<div class="cells" style="grid-template-columns:repeat(${cols.length},1fr)">${cellsBg}<b class="tk ${t.done?'done':''}" style="left:${pos(w)+0.4}%;width:${Math.max(0.8,pos(w+7*DAY)-pos(w)-0.8)}%"></b></div>`;
+          });
+        if (addTaskFor===g.id){
+          h += `<div class="addrow"><input type="text" id="c_ntText" placeholder="Weekly task" style="min-width:240px">
+                ${ownerSel(g.owner, 'id="c_ntOwner"')}
+                <select id="c_ntWeek" aria-label="Week">${cols.map(c=>`<option value="${ymd(c.s)}">Week of ${md(c.s)}</option>`).join('')}</select>
+                <button class="act" type="button" id="c_ntAdd">Add task</button><button class="ghost" type="button" id="c_ntCancel">Cancel</button></div>`;
+        } else if (gMode==='db') {
+          h += `<div class="addrow"><button class="link" type="button" data-addtask="${esc(g.id)}">+ weekly task for Q${zoom}</button></div>`;
+        }
+      }
+    });
+  });
+  const gEl = $('gantt'); gEl.style.cssText = grid; gEl.innerHTML = h;
+  renderEditor();
+}
+function renderEditor(){
+  const el = $('editor');
+  if (!editing){ el.innerHTML = ''; return; }
+  const g = editing.id ? GOALS.find(x=>x.id===editing.id) : editing;
+  if (!g){ editing = null; el.innerHTML = ''; return; }
+  const s = gStart(g), e = gEnd(g);
+  el.innerHTML = `<div class="editor">
+    <label class="wide">Goal / milestone<input type="text" id="c_edText" value="${esc(g.text||'')}"></label>
+    <label>Area<select id="c_edArea">${Object.keys(AREA).map(a=>`<option${a===g.area?' selected':''}>${esc(a)}</option>`).join('')}</select></label>
+    <label>Owner<select id="c_edOwner">${POS.map(p=>`<option${p===g.owner?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+    <label>Start<input type="date" id="c_edStart" value="${s!=null?ymd(s):''}"></label>
+    <label>End<input type="date" id="c_edEnd" value="${e!=null?ymd(e):''}"></label>
+    <label>Status<select id="c_edStatus">${['Not started','In progress','Done','Behind'].map(o=>`<option${o===(g.status||'Not started')?' selected':''}>${o}</option>`).join('')}</select></label>
+    <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="c_edTop" ${g.top?'checked':''}> Top goal for 2027</label>
+    ${(g.startRef||g.endRef) ? '<p class="note wide" style="margin:0">These dates follow a hire or project date. Changing them here fixes them to the dates you pick.</p>' : ''}
+    <div class="btns"><button class="act" type="button" id="c_edSave">${editing.id?'Save':'Add goal'}</button><button class="ghost" type="button" id="c_edCancel">Cancel</button>
+      ${editing.id && gMode==='db' ? `<button class="danger" type="button" id="c_edDel">${confirmDel?'Click again to delete for good':'Delete goal'}</button>` : ''}</div></div>`;
+}
+async function saveEditor(){
+  const g = editing.id ? GOALS.find(x=>x.id===editing.id) : null;
+  const s0 = g ? gStart(g) : null, e0 = g ? gEnd(g) : null;
+  const patch = { text: $('edText').value.trim() || 'Untitled goal', area: $('edArea').value, owner: $('edOwner').value,
+                  status: $('edStatus').value, top: $('edTop').checked };
+  const ns = $('edStart').value, ne = $('edEnd').value;
+  if (!g || ns !== (s0!=null?ymd(s0):'')) { patch.start = ns || null; patch.startRef = null; }
+  if (!g || ne !== (e0!=null?ymd(e0):'')) { patch.end = ne || ns || null; patch.endRef = null; }
+  if (!g){
+    if (gMode==='db'){ try { await DB.collection('goals').add({...patch, n: 1000 + GOALS.length}); } catch(e){ $('gStatus').textContent = 'The goal did not save: ' + (e && e.code || 'error') + '.'; } }
+    else { GOALS.push({id:'tmp'+Date.now(), ...patch}); }
+  } else await writeGoal(g.id, patch);
+  editing = null; confirmDel = false; renderGantt();
+}
+
+const WF = [
+ ["Service work 2027 at today's prices ($/yr, all crews)",'goal',10000],
+ ['Price increase 1 - Jan 4 (BD rep start) %','p1',0.1,1], ['Price increase 2 - Apr 5 (Journeyman #1) %','p2',0.1,1], ['Price increase 3 - Jul 5 (Journeyman #2) %','p3',0.1,1],
+ ['Supplies & materials % of sales','supp',0.01,1], ['Take-home % of gross pay','net',0.01,1], ['Payroll taxes % of gross','tax',0.01,1],
+ ['Profit First checking floor $','pf_floor',1000], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
+ ['PT50 sponsorship $ / quarter','pt50',500], ['Quarterly profit target (team bonus) $','bonus_tgt',5000], ['Team bonus + party $','bonus_amt',500],
+ ['Quarterly owner draw minimum $','draw_min',500], ['Cash cushion $','cushion',1000],
+];
+function renderWhatIf(){
+  $('wform').innerHTML = WF.map(([l,k,st,isPct]) => `<label for="c_wf_${k}"><span>${l}</span><input type="number" id="c_wf_${k}" data-k="${k}" data-p="${isPct?1:0}" step="${isPct?st:st}" value="${isPct ? +(S.inputs[k]*100).toFixed(2) : S.inputs[k]}"></label>`).join('');
+  $('billsT').innerHTML = '<tr><th class="l">Bill</th><th>Pulls on</th><th>Base $/mo</th><th>In the plan</th><th class="l">Note</th></tr>' + BASE.bills.map((b,i) =>
+    `<tr><td class="l">${esc(b.label)}</td><td>${b.day?('day '+b.day):'spread'}</td><td><input type="number" id="c_bill${i}" data-b="${i}" step="1" value="${S.bills[i].base}"></td><td>${fmt$(b.base)}</td><td class="l note">${esc(b.note)}</td></tr>`).join('');
+  $('solveGoal').value = S.profitGoal;
+  $('stp3').setAttribute('aria-pressed', S.steps===3); $('stp1').setAttribute('aria-pressed', S.steps===1);
+}
+
+LAYOUT.forEach(r => { if (r[0]!=='sec' && isEditCls(r[2]) && !['x3126','e6110','pf_o','pf_t','pf_p'].includes(r[0])) EARLY_KEYS.push(r[0]); });
+function isEditCls(c){ return !['tot','key','bal','cnt'].includes(c); }
+const wid = j => 'w' + String(j+1).padStart(2,'0');
+async function saveWeek(j){
+  const d = ACT[j]; if (!d) return;
+  if (actMode!=='db'){ try { localStorage.setItem('ss27act', JSON.stringify(ACT)); } catch(e){} return; }
+  try { await DB.collection('actuals').doc(wid(j)).set({closed: !!d.closed, v: d.v||{}, bal: d.bal||{}}); $('aStatus').dataset.err = ''; }
+  catch(e){ $('aStatus').dataset.err = '1'; $('aStatus').textContent = 'That entry did not save: ' + (e && e.code || 'error') + '. It is still on screen.'; }
+}
+function renderProjects(){
+  const rows = PROJECTS.map((p,i) => {
+    const prof = num(p.contract)*(1-num(p.cost)), s = p.start ? D(p.start) : 0, e = s ? s + (Math.round((num(p.months)||1)*365/12)-1)*DAY : 0;
+    return `<tr><td class="l"><input type="checkbox" data-pf="include" data-pid="${esc(p.id)}" ${num(p.include)?'checked':''} aria-label="Include ${esc(p.name)}"></td>
+      <td class="l"><input type="text" data-pf="name" data-pid="${esc(p.id)}" value="${esc(p.name)}" style="width:260px" aria-label="Project name"></td>
+      <td><input type="number" data-pf="contract" data-pid="${esc(p.id)}" value="${num(p.contract)}" step="5000" aria-label="Contract"></td>
+      <td class="l"><input type="date" data-pf="start" data-pid="${esc(p.id)}" value="${esc(p.start||'')}" min="2027-01-01" max="2027-12-31" aria-label="Start date"></td>
+      <td><input type="number" class="sm" data-pf="months" data-pid="${esc(p.id)}" value="${num(p.months)}" step="0.5" min="0.5" aria-label="Months"></td>
+      <td><input type="number" class="sm" data-pf="cost" data-pp="1" data-pid="${esc(p.id)}" value="${+(num(p.cost)*100).toFixed(1)}" step="1" aria-label="Materials and labor percent"></td>
+      <td class="l"><input type="number" class="sm" data-pf="d1" data-pp="1" data-pid="${esc(p.id)}" value="${+(num(p.d1)*100).toFixed(1)}" aria-label="Draw 1 percent"> <input type="number" class="sm" data-pf="d2" data-pp="1" data-pid="${esc(p.id)}" value="${+(num(p.d2)*100).toFixed(1)}" aria-label="Draw 2 percent"> <input type="number" class="sm" data-pf="d3" data-pp="1" data-pid="${esc(p.id)}" value="${+(num(p.d3)*100).toFixed(1)}" aria-label="Draw 3 percent"></td>
+      <td>${fmt$(prof)}</td><td class="l note">${s ? md(s)+' - '+md(e) : 'no start date'}</td>
+      <td class="l">${projMode==='db' && p.id!=='gc250' ? `<button class="link" type="button" data-pdel="${esc(p.id)}">${delProj===p.id?'Click again to remove':'Remove'}</button>` : ''}</td></tr>
+      ${p.note ? `<tr><td></td><td class="l note" colspan="9" style="white-space:normal"><div style="max-width:90ch">${esc(p.note)}</div></td></tr>` : ''}`; }).join('');
+  $('projT').innerHTML = '<tr><th class="l">Include</th><th class="l">Project</th><th>Contract $</th><th class="l">Start</th><th>Months</th><th>Materials + labor %</th><th class="l">Draws % (start / mid / end)</th><th>Profit</th><th class="l">Runs</th><th></th></tr>' + (rows || '<tr><td class="l" colspan="10">No big projects yet. Add one to forecast its draws and costs.</td></tr>');
+  $('pStatus').textContent = projMode==='db' ? '' : (projMode==='loading' ? 'Loading saved projects...' : 'Sign in to save project changes. Showing the plan as built.');
+}
+let delProj = null;
+async function writeProject(id, patch){
+  if (projMode!=='db'){ const p = PROJECTS.find(x=>x.id===id); if (p) Object.assign(p, patch); renderAll(); return; }
+  try { await DB.collection('projects').doc(id).update(patch); } catch(e){ $('pStatus').textContent = 'That change did not save: ' + (e && e.code || 'error') + '.'; }
+}
+function renderAll(){
+  OUT = compute(); PROJ = compute(null, null);
+  const gp0 = PROJECTS.find(p => p.id==='gc250'); $('projOn').checked = !!(gp0 && num(gp0.include)); $('projOn').disabled = !gp0;
+  $('planLabel').textContent = `Plan: ${fmtK(num(S.inputs.goal))} of service work + price increases`;
+  renderOverview(); renderWeekly(); renderTeam(); renderProjects(); renderGantt();
+  save();
+}
+function show(){
+  const ok = ['overview','weekly','team','projects','whatif'].includes(S.cv) ? S.cv : 'overview';
+  document.querySelectorAll('#cashView main > section, #cashView > section').forEach(s => s.hidden = s.id !== 'c_v-'+ok);
+  document.querySelectorAll('#cashView nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.cv===ok ? 'page' : 'false'));
+  if (ok==='overview') drawChart();
+}
+document.querySelector('#cashView nav.tabs').addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (!b) return; S.cv = b.dataset.cv; save(); show(); });
+
+window.addEventListener('resize', () => { if (!document.getElementById('cashView').hidden && !$('v-overview').hidden) drawChart(); });
+$('projOn').onchange = e => writeProject('gc250', {include: e.target.checked ? 1 : 0});
+$('reset').onclick = () => { const keep = {zoom:S.zoom, areas:S.areas, ownerF:S.ownerF}; S = Object.assign(freshState(), keep); renderWhatIf(); renderAll(); };
+$('perW').onclick = () => { S.period = 'W'; renderWeekly(); save(); };
+$('perM').onclick = () => { S.period = 'M'; renderWeekly(); save(); };
+const toggleSec = tr => { folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
+$('cf').addEventListener('click', e => { const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
+$('cf').addEventListener('keydown', e => { const tr = e.target.closest('tr.sec'); if (tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggleSec(tr); } });
+$('teamT').addEventListener('change', e => {
+  const t = e.target, i = +t.dataset.i, f = t.dataset.f, p = S.people[i]; if (!f) return;
+  if (f==='on'){ if (t.checked) p.start = p._lastStart || BASE.people[i].start || '2027-07-05'; else { p._lastStart = p.start; p.start = null; } }
+  else if (f==='start'){ p.start = t.value || null; }
+  else if (f==='tech' || f==='van' || f==='uni'){ p[f] = t.checked ? 1 : 0; }
+  else if (f==='r1d' || f==='r2d'){ p[f] = t.value || null; }
+  else { p[f] = t.value==='' ? null : +t.value; }
+  renderAll();
+});
+// gantt events
+$('zoom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.zoom = +b.dataset.z; addTaskFor = null; renderGantt(); save(); });
+$('ownerF').addEventListener('change', e => { S.ownerF = e.target.value; renderGantt(); save(); });
+$('areaF').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; S.areas[a] = S.areas[a]===false; renderGantt(); save(); });
+$('addGoal').onclick = () => { editing = {text:'', area:'Team', owner: S.ownerF || 'Jessie', start: S.zoom ? ymd(Date.UTC(2027,(S.zoom-1)*3,1)) : '2027-01-04', end: S.zoom ? ymd(Date.UTC(2027,S.zoom*3,0)) : '2027-03-31', status:'Not started'}; confirmDel = false; renderEditor(); $('edText').focus(); };
+$('managePos').onclick = () => { editing = null; const el = $('editor');
+  el.innerHTML = `<div class="editor"><label class="wide">People and positions you can assign (one per line)<textarea id="c_posList" rows="8" style="font:inherit;width:100%;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:6px">${esc(POS.join('\n'))}</textarea></label>
+    <div class="btns"><button class="act" type="button" id="c_posSave">Save list</button><button class="ghost" type="button" id="c_posCancel">Cancel</button></div></div>`; };
+$('editor').addEventListener('click', async e => {
+  const id = e.target.id;
+  if (id==='edCancel' || id==='posCancel'){ editing = null; confirmDel = false; $('editor').innerHTML = ''; }
+  else if (id==='edSave') await saveEditor();
+  else if (id==='edDel'){ if (!confirmDel){ confirmDel = true; renderEditor(); return; }
+    try { await DB.collection('goals').doc(editing.id).delete(); for (const t of TASKS.filter(t=>t.goal===editing.id)) await DB.collection('tasks').doc(t.id).delete(); } catch(err){ $('gStatus').textContent = 'Delete did not go through.'; }
+    editing = null; confirmDel = false; renderGantt(); }
+  else if (id==='posSave'){ const list = $('posList').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    if (gMode==='db'){ try { await DB.doc('settings/team').set({positions: list}); } catch(err){ $('gStatus').textContent = 'The list did not save.'; } } else POS = list;
+    $('editor').innerHTML = ''; renderGantt(); }
+});
+$('gantt').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.edit){ editing = {id: t.dataset.edit}; confirmDel = false; renderEditor(); $('editor').scrollIntoView({block:'nearest'}); }
+  else if (t.dataset.addtask){ addTaskFor = t.dataset.addtask; renderGantt(); const x = $('ntText'); if (x) x.focus(); }
+  else if (t.id==='ntCancel'){ addTaskFor = null; renderGantt(); }
+  else if (t.id==='ntAdd'){ const text = $('ntText').value.trim(); if (!text){ $('ntText').focus(); return; }
+    const doc = {goal: addTaskFor, text, owner: $('ntOwner').value, week: $('ntWeek').value, done: false};
+    try { await DB.collection('tasks').add(doc); } catch(err){ $('gStatus').textContent = 'The task did not save.'; }
+    addTaskFor = null; renderGantt(); }
+  else if (t.dataset.tdel){ try { await DB.collection('tasks').doc(t.dataset.tdel).delete(); } catch(err){ $('gStatus').textContent = 'Remove did not go through.'; } }
+});
+$('gantt').addEventListener('keydown', e => { if (e.target.dataset.edit && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); e.target.click(); } });
+$('gantt').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.st) await writeGoal(t.dataset.st, {status: t.value});
+  else if (t.dataset.own) await writeGoal(t.dataset.own, {owner: t.value});
+  else if (t.dataset.tdone && gMode==='db'){ try { await DB.collection('tasks').doc(t.dataset.tdone).update({done: t.checked}); } catch(err){} }
+  else if (t.dataset.town && gMode==='db'){ try { await DB.collection('tasks').doc(t.dataset.town).update({owner: t.value}); } catch(err){} }
+});
+// what-ifs + solver
+$('wform').addEventListener('change', e => { const t = e.target, k = t.dataset.k; if (!k) return; S.inputs[k] = t.value==='' ? 0 : (+t.dataset.p ? +t.value/100 : +t.value); renderAll(); });
+$('billsT').addEventListener('change', e => { const i = e.target.dataset.b; if (i==null) return; S.bills[+i].base = +e.target.value || 0; renderAll(); });
+$('solveGoal').addEventListener('change', e => { S.profitGoal = +e.target.value || 0; renderAll(); });
+$('stp3').onclick = () => { S.steps = 3; renderWhatIf(); save(); };
+$('stp1').onclick = () => { S.steps = 1; renderWhatIf(); save(); };
+$('solve').onclick = () => {
+  const x = solvePrice(num(S.profitGoal), S.steps);
+  if (x==null){ $('solveRes').innerHTML = '<span class="pill bad">Out of reach</span> Even a 60% increase does not get there. Look at costs or the hiring timing.'; return; }
+  if (S.steps===1){ S.inputs.p1 = x; S.inputs.p2 = 0; S.inputs.p3 = 0; } else { S.inputs.p1 = x; S.inputs.p2 = x; S.inputs.p3 = x; }
+  renderWhatIf(); renderAll();
+  const comp = (1+S.inputs.p1)*(1+S.inputs.p2)*(1+S.inputs.p3)-1;
+  $('solveRes').innerHTML = `<span class="pill good">Set</span> ${S.steps===1 ? `+${pct(x)} on Jan 4` : `+${pct(x)} on Jan 4, Apr 5 and Jul 5 (+${pct(comp)} total by July)`}. Net operating profit is now ${fmtK(npOf(OUT))}. A $3,000 job becomes about ${fmt$(3000*(1+comp))}.`;
+};
+$('projT').addEventListener('change', e => {
+  const t = e.target, id = t.dataset.pid, f = t.dataset.pf; if (!id || !f) return;
+  let v = t.type==='checkbox' ? (t.checked?1:0) : (t.type==='number' ? (+t.value || 0) : t.value);
+  if (t.dataset.pp) v = v/100;
+  if (f==='start' && !v) v = null;
+  writeProject(id, {[f]: v});
+});
+$('projT').addEventListener('click', async e => { const id = e.target.dataset.pdel; if (!id) return;
+  if (delProj!==id){ delProj = id; renderProjects(); return; }
+  try { await DB.collection('projects').doc(id).delete(); } catch(err){ $('pStatus').textContent = 'Remove did not go through.'; } delProj = null; });
+$('addProj').onclick = async () => {
+  const doc = {name: 'New project', include: 0, contract: 100000, start: '2027-06-01', months: 2, d1: 0.33, d2: 0.33, d3: 0.34, cost: 0.68, note: '', n: PROJECTS.length + 1};
+  if (projMode==='db'){ try { await DB.collection('projects').add(doc); } catch(err){ $('pStatus').textContent = 'The project did not save: ' + (err && err.code || 'error') + '.'; } }
+  else { PROJECTS.push({id: 'tmp'+Date.now(), ...doc}); renderAll(); }
+};
+PROJECTS = planProjects(); projMode = 'loading';
+// weekly actuals
+$('vmA').onclick = () => { S.vmode = 'A'; renderWeekly(); save(); };
+$('vmP').onclick = () => { S.vmode = 'P'; renderWeekly(); save(); };
+$('vmV').onclick = () => { S.vmode = 'V'; renderWeekly(); save(); };
+$('cf').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.close!=null){ const j = +t.dataset.close;
+    if (t.checked){ const v = {}; LAYOUT.forEach(r => { if (r[0]!=='sec' && isEditCls(r[2]) && OUT.R[r[0]]) v[r[0]] = Math.round(OUT.R[r[0]][j]*100)/100; });
+      ACT[j] = {closed: true, v: (ACT[j] && ACT[j].v && Object.keys(ACT[j].v).length) ? ACT[j].v : v, bal: (ACT[j] && ACT[j].bal) || {}}; }
+    else if (ACT[j]) ACT[j].closed = false;
+    renderAll(); await saveWeek(j); return; }
+  if (t.dataset.k || t.dataset.b){ const j = +t.dataset.j; const raw = t.value.replace(/[$,\s]/g,''); const val = raw==='' ? null : (isNaN(+raw) ? null : +raw);
+    if (raw!=='' && val==null){ t.setCustomValidity('Type a number'); t.reportValidity(); return; }
+    ACT[j] = ACT[j] || {closed: true, v: {}, bal: {}};
+    if (t.dataset.k){ ACT[j].v = ACT[j].v || {}; if (val==null) delete ACT[j].v[t.dataset.k]; else ACT[j].v[t.dataset.k] = val; }
+    else { ACT[j].bal = ACT[j].bal || {}; if (val==null) delete ACT[j].bal[t.dataset.b]; else ACT[j].bal[t.dataset.b] = val; }
+    renderAll(); await saveWeek(j); }
+});
+$('cf').addEventListener('keydown', e => { if (e.target.classList.contains('av') && e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
+// CSV export of the weekly cash flow (actuals where closed, forecast elsewhere)
+$('csvBtn').onclick = async () => {
+  const W = OUT.W, isC = j => ACT[j] && ACT[j].closed;
+  const lines = [['Category / Week'].concat(W.map((w,j) => `${ymd(w.ws)} ${isC(j)?'(A)':'(P)'}`), ['TOTAL 2027'])];
+  LAYOUT.forEach(r => { if (r[0]==='sec'){ lines.push([r[1]]); return; } const arr = OUT.R[r[0]]; if (!arr) return;
+    const bal = r[2]==='bal' || r[0]==='k_bal' || r[2]==='cnt';
+    lines.push([r[1]].concat(arr.map(v => (Math.round(v*100)/100).toFixed(2)), [(bal ? arr[arr.length-1] : arr.reduce((a,b)=>a+b,0)).toFixed(2)])); });
+  const csv = lines.map(l => l.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g,'""') + '"' : x).join(',')).join('\n');
+  let dl = null; try { dl = await claude.use('downloads'); } catch(err){}
+  if (!dl){ $('aStatus').textContent = 'Downloads are not available in this view.'; return; }
+  try { await dl.save({filename: 'Supersun 2027 weekly cash flow.csv', data: csv}); } catch(err){ if (err && err.code!=='declined') $('aStatus').textContent = 'The download did not go through (' + (err.code||'error') + ').'; }
+};
+
+renderWhatIf(); renderAll(); show(); initDb();
+return { show };
+
+}
+</script>
+
+<script src="employee.js"></script>
+<script src="chat.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

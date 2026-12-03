@@ -1,0 +1,382 @@
+// Employee plan tabs: Today (daily checklist), Week by week, Quarter (goal timeline), HR files.
+// Loaded after the main page script; it replaces renderPlan() and uses the page's helpers
+// (DB, V, PROG, POS, EDIT, ME_ID, myPerson, QR, QL, WEEKS, allGoals, allTasks, pTasks, pGoals, taskRow, goalCard...).
+(function(){
+  const css = document.createElement('style');
+  css.textContent = `
+  .mtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin:6px 0 14px}
+  .mtabs button{font:inherit;font-size:14px;border:0;background:transparent;color:var(--muted);padding:9px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+  .mtabs button[aria-selected="true"]{color:var(--navy);font-weight:700;border-bottom-color:var(--sun)}
+  .dnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .dnav h3{margin:0;min-width:15ch}
+  .ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+  .ck:first-of-type{border-top:0}
+  .ck input[type=checkbox]{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--navy)}
+  .ck .tx{flex:1;min-width:0}
+  .ck.isdone .tx b{text-decoration:line-through;color:var(--muted);font-weight:500}
+  .addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .addrow input[type=text],.addrow input[type=url]{flex:1;min-width:180px}
+  .qg{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .qg table{border-collapse:collapse;width:100%;min-width:720px;font-size:12.5px}
+  .qg th,.qg td{padding:4px 2px;text-align:center;border-left:1px solid var(--line)}
+  .qg th:first-child,.qg td:first-child{text-align:left;border-left:0;width:220px;padding-right:8px}
+  .qg th{color:var(--muted);font-weight:500;font-size:11.5px}
+  .qg .now{background:color-mix(in srgb,var(--sun) 16%,transparent)}
+  .qg .bar{height:14px;border-radius:4px}
+  .qg .cnt{display:inline-block;min-width:18px;border-radius:9px;background:var(--navy);color:var(--panel);font-size:11px;padding:1px 5px}
+  .qg .cnt.ok{background:var(--good)}
+  .wkd>summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .wkd>summary::-webkit-details-marker{display:none}
+  .wkd>summary h3{margin:0}
+  .wkd[open]>summary{margin-bottom:6px}
+  .wkchips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+  .hrsec{margin-top:14px}
+  .hrrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+  .hrrow:first-of-type{border-top:0}
+  .hrrow .tx{flex:1;min-width:200px}
+  .hrrow a.open{font-weight:600}
+  @media (max-width:480px){.mtabs button{padding:8px 8px;font-size:13.5px}}
+  .newfor{border:2px solid var(--sun);border-radius:10px;padding:10px 12px;background:color-mix(in srgb,var(--sun) 10%,var(--panel))}
+  .tkform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}
+  .tkform label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+  .tkform .wide{grid-column:1/-1}
+  .tkform [hidden]{display:none}
+  .tkok{font-weight:700;color:var(--good)}
+  .flash{animation:ssfl 2.5s ease-out;border-radius:8px}
+  @keyframes ssfl{from{background:rgba(255,196,0,.35)}to{background:transparent}}
+  #ntBar{position:fixed;right:14px;bottom:14px;z-index:50;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-weight:700;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+  #ntToast{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:51;max-width:92vw;border-radius:10px;padding:10px 14px;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  `;
+  document.head.appendChild(css);
+
+  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null;
+  let HR = [], DAILY = {}, hrDraft = {title:'', url:'', kind:'How we work', for:'all'}, dlDraft = {text:'', days:'wk', when:'day', for:'me'}, myDraft = '';
+  const WHENS = [['start','Start of day'],['day','During the day'],['end','End of day']];
+  const KINDS = ['How we work', 'My position', 'Pay & benefits', 'Policies & safety', 'Training', 'Other'];
+  const DAYSETS = {wk:[1,2,3,4,5], all:[0,1,2,3,4,5,6], mon:[1], tue:[2], wed:[3], thu:[4], fri:[5], sat:[6], sun:[0]};
+  const DAYLBL = {wk:'Weekdays', all:'Every day', mon:'Mondays', tue:'Tuesdays', wed:'Wednesdays', thu:'Thursdays', fri:'Fridays', sat:'Saturdays', sun:'Sundays'};
+  const daysLabel = d => { const k = Object.keys(DAYSETS).find(k => String(DAYSETS[k])===String(d||[])); return k ? DAYLBL[k] : 'Some days'; };
+  const safeUrl = u => /^https:\/\//i.test(String(u||'')) ? u : '';
+  const emailOf = (p, locked) => (locked || p===myPerson) ? ME_ID : idOf(p);
+  const mt = () => V.mt || 'today';
+  const dayT = () => V.day ? D(V.day) : today0();
+  const prog = em => (em && PROG[em]) || {};
+
+  (async () => {
+    const db = await claude.use('db'); if (!db) return;
+    db.collection('hrdocs').onSnapshot(s => { HR = s.docs.map(d => ({id:d.id, ...d.data()})); rerender(); }, () => {});
+    db.collection('daily').onSnapshot(s => { DAILY = {}; s.docs.forEach(d => { DAILY[d.id] = d.data(); }); rerender(); }, () => {});
+    db.collection('goals').onSnapshot(() => { setTimeout(() => { if (EDIT && V.view==='all') renderAll(); }, 50); }, () => {});
+    db.collection('tasks').onSnapshot(s => { const list = s.docs.map(d => ({id:d.id, ...d.data()})); setTimeout(() => { checkNew(list); if (!typing()) rerender(); }, 60); }, () => {});
+    try { const r = await SS.client.rpc('team_people'); TEAM = (r && r.data) || []; } catch(e){}
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    rerender();
+  })();
+  function rerender(){ if (V.view==='me' || (!EDIT && !V.view)) renderMe(); }
+
+  function typing(){ const a = document.activeElement; return a && $('meView').contains(a) && a.matches('input[type=text],input[type=url],input[type=date],select'); }
+
+  // ---------------------------------------------------------------- the tabbed plan
+  window.renderPlan = renderPlan = function(p, locked){
+    if (typing()) return;
+    const tab = mt(), em = emailOf(p, locked);
+    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['hr','HR files']];
+    let h = `<div class="planhd"><h2>${esc(p)}${locked ? '' : "'s plan"}</h2></div>
+      <div class="mtabs" role="tablist" aria-label="Plan views">${tabs.map(([k,l]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>`;
+    if (tab==='today') h += todayHtml(p, locked, em);
+    else if (tab==='week') h += weekHtml(p, locked);
+    else if (tab==='quarter') h += quarterHtml(p, locked);
+    else h += hrHtml(p, locked, em);
+    $('meView').innerHTML = h;
+  };
+
+  // ---------------------------------------------------------------- Today
+  function todayHtml(p, locked, em){
+    const t = dayT(), key = ymd(t), wd = new Date(t).getUTCDay(), isToday = t===today0();
+    const own = !!em && em===ME_ID, canTick = own;
+    const ticks = (prog(em).daily || {})[key] || {};
+    const onDay = i => (i.days || DAYSETS.wk).includes(wd);
+    const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).map(i => ({...i, team: true}));
+    const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
+    const mine = (prog(em).mine || []).filter(i => i.date===key);
+    const due = allTasks().filter(x => x.owner===p && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
+    const all = items.length + mine.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length;
+    const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
+    let h = `<div class="dnav"><button class="link" type="button" data-day="-1" aria-label="Previous day">&larr;</button><h3>${isToday ? 'Today, ' : ''}${esc(label)}</h3><button class="link" type="button" data-day="1" aria-label="Next day">&rarr;</button>
+      ${isToday ? '' : '<button class="link" type="button" data-day="0">Back to today</button>'}
+      ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
+    h += `<div class="wk"><h3>Daily checklist</h3>`;
+    if (!items.length && !mine.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
+    WHENS.forEach(([w, wl]) => { const its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
+      h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
+        EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '')).join(''); });
+    if (EDIT) h += `<div class="addrow"><input type="text" id="dlText" value="${esc(dlDraft.text)}" placeholder="Add a checklist item, e.g. Check van stock before leaving" aria-label="New daily checklist item">
+        <select id="dlWhen" aria-label="When in the day">${WHENS.map(([k,l]) => `<option value="${k}"${k===dlDraft.when?' selected':''}>${l}</option>`).join('')}</select>
+        <select id="dlDays" aria-label="Which days">${Object.keys(DAYLBL).map(k => `<option value="${k}"${k===dlDraft.days?' selected':''}>${DAYLBL[k]}</option>`).join('')}</select>
+        <select id="dlFor" aria-label="Whose checklist">${em ? `<option value="me"${dlDraft.for==='me'?' selected':''}>Just ${esc(p)}</option>` : ''}<option value="everyone"${dlDraft.for==='everyone'||!em?' selected':''}>Everyone</option></select>
+        <button class="act" type="button" id="dlAdd">Add</button></div>`;
+    if (mine.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Added by me' : 'Added by ' + esc(p)}</div>` + mine.map(i => { const r = ckRow(i.id, i.text, '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
+      return i.id===justAdded ? `<div class="flash">${r}</div>` : r; }).join('');
+    h += `</div>`;
+    if (!em){ h += `<p class="note">${esc(p)} isn't on the team list yet, so only the everyone items show.</p>`; return h; }
+    if (own) h += addTaskHtml(key);
+    h += `<div class="wk"><h3>Plan tasks due${isToday ? ' today or overdue' : ' this day'}</h3>`;
+    h += due.length ? due.map(x => taskRow(x, EDIT || own)).join('') : `<div class="note">No plan tasks due${isToday ? ' today' : ''}.</div>`;
+    h += `</div>`;
+    if (own) h = newForHtml() + h + sentHtml();
+    return h;
+  }
+
+  // ---------------------------------------------------------------- tasks anyone can add, and "new for you" alerts
+  const nameOf = em => (TEAM.find(x => x.email===em) || {}).person || '';
+  const emailFor = person => (TEAM.find(x => x.person===person) || {}).email || '';
+  const fromName = t => nameOf(t.by) || t.byName || '';
+  const seen = () => prog(ME_ID).seen || {};
+  const newForMe = list => (list || TASKS).filter(t => myPerson && t.owner===myPerson && t.by && t.by!==ME_ID && !t.done && !isDone({...t, _c:'tasks'}) && !seen()[t.id]);
+  function newForHtml(){
+    const ts = newForMe().sort((a,b) => String(a.due).localeCompare(String(b.due)));
+    const canAsk = 'Notification' in window && Notification.permission==='default';
+    if (!ts.length) return canAsk ? `<p class="note"><button class="link" type="button" id="ntAsk">Turn on alerts on this device</button> to get a pop-up when someone gives you a task.</p>` : '';
+    return `<div class="wk newfor" id="newFor"><h3>New for you</h3>${ts.map(t => `<div class="prow"><div class="tx"><b>${esc(t.text)}</b>
+        <div class="note">From ${esc(fromName(t) || 'a teammate')}${t.due ? ' &middot; due ' + md(D(t.due)) : ''}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
+        <button class="act" type="button" data-tkseen="${esc(t.id)}">Got it</button></div>`).join('')}
+      ${canAsk ? `<p class="note" style="margin:8px 0 0"><button class="link" type="button" id="ntAsk">Turn on alerts on this device</button> to get a pop-up next time.</p>` : ''}</div>`;
+  }
+  function addTaskHtml(dayKey){
+    const others = TEAM.filter(x => x.email!==ME_ID), forMe = !tkDraft.to;
+    return `<div class="wk" id="addBox"><h3>Add a task</h3>
+      <div class="tkform">
+        <label class="wide">Task<input type="text" id="tkText" value="${esc(tkDraft.text)}" placeholder="What needs to get done?"></label>
+        <label>Assign to<select id="tkTo"><option value="">Me</option>${others.map(x => `<option value="${esc(x.person)}"${x.person===tkDraft.to?' selected':''}>${esc(x.person)}</option>`).join('')}</select></label>
+        <label>Due<input type="date" id="tkDue" value="${esc(tkDraft.due || dayKey)}"></label>
+        <label class="wide" id="tkNoteWrap"${forMe ? ' hidden' : ''}>Details for them (optional)<input type="text" id="tkNote" value="${esc(tkDraft.note)}" placeholder="Phone number, address, what done looks like"></label>
+      </div><div class="btns" style="margin-top:8px"><button class="act" type="button" id="tkGo">Add</button></div>
+      <p class="status${tkBad ? '' : ' tkok'}" id="tkSt" role="status">${esc(tkMsg)}</p></div>`;
+  }
+  function sentHtml(){
+    const sent = TASKS.filter(t => t.by===ME_ID && t.owner!==myPerson).sort((a,b) => String(a.due).localeCompare(String(b.due)));
+    if (!sent.length) return '';
+    return `<div class="wk"><h3>Tasks I've assigned</h3>${sent.map(t => { const dn = !!t.done || isDone({...t, _c:'tasks'});
+      return `<div class="prow${dn?' isdone':''}${t.id===justAdded?' flash':''}"><span aria-hidden="true">${dn?'&#10003;':'&#9675;'}</span><div class="tx"><b>${esc(t.text)}</b>
+        <div class="note">For ${esc(t.owner)}${t.due ? ' &middot; due ' + md(D(t.due)) : ''} &middot; ${dn ? 'Done' : 'Open'}</div></div>
+        <button class="link" type="button" data-tkdel="${esc(t.id)}">Remove</button></div>`; }).join('')}</div>`;
+  }
+  const baseTaskRow = taskRow;
+  window.taskRow = taskRow = function(t, canTick){
+    let h = baseTaskRow(t, canTick); const n = t.by ? fromName(t) : '';
+    if (n && t.by!==ME_ID) h = h.replace('</b>', `</b><div class="note">From ${esc(n)}</div>`);
+    return h; };
+  function updateBadge(){
+    const n = newForMe().length;
+    let bar = $('ntBar');
+    if (!n){ if (bar) bar.remove(); } else {
+      if (!bar){ bar = document.createElement('button'); bar.id = 'ntBar'; bar.type = 'button'; document.body.appendChild(bar); }
+      bar.textContent = `\u{1F514} ${n} new task${n===1?'':'s'} for you`; }
+    window.ssBadges = {...(window.ssBadges || {}), tasks: n}; document.dispatchEvent(new Event('ss:badges'));
+    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){}
+  }
+  function toast(msg){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role','status'); document.body.appendChild(t); }
+    t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000); }
+  async function sysNotify(t){
+    if (!('Notification' in window) || Notification.permission!=='granted') return;
+    const title = 'New task from ' + (fromName(t) || 'a teammate'), body = t.text + (t.due ? ' (due ' + md(D(t.due)) + ')' : '');
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, {body, icon: 'icon-192.png', tag: 'task-' + t.id}); return; } } catch(e){}
+    try { new Notification(title, {body, icon: 'icon-192.png'}); } catch(e){}
+  }
+  function checkNew(list){
+    if (knownTasks===null){ knownTasks = new Set(list.map(t => t.id)); updateBadge(); return; }
+    const fresh = newForMe(list).filter(t => !knownTasks.has(t.id));
+    list.forEach(t => knownTasks.add(t.id));
+    fresh.forEach(t => { toast(`New task from ${fromName(t) || 'a teammate'}: ${t.text}`); sysNotify(t); });
+    updateBadge();
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#ntBar,#ntAsk,#tkGo,[data-tkseen],[data-tkdel]'); if (!b) return;
+    if (b.id==='ntBar'){ V.view = 'me'; V.me = myPerson; V.mt = 'today'; V.day = ''; saveV(); renderMe(); const nf = $('newFor'); if (nf) nf.scrollIntoView({block:'start'}); return; }
+    if (b.id==='ntAsk'){ try { await Notification.requestPermission(); } catch(e){} renderMe(); return; }
+    if (b.dataset.tkseen){ const s = {...seen(), [b.dataset.tkseen]: 1}; Object.keys(s).forEach(k => { if (!TASKS.some(t => t.id===k)) delete s[k]; });
+      try { await saveProg({seen: s}); } catch(err){} updateBadge(); renderMe(); return; }
+    if (b.dataset.tkdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove? Click again'; return; }
+      try { await DB.collection('tasks').doc(b.dataset.tkdel).delete(); } catch(err){ tkMsg = 'Remove did not go through.'; } renderMe(); return; }
+    if (b.id==='tkGo'){ const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim();
+      tkBad = true; if (!text){ tkMsg = 'Type the task first.'; $('tkSt').textContent = tkMsg; $('tkSt').className = 'status'; $('tkText').focus(); return; }
+      const when = due===ymd(today0()) ? 'today' : md(D(due));
+      if (!to){ const id = 'm' + Date.now().toString(36);
+        try { await saveProg({mine: (prog(ME_ID).mine || []).concat({id, text, date: due})}); tkBad = false; justAdded = id;
+          tkMsg = due===ymd(dayT()) ? `✓ Added to your checklist${when==='today' ? ' for today' : ''}.` : `✓ Added to your checklist for ${when}.`; }
+        catch(err){ tkMsg = 'That did not save. Try again.'; }
+      } else {
+        const d = D(due), wk = WEEKS.find(([s,e2]) => d >= s && d <= e2);
+        const doc = {goal:'', text, owner: to, toEmail: emailFor(to), due, week: wk ? ymd(wk[0]) : due, note, done: false,
+                     assigned: ymd(Date.now()), created: new Date().toISOString(), by: ME_ID, byName: myPerson};
+        try { const r = await DB.collection('tasks').add(doc); tkBad = false; justAdded = (r && r.id) || '';
+          tkMsg = `✓ Added to ${to}'s task list, due ${when}. They'll get a "New for you" alert.`; }
+        catch(err){ tkMsg = 'That did not save. Try again.'; }
+      }
+      if (!tkBad){ tkDraft = {to:'', text:'', due:'', note:''}; document.activeElement.blur();
+        clearTimeout(tkTimer); tkTimer = setTimeout(() => { tkMsg = ''; justAdded = ''; const st = $('tkSt'); if (st) st.textContent = ''; }, 8000); }
+      renderMe(); return; }
+  });
+  let tkTimer = 0;
+  document.addEventListener('input', e => { const m = {tkText:'text', tkDue:'due', tkNote:'note'}[e.target.id]; if (m) tkDraft[m] = e.target.value; });
+  document.addEventListener('change', async e => { const t = e.target;
+    if (t.id==='tkTo'){ tkDraft.to = t.value; const w = $('tkNoteWrap'); if (w) w.hidden = !t.value; }
+    // ticking a task someone gave you (or one you gave) also marks the task itself done, so the other person sees it
+    if (t.dataset && t.dataset.pdone && t.dataset.pdone.startsWith('tasks/')){ const id = t.dataset.pdone.slice(6), task = TASKS.find(x => x.id===id);
+      if (task && (EDIT || task.by===ME_ID || task.toEmail===ME_ID)) { try { await DB.collection('tasks').doc(id).update({done: t.checked}); } catch(err){} } }
+  });
+  function ckRow(id, text, sub, on, canTick, extra){
+    return `<div class="ck${on?' isdone':''}">${canTick ? `<input type="checkbox" data-dtick="${esc(id)}" ${on?'checked':''} aria-label="Done: ${esc(text)}">` : `<span aria-hidden="true">${on?'&#10003;':'&#9675;'}</span>`}
+      <div class="tx"><b>${esc(text)}</b>${sub?`<div class="note">${esc(sub)}</div>`:''}</div>${extra||''}</div>`;
+  }
+
+  // ---------------------------------------------------------------- Week by week
+  // Plans start Monday Dec 7 2026, so Q1 runs Dec 7 - Mar 31 and its weeks are full Mon-Sun weeks.
+  QR[0][0] = D('2026-12-07'); QL[0] = 'Q1 (Dec-Mar)';
+  const PWEEKS = (() => { const w = []; for (let s = D('2026-12-07'); s <= D('2027-12-31'); s += 7*DAY) w.push([s, s + 6*DAY]); return w; })();
+  function qWeeks(q){ const [a,b] = QR[q-1], k1 = D('2027-01-04');
+    return PWEEKS.map(w => ({s:w[0], e:w[1], n: Math.round((w[0]-k1)/(7*DAY)) + 1})).filter(w => w.e >= a && w.s <= b); }
+  function weekHtml(p, locked){
+    const q = planQ(), ts = pTasks(p, q), wks = qWeeks(q), t0 = today0(), [qa] = QR[q-1], canTick = EDIT || (locked && p===myPerson);
+    let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>`;
+    const late = ts.filter(x => tDue(x) < qa);
+    if (late.length) h += `<div class="wk"><h3>Still open from earlier</h3>${late.map(x => taskRow(x, canTick)).join('')}</div>`;
+    const curIdx = wks.findIndex(w => t0 >= w.s && t0 <= w.e);
+    h += wks.map((w, i) => {
+      const wt = ts.filter(x => tDue(x) >= w.s && tDue(x) <= w.e), gs = allGoals().filter(g => g.owner===p && gS(g)!=null && gS(g) <= w.e && (gE(g) ?? gS(g)) >= w.s);
+      const d = wt.filter(isDone).length, open = i===curIdx || (curIdx<0 && wt.length && i===wks.findIndex(x => ts.some(y => tDue(y) >= x.s && tDue(y) <= x.e)));
+      return `<details class="wk wkd"${open?' open':''}><summary><h3>${w.n > 0 ? 'Week ' + w.n + ' &middot; ' : 'Week of '}${md(w.s)} - ${md(w.e)}</h3>${i===curIdx?'<span class="pill warn">This week</span>':''}
+        <span class="note">${wt.length ? `${d} of ${wt.length} task${wt.length===1?'':'s'} done` : 'No tasks'}${gs.length ? ` &middot; ${gs.length} goal${gs.length===1?'':'s'} running` : ''}</span></summary>
+        ${gs.length ? `<div class="wkchips">${gs.map(g => `<span class="chip" style="background:${AREA[g.area]||'var(--muted)'}">${esc(g.text.length>60?g.text.slice(0,58)+'...':g.text)}</span>`).join('')}</div>` : ''}
+        ${wt.length ? wt.map(x => taskRow(x, canTick)).join('') : '<div class="note">Nothing due this week.</div>'}</details>`; }).join('');
+    return h;
+  }
+
+  // ---------------------------------------------------------------- Quarter timeline
+  function quarterHtml(p, locked){
+    const q = planQ(), ts = pTasks(p, q), gs = pGoals(p, q).sort((a,b) => gS(a)-gS(b)), wks = qWeeks(q), t0 = today0();
+    let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>`;
+    if (!gs.length && !ts.length) return h + `<div class="empty">No goals or tasks of yours run in ${QL[q-1].split(' (')[0]}.</div>`;
+    const now = w => t0 >= w.s && t0 <= w.e ? ' class="now"' : '';
+    h += `<div class="qg"><table><thead><tr><th scope="col">Goal</th>${wks.map(w => `<th scope="col"${now(w)}>${md(w.s)}</th>`).join('')}</tr></thead><tbody>`;
+    h += gs.map(g => { const s = gS(g), e = gE(g) ?? s;
+      return `<tr><th scope="row" style="font-weight:500;color:var(--ink)">${esc(g.text.length>48?g.text.slice(0,46)+'...':g.text)}</th>${wks.map(w => `<td${now(w)}>${s <= w.e && e >= w.s ? `<div class="bar" style="background:${AREA[g.area]||'var(--navy)'}" title="${esc(g.text)}"></div>` : ''}</td>`).join('')}</tr>`; }).join('');
+    h += `<tr><th scope="row" style="font-weight:600;color:var(--ink)">Tasks due</th>${wks.map(w => { const wt = ts.filter(x => tDue(x) >= w.s && tDue(x) <= w.e), d = wt.filter(isDone).length;
+      return `<td${now(w)}>${wt.length ? `<span class="cnt${d===wt.length?' ok':''}" title="${d} of ${wt.length} done">${wt.length}</span>` : ''}</td>`; }).join('')}</tr>`;
+    h += `</tbody></table></div><p class="note">Each column is a week. Open <button class="link" type="button" data-mt="week">Week by week</button> to see and tick the tasks.</p>`;
+    h += gs.length ? `<h3 style="margin-top:14px">My goals this quarter</h3><div class="mine">${gs.map(goalCard).join('')}</div>` : '';
+    return h;
+  }
+
+  // ---------------------------------------------------------------- HR files
+  function hrHtml(p, locked, em){
+    const company = HR.filter(d => d.for==='all'), mine = em ? HR.filter(d => d.for===em) : [];
+    const row = d => { const u = safeUrl(d.url);
+      return `<div class="hrrow"><div class="tx"><b>${esc(d.title)}</b><div class="note">${esc(d.kind||'')}${d.note?' &middot; '+esc(d.note):''}</div></div>
+        ${u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener">Open</a>` : '<span class="note">No link yet</span>'}
+        ${EDIT ? `<button class="link" type="button" data-hrdel="${esc(d.id)}">Remove</button>` : ''}</div>`; };
+    const group = list => KINDS.filter(k => list.some(d => (d.kind||'Other')===k)).map(k => list.filter(d => (d.kind||'Other')===k).map(row).join('')).join('');
+    let h = `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
+    h += `<div class="wk hrsec"><h3>${locked ? 'My documents' : esc(p) + "'s documents"}</h3>${mine.length ? group(mine) : `<div class="note">${em ? 'Nothing here yet.' : esc(p) + " isn't on the team list yet."}</div>`}</div>`;
+    h += `<div class="wk hrsec"><h3>Company documents (everyone)</h3>${company.length ? group(company) : '<div class="note">Nothing here yet.</div>'}</div>`;
+    if (EDIT) h += `<div class="editor" style="margin-top:12px"><div class="wide" style="grid-column:1/-1"><h3 style="margin:0">Add a document</h3><span class="note">Paste a Google Drive link. In Drive, share the file with the person's email too, or they won't be able to open it.</span></div>
+      <label>Title<input type="text" id="hrTitle" value="${esc(hrDraft.title)}" placeholder="Position agreement"></label>
+      <label>Link<input type="url" id="hrUrl" value="${esc(hrDraft.url)}" placeholder="https://docs.google.com/..."></label>
+      <label>Type<select id="hrKind">${KINDS.map(k => `<option${k===hrDraft.kind?' selected':''}>${k}</option>`).join('')}</select></label>
+      <label>Who sees it<select id="hrFor"><option value="all"${hrDraft.for==='all'?' selected':''}>Everyone</option>${em ? `<option value="me"${hrDraft.for==='me'?' selected':''}>Only ${esc(p)} (and leaders)</option>` : ''}</select></label>
+      <div class="btns"><button class="act" type="button" id="hrAdd">Add document</button></div></div><p class="status" id="hrSt"></p>`;
+    return h;
+  }
+
+  // ---------------------------------------------------------------- saving
+  async function saveProg(patch){
+    const cur = PROG[ME_ID] || {}, next = {...cur, ...patch};
+    if (next.daily){ const cut = ymd(today0() - 120*DAY); next.daily = Object.fromEntries(Object.entries(next.daily).filter(([k]) => k >= cut)); }
+    if (next.mine){ const cut = ymd(today0() - 120*DAY); next.mine = next.mine.filter(i => i.date >= cut); }
+    PROG[ME_ID] = next; await DB.collection('progress').doc(ME_ID).set(next);
+  }
+  function curPerson(){ const locked = !EDIT && !!ME_ID; return locked ? myPerson : (V.me || ''); }
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-mt],[data-day],#dlAdd,[data-dldel],#myAdd,[data-mydel],#hrAdd,[data-hrdel]'); if (!b) return;
+    if (b.dataset.mt){ V.mt = b.dataset.mt; saveV(); renderMe(); return; }
+    if (b.dataset.day!==undefined){ const n = +b.dataset.day; V.day = n===0 ? '' : ymd(dayT() + n*DAY); saveV(); renderMe(); return; }
+    const p = curPerson(), em = emailOf(p, !EDIT);
+    if (b.id==='dlAdd' && EDIT){ const text = $('dlText').value.trim(); dlDraft.days = $('dlDays').value; dlDraft.when = $('dlWhen').value; dlDraft.for = $('dlFor').value; if (!text) return;
+      const team = dlDraft.for==='everyone' || !em, docId = team ? 'everyone' : em;
+      const items = ((DAILY[docId] || {}).items || []).concat({id: (team ? 'e' : 'd') + Date.now().toString(36), text, days: DAYSETS[dlDraft.days], when: dlDraft.when});
+      dlDraft.text = ''; document.activeElement.blur();
+      try { await DB.collection('daily').doc(docId).set({person: team ? 'Everyone' : p, items}); } catch(err){ alertSt('The checklist item did not save.'); } renderMe(); return; }
+    if (b.dataset.dldel && EDIT){ const docId = b.dataset.dlteam ? 'everyone' : em; if (!docId) return;
+      if (b.dataset.dlteam && b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Removes it for the whole team. Click again'; return; }
+      const items = ((DAILY[docId] || {}).items || []).filter(i => i.id!==b.dataset.dldel);
+      try { await DB.collection('daily').doc(docId).set({person: docId==='everyone' ? 'Everyone' : p, items}); } catch(err){} renderMe(); return; }
+    if (b.id==='myAdd' && ME_ID){ const text = $('myText').value.trim(); if (!text) return; myDraft = ''; document.activeElement.blur();
+      try { await saveProg({mine: (prog(ME_ID).mine || []).concat({id: 'm' + Date.now().toString(36), text, date: ymd(dayT())})}); } catch(err){} renderMe(); return; }
+    if (b.dataset.mydel && ME_ID){ try { await saveProg({mine: (prog(ME_ID).mine || []).filter(i => i.id!==b.dataset.mydel)}); } catch(err){} renderMe(); return; }
+    if (b.id==='hrAdd' && EDIT){ const d = {title: $('hrTitle').value.trim(), url: $('hrUrl').value.trim(), kind: $('hrKind').value, for: $('hrFor').value==='me' && em ? em : 'all', person: $('hrFor').value==='me' ? p : ''};
+      if (!d.title || !safeUrl(d.url)){ $('hrSt').textContent = 'Add a title and a link that starts with https://'; return; }
+      try { await DB.collection('hrdocs').add(d); hrDraft = {title:'', url:'', kind: d.kind, for: $('hrFor').value}; document.activeElement.blur(); renderMe(); }
+      catch(err){ $('hrSt').textContent = 'That document did not save.'; } return; }
+    if (b.dataset.hrdel && EDIT){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove? Click again'; return; }
+      try { await DB.collection('hrdocs').doc(b.dataset.hrdel).delete(); } catch(err){} return; }
+  });
+  function alertSt(m){ const s = document.querySelector('#meView .status'); if (s) s.textContent = m; }
+  document.addEventListener('input', e => { const id = e.target.id;
+    if (id==='dlText') dlDraft.text = e.target.value; else if (id==='myText') myDraft = e.target.value;
+    else if (id==='hrTitle') hrDraft.title = e.target.value; else if (id==='hrUrl') hrDraft.url = e.target.value; });
+  document.addEventListener('change', async e => { const t = e.target;
+    if (t.id==='hrKind') hrDraft.kind = t.value; if (t.id==='hrFor') hrDraft.for = t.value; if (t.id==='dlDays') dlDraft.days = t.value;
+    if (t.id==='dlWhen') dlDraft.when = t.value; if (t.id==='dlFor') dlDraft.for = t.value;
+    if (!t.dataset || !t.dataset.dtick || !ME_ID) return;
+    const key = ymd(dayT()), daily = {...(prog(ME_ID).daily || {})}, day = {...(daily[key] || {})};
+    if (t.checked) day[t.dataset.dtick] = true; else delete day[t.dataset.dtick];
+    daily[key] = day;
+    try { await saveProg({daily}); } catch(err){ t.checked = !t.checked; }
+    renderMe();
+  });
+  // ---------------------------------------------------------------- master quarterly planning (leaders): assign goals
+  let gDraft = {to:'', text:'', area:'Team', q:'', start:'', end:'', kpi:''}, gpMsg = '';
+  const baseRenderAll = renderAll;
+  window.renderAll = renderAll = function(){
+    baseRenderAll();
+    let box = $('goalPlan');
+    if (!box){ box = document.createElement('div'); box.id = 'goalPlan'; $('assignBox').insertAdjacentElement('beforebegin', box); }
+    if (box.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
+    const q = planQ(), [qa, qb] = QR[q-1], people = POS.filter(x => x);
+    const qq = +(gDraft.q || q), [da, db] = QR[qq-1];
+    let h = `<div class="editor" style="margin-top:12px"><div style="grid-column:1/-1"><h3 style="margin:0">Assign a goal</h3><span class="note">The goal shows on that person's Quarter and Week-by-week tabs and on the team Goals timeline.</span></div>
+      <label>Who<select id="gpTo"><option value="">Pick a person</option>${people.map(x => `<option${x===gDraft.to?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
+      <label style="grid-column:span 2">Goal<input type="text" id="gpText" value="${esc(gDraft.text)}" placeholder="What they'll accomplish this quarter"></label>
+      <label>Area<select id="gpArea">${Object.keys(AREA).map(a => `<option${a===gDraft.area?' selected':''}>${esc(a)}</option>`).join('')}</select></label>
+      <label>Quarter<select id="gpQ">${QL.map((l,i) => `<option value="${i+1}"${i+1===qq?' selected':''}>${l}</option>`).join('')}</select></label>
+      <label>Starts<input type="date" id="gpStart" value="${esc(gDraft.start || ymd(da))}"></label>
+      <label>Done by<input type="date" id="gpEnd" value="${esc(gDraft.end || ymd(db))}"></label>
+      <label>Number it moves (optional)<select id="gpKpi"><option value="">None</option>${((BOARD && BOARD.kpis) || []).map(k => `<option${k.label===gDraft.kpi?' selected':''}>${esc(k.label)}</option>`).join('')}</select></label>
+      <div class="btns"><button class="act" type="button" id="gpGo">Assign goal</button></div></div><p class="status" id="gpSt">${esc(gpMsg)}</p>`;
+    h += `<div class="wk"><h3>${QL[q-1]} goals by person</h3>${people.map(x => { const gs = pGoals(x, q);
+      return `<div class="prow"><div class="tx"><b>${esc(x)}</b>${gs.length ? gs.map(g => `<div class="note">&bull; ${esc(g.text)} <span class="note">(${md(gS(g))} - ${md(gE(g) ?? gS(g))})</span>${g._c==='goals' ? ` <button class="link" type="button" data-gpdel="${esc(g.id)}">Remove</button>` : ' <span class="pill mute">leaders only</span>'}</div>`).join('') : '<div class="note">No goals this quarter.</div>'}</div>
+        <button class="link" type="button" data-gpfor="${esc(x)}">+ Goal</button></div>`; }).join('')}</div>`;
+    box.innerHTML = h;
+  };
+  document.addEventListener('input', e => { const m = {gpText:'text', gpStart:'start', gpEnd:'end'}[e.target.id]; if (m) gDraft[m] = e.target.value; });
+  document.addEventListener('change', e => { const t = e.target;
+    if (t.id==='gpTo') gDraft.to = t.value; if (t.id==='gpArea') gDraft.area = t.value; if (t.id==='gpKpi') gDraft.kpi = t.value;
+    if (t.id==='gpStart') gDraft.start = t.value; if (t.id==='gpEnd') gDraft.end = t.value;
+    if (t.id==='gpQ'){ gDraft.q = t.value; gDraft.start = ''; gDraft.end = ''; t.blur(); renderAll(); } });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#gpGo,[data-gpdel],[data-gpfor]'); if (!b || !EDIT) return;
+    gpMsg = ''; if (b.dataset.gpfor){ gDraft.to = b.dataset.gpfor; renderAll(); $('gpText').focus(); return; }
+    if (b.dataset.gpdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove goal? Click again'; return; }
+      try { await DB.collection('goals').doc(b.dataset.gpdel).delete(); } catch(err){ $('gpSt').textContent = 'Remove did not go through.'; } return; }
+    const g = {to: $('gpTo').value, text: $('gpText').value.trim(), area: $('gpArea').value, start: $('gpStart').value, end: $('gpEnd').value, kpi: $('gpKpi').value};
+    if (!g.to || !g.text || !g.start){ $('gpSt').textContent = 'Pick a person, write the goal and set when it starts.'; return; }
+    if (g.end && g.end < g.start){ $('gpSt').textContent = 'The done-by date is before the start date.'; return; }
+    try { await DB.collection('goals').add({text: g.text, owner: g.to, area: g.area, start: g.start, end: g.end || g.start, kpi: g.kpi, status: 'Not started', progress: 0, assigned: ymd(Date.now())});
+      gDraft = {to: g.to, text:'', area: g.area, q: gDraft.q, start:'', end:'', kpi:''}; document.activeElement.blur(); gpMsg = `Goal assigned to ${g.to}.`; renderAll(); }
+    catch(err){ $('gpSt').textContent = 'The goal did not save.'; }
+  });
+
+  document.addEventListener('keydown', e => { if (e.key!=='Enter') return;
+    const m = {dlText:'dlAdd', myText:'myAdd', tkText:'tkGo'}[e.target.id]; if (m){ e.preventDefault(); $(m).click(); } });
+})();

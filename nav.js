@@ -1,0 +1,199 @@
+// App navigation: one row of tabs (bottom bar on phones, sidebar on computers).
+// Today | My plan | Messages | Team | Me (+ Leaders for leaders). It drives the existing views through V and renderMe().
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+  body.ssnav .viewbar .seg, body.ssnav .ss-who, body.ssnav #ntBar, body.ssnav #chatPill{display:none!important}
+  body.ssnav .viewbar{margin:0}
+  body.ssnav main.wrap > h1{font-size:20px;margin:0}
+  #ssTabs{position:fixed;z-index:60;background:var(--panel);display:flex}
+  #ssTabs button{font:inherit;border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;position:relative}
+  #ssTabs button svg{width:24px;height:24px;flex:none}
+  #ssTabs button[aria-current="page"]{color:var(--navy);font-weight:700}
+  #ssTabs .bdg{position:absolute;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d93025;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+  #ssTabs .brand{display:none}
+  #ssWho{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:15px;font-weight:600;color:var(--ink)}
+  .ssav{width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--panel);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none}
+  body.ssnav main.wrap > h1{display:flex;align-items:center;gap:8px}
+  #ssTabs .whoami{display:none}
+  @media (max-width:899px){
+    body.ssnav{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+    #ssTabs{left:0;right:0;bottom:0;border-top:1px solid var(--line);padding:4px 2px calc(4px + env(safe-area-inset-bottom,0px));justify-content:space-around;box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+    #ssTabs button{flex:1;flex-direction:column;gap:2px;font-size:11px;padding:6px 0;min-height:52px;justify-content:center}
+    #ssTabs .bdg{top:2px;left:calc(50% + 6px)}
+  }
+  @media (min-width:900px){
+    body.ssnav main.wrap{margin-left:230px;max-width:1200px}
+    #ssTabs{top:0;bottom:0;left:0;width:210px;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding:18px 10px}
+    #ssTabs .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;color:var(--ink);padding:4px 10px 18px}
+    #ssTabs .brand svg{width:14px;height:22px}
+    #ssTabs .whoami{display:flex;align-items:center;gap:10px;padding:0 10px 16px;font-weight:600;color:var(--ink);border-bottom:1px solid var(--line);margin-bottom:8px}
+    #ssTabs button{gap:12px;font-size:15px;padding:10px 12px;border-radius:10px;text-align:left}
+    #ssTabs button:hover{background:var(--bg)}
+    #ssTabs button[aria-current="page"]{background:var(--bg)}
+    #ssTabs .bdg{position:static;margin-left:auto}
+    body.ssnav main.wrap > h1{display:none}
+  }
+  #ssSub{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+  #ssSub .seg button{font-size:14px;padding:8px 14px;white-space:nowrap}
+  body.ssnav #meView .seg button{white-space:nowrap}
+  @media (max-width:899px){body.ssnav #meView .seg button{font-size:12px;padding:6px 8px}}
+  #ssTitle{font-size:22px;margin:14px 0 2px}
+  #ssMe{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+  #ssMe h3{margin:0 0 6px}
+  #ssMe .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  `;
+  document.head.appendChild(css);
+  document.body.classList.add('ssnav');
+
+  const ic = {
+    today: '<path d="M4 12.5l5 5L20 6.5"/>',
+    plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    msgs: '<path d="M4 5h16v11H9l-5 4z"/>',
+    team: '<circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3.5 19c.6-3 2.9-5 5.5-5s4.9 2 5.5 5M14.5 15.2c.8-.7 1.6-1 2.5-1 2 0 3.5 1.6 4 4"/>',
+    me: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-6 7-6s6.2 2.4 7 6"/>',
+    lead: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
+  };
+  const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
+  const TABS = [['today','Today'],['plan','My plan'],['msgs','Messages'],['team','Team'],['me','Me'],['lead','Leaders']];
+  const SUBS = {
+    plan: [['week','Week by week'],['quarter','Quarter view']],
+    team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
+    lead: [['all',"Everyone"],['person','One person'],['cash','Cash plan']]
+  };
+  const TITLES = {today:'', plan:'My plan', msgs:'Team messages', team:'Team', me:'', lead:'Leaders'};
+
+  const nav = document.createElement('nav'); nav.id = 'ssTabs'; nav.setAttribute('aria-label', 'Main');
+  document.body.appendChild(nav);
+  const sub = document.createElement('div'); sub.id = 'ssSub';
+  const title = document.createElement('h2'); title.id = 'ssTitle';
+  const bar = document.querySelector('.viewbar'); bar.before(title); bar.after(sub);
+  const mwl = document.querySelector('#meWrap label'); if (mwl) mwl.textContent = 'Show plan for';
+  const h1 = document.querySelector('main.wrap > h1'); if (h1 && h1.lastChild) h1.lastChild.textContent = 'Supersun Team';
+
+  const own = () => !V.me || V.me === myPerson;
+  function curTab(){
+    const v = V.view || 'me';
+    if (v === 'chat') return 'msgs';
+    if (v === 'team' || v === 'goals' || v === 'org') return 'team';
+    if (v === 'all' || v === 'cash') return EDIT ? 'lead' : 'today';
+    if (EDIT && !own()) return 'lead';
+    const m = V.mt || 'today';
+    return m === 'hr' ? 'me' : (m === 'week' || m === 'quarter') ? 'plan' : 'today';
+  }
+  function curSub(t){
+    if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : 'week';
+    if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
+    if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : 'person';
+    return '';
+  }
+  function go(t, s){
+    if (t === 'today'){ V.view = 'me'; V.me = myPerson; V.mt = 'today'; V.day = ''; }
+    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' ? 'quarter' : 'week'); }
+    else if (t === 'msgs') V.view = 'chat';
+    else if (t === 'team'){ V.view = {score:'team', goals:'goals', org:'org'}[s || 'score']; if (V.view === 'org') selSeat = null; }
+    else if (t === 'me'){ V.view = 'me'; V.me = myPerson; V.mt = 'hr'; }
+    else if (t === 'lead'){ s = s || 'all';
+      if (s === 'person'){ const others = POS.filter(x => x && x !== myPerson); V.view = 'me'; V.me = (V.leadMe && V.leadMe !== myPerson) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','hr'].includes(V.mt)) V.mt = 'today'; }
+      else V.view = s; }
+    saveV(); renderMe(); window.scrollTo(0, 0);
+  }
+
+  function drawTabs(){
+    const t = curTab(), b = window.ssBadges || {};
+    const n = {today: b.tasks || 0, msgs: b.chat || 0};
+    nav.innerHTML = `<div class="brand"><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M8 0 0 13h5l-2 9 11-14H8z" fill="var(--sun)"/></svg>Supersun</div>` + (myPerson ? `<div class="whoami"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span><span>${esc(myPerson)}</span></div>` : '') +
+      TABS.filter(([k]) => k !== 'lead' || EDIT).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('');
+  }
+  nav.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+  sub.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(curTab(), b.dataset.sub); });
+  document.addEventListener('ss:badges', drawTabs);
+
+  function meCard(){
+    const mine = SEATS.filter(s => s.y27 && s.y27.exists && (s.y27.holders || []).some(h => h.name === myPerson));
+    const T = id => (SEATS.find(s => s.id === id) || {}).title || id;
+    const nexts = [...new Set(mine.flatMap(s => NEXT[s.id] || []))];
+    const perm = 'Notification' in window ? Notification.permission : 'none';
+    const alerts = perm === 'granted' ? 'Alerts are on for this device.' : perm === 'denied' ? 'Alerts are blocked for this app in your phone or browser settings.' : perm === 'default' ? '<button class="act" type="button" id="ntAsk">Turn on alerts on this device</button>' : '';
+    return `<div id="ssMe"><h3>${esc(myPerson || 'Me')}</h3>
+      <div class="note">${mine.length ? 'Your role: <b>' + mine.map(s => esc(s.title)).join(' and ') + '</b>' : 'Your role is not on the org chart yet.'}</div>
+      ${nexts.length ? `<div class="note" style="margin-top:4px">Next step: <b>${nexts.map(id => esc(T(id))).join(' or ')}</b></div>` : ''}
+      <div class="row">${mine.length ? `<button class="ghost" type="button" data-mycareer="${esc((nexts[0] || mine[0].id))}">See what the next step takes</button>` : ''}
+        <button class="ghost" type="button" id="ssSignOut">Sign out</button></div>
+      ${alerts ? `<div class="row note">${alerts}</div>` : ''}</div>`;
+  }
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-mycareer]');
+    if (c){ V.view = 'org'; saveV(); selSeat = c.dataset.mycareer; renderMe(); window.scrollTo(0, 0); return; }
+    if (e.target.closest('#ssSignOut')){ try { await SS.client.auth.signOut(); } catch(err){} location.reload(); }
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'meSel' && EDIT){ V.leadMe = e.target.value; saveV(); } });
+
+  const baseRenderMe = renderMe;
+  renderMe = function(){
+    if (!V.view || (!EDIT && (V.view === 'all' || V.view === 'cash'))) V.view = 'me';
+    if (V.view === 'me' && !V.mt) V.mt = 'today';
+    if (EDIT && V.view === 'me' && !V.me && myPerson) V.me = myPerson;
+    const r = baseRenderMe();
+    const t = curTab(), s = curSub(t);
+    const hr = new Date().getHours(), hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (myPerson ? ', ' + myPerson : '');
+    const tt = t === 'today' ? hi : t === 'me' ? '' : TITLES[t];
+    title.textContent = tt || ''; title.hidden = !tt;
+    const who = $('ssWho'); if (h1){ if (!who && myPerson) h1.insertAdjacentHTML('beforeend', `<span id="ssWho"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span>${esc(myPerson)}</span>`); }
+    const subs = SUBS[t];
+    sub.innerHTML = subs ? `<div class="seg" role="group" aria-label="${esc(TITLES[t] || 'Section')}">${subs.map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === s}">${l}</button>`).join('')}</div>` : '';
+    sub.hidden = !subs;
+    $('meWrap').hidden = !(t === 'lead' && s === 'person');
+    const vm = document.querySelector('.vm'); if (vm) vm.style.display = (t === 'team' && s === 'score') ? '' : 'none';
+    const up = $('updated'); if (up) up.hidden = t !== 'team';
+    if (V.view === 'me' && t !== 'lead'){
+      const mv = $('meView');
+      mv.querySelectorAll(':scope > .mtabs, :scope > .planhd > h2').forEach(x => { x.hidden = true; });
+      if (t === 'me' && !$('ssMe')) mv.insertAdjacentHTML('afterbegin', meCard());
+    }
+    drawTabs();
+    return r;
+  };
+
+  // Org chart on phones: a tapped role opens as its own screen with a back button (and the phone's back gesture).
+  const seatCss = document.createElement('style');
+  seatCss.textContent = `
+  @media (max-width:899px){
+    #orgView.seatpage > :not(.seatd):not(.editor):not(#seatBar){display:none}
+    body.ssseat #ssSub, body.ssseat #ssTitle, body.ssseat #updated{display:none}
+    #orgView.seatpage .seatd{display:block;margin-top:8px}
+    #orgView.seatpage .seatd > div{margin-top:14px}
+    #orgView.seatpage .seatd h3{font-size:22px}
+  }
+  #seatBar{display:none}
+  @media (max-width:899px){ #orgView.seatpage #seatBar{display:block;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px}
+    #seatBar button{font:inherit;font-weight:700;font-size:16px;border:0;background:transparent;color:var(--navy);padding:8px 4px;cursor:pointer} }`;
+  document.head.appendChild(seatCss);
+  const phone = () => matchMedia('(max-width:899px)').matches;
+  let shownSeat = null, fromPop = false, chartY = 0;
+  const baseOrg = renderOrg;
+  renderOrg = function(){
+    const before = shownSeat;
+    if (selSeat && !before) chartY = window.scrollY;
+    baseOrg();
+    const ov = $('orgView'), page = !!(phone() && selSeat && ov.querySelector('.seatd, .editor'));
+    ov.classList.toggle('seatpage', page); document.body.classList.toggle('ssseat', page && !ov.hidden);
+    if (page) ov.insertAdjacentHTML('afterbegin', '<div id="seatBar"><button type="button" id="seatBack">&larr; Org chart</button></div>');
+    if (page && selSeat !== before){ if (!fromPop) history.pushState({ssSeat: selSeat}, ''); window.scrollTo(0, 0); }
+    if (!selSeat && before && phone()){ const el = ov.querySelector(`[data-seat="${CSS.escape(before)}"]`); setTimeout(() => { if (chartY) window.scrollTo(0, chartY); else if (el) el.scrollIntoView({block:'center'}); }, 0); }
+    shownSeat = selSeat; fromPop = false;
+  };
+  document.addEventListener('click', e => { if (e.target.closest('#seatBack')){ if (history.state && history.state.ssSeat) history.back(); else { selSeat = null; editSeat = false; renderOrg(); } } });
+  window.addEventListener('popstate', e => {
+    if (V.view !== 'org') return;
+    const id = (e.state && e.state.ssSeat) || null;
+    if (id === selSeat) return;
+    fromPop = true; selSeat = id; editSeat = false; renderOrg();
+  });
+  const baseRM2 = renderMe;
+  renderMe = function(){ const r = baseRM2(); if (V.view !== 'org') document.body.classList.remove('ssseat'); return r; };
+
+  // Everyone lands on Today when the app opens.
+  V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = '';
+  renderMe();
+})();
