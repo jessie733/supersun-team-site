@@ -39,6 +39,18 @@
   #chatForm{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
   #chatText{flex:1;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;resize:none;min-height:44px;max-height:160px;background:var(--panel);color:var(--ink)}
   #chatSend{min-height:44px} #chStart:disabled{opacity:.45;cursor:default}
+  .chclip{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;cursor:pointer;color:var(--navy)}
+  .chclip:focus-within{outline:2px solid var(--navy)} .chclip input{position:absolute;width:1px;height:1px;opacity:0}
+  .chclip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #chFiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} #chFiles:empty{display:none}
+  .chchip{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:4px 6px 4px 12px;font-size:13px;max-width:100%}
+  .chchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+  .chchip button{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 6px}
+  .cmsg .att{display:block;margin-top:2px}
+  .cmsg img.chimg{display:block;max-width:min(260px,100%);height:auto;max-height:320px;border-radius:12px;border:1px solid var(--line);background:var(--bg);object-fit:cover}
+  .cmsg .chfile{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;color:var(--ink);text-decoration:none;max-width:260px}
+  .cmsg .chfile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600} .cmsg .chfile small{color:var(--muted);flex:none}
+  .cmsg.me .bub+.att,.cmsg .att+.bub{margin-top:4px}
   #chatPill{position:fixed;left:14px;bottom:14px;z-index:50;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-weight:700;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
   `;
   document.head.appendChild(css);
@@ -47,6 +59,67 @@
   let TEAMMSG = [], DMS = [], PEOPLE = [], known = null, msg = '';
   let cur = null;            // null = conversation list, 'new' = picking people, 'team' or a conversation key
   const pending = {};        // conversations started but with no messages yet: key -> member emails
+  let FILES = [];            // files picked for the next message
+
+  // ---------------------------------------------------------------- attachments
+  const BUCKET = 'attachments', MAXB = 25 * 1024 * 1024;
+  const OKTYPES = ['image/jpeg','image/png','image/gif','image/webp','image/heic','image/heif','application/pdf','text/plain','text/csv',
+    'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation','video/mp4','video/quicktime'];
+  const ACCEPT = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,video/mp4,video/quicktime';
+  const EXT = {doc:'application/msword', docx:OKTYPES[10], xls:OKTYPES[11], xlsx:OKTYPES[12], ppt:OKTYPES[13], pptx:OKTYPES[14], csv:'text/csv', txt:'text/plain', heic:'image/heic', pdf:'application/pdf', mov:'video/quicktime', mp4:'video/mp4'};
+  const typeOf = f => f.type || EXT[(f.name.split('.').pop() || '').toLowerCase()] || '';
+  const isImg = t => /^image\/(jpeg|png|gif|webp)$/.test(t || '');
+  const sizeTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const fileIcon = t => /pdf/.test(t) ? '&#128196;' : /sheet|excel|csv/.test(t) ? '&#128202;' : /video/.test(t) ? '&#127909;' : /image/.test(t) ? '&#128247;' : '&#128206;';
+  const URLS = {};           // path -> {url, until}
+  const hasUrl = p => URLS[p] && URLS[p].until > Date.now();
+  async function signUrls(paths){
+    const need = [...new Set(paths)].filter(p => p && !hasUrl(p)); if (!need.length) return false;
+    try {
+      const { data } = await SS.client.storage.from(BUCKET).createSignedUrls(need, 3600);
+      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) URLS[r.path] = {url: r.signedUrl, until: Date.now() + 50 * 60000}; });
+      return true;
+    } catch(e){ return false; }
+  }
+  // Big phone photos are shrunk before upload: faster on cell data and easier on the storage allowance.
+  async function prepare(f){
+    const t = typeOf(f);
+    if (/^image\/(jpeg|png|webp|heic|heif)$/.test(t)){
+      try {
+        const bm = await createImageBitmap(f), s = Math.min(1, 1800 / Math.max(bm.width, bm.height));
+        const w = Math.round(bm.width * s), h = Math.round(bm.height * s);
+        if (s === 1 && f.size < 700000 && t !== 'image/heic' && t !== 'image/heif') return {blob: f, type: t, name: f.name, w, h};
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bm, 0, 0, w, h);
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+        if (blob) return {blob, type: 'image/jpeg', name: f.name.replace(/\.[^.]+$/, '') + '.jpg', w, h};
+      } catch(e){}
+    }
+    return {blob: f, type: t, name: f.name};
+  }
+  async function myUid(){ try { const { data } = await SS.client.auth.getSession(); return data && data.session && data.session.user && data.session.user.id; } catch(e){ return null; } }
+  function addFiles(list){
+    let bad = '';
+    [...list].forEach(f => {
+      const t = typeOf(f);
+      if (!OKTYPES.includes(t)) bad = `"${f.name}" can't be sent. Photos, PDFs, Word, Excel, PowerPoint, text files and short videos work.`;
+      else if (f.size > MAXB) bad = `"${f.name}" is ${sizeTxt(f.size)}. Files can be up to 25 MB.`;
+      else if (FILES.length < 10) FILES.push(f);
+    });
+    msg = bad; drawFiles(); $('chatSt').textContent = msg;
+  }
+  function drawFiles(){
+    const box = $('chFiles'); if (!box) return;
+    box.innerHTML = FILES.map((f, i) => `<span class="chchip"><span>${fileIcon(typeOf(f))} ${esc(f.name)}</span><button type="button" data-unfile="${i}" aria-label="Remove ${esc(f.name)}">&times;</button></span>`).join('');
+  }
+  function attHtml(m){
+    const f = m.file; if (!f || !f.path) return '';
+    const u = hasUrl(f.path) ? URLS[f.path].url : '';
+    if (isImg(f.type)) return `<a class="att" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><img class="chimg" ${u ? `src="${esc(u)}"` : ''} alt="${esc(f.name || 'Photo')}"${f.w && f.h ? ` width="${+f.w}" height="${+f.h}"` : ''}></a>`;
+    return `<a class="att chfile" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><span aria-hidden="true">${fileIcon(f.type)}</span><b>${esc(f.name || 'File')}</b><small>${f.size ? sizeTxt(f.size) : ''}</small></a>`;
+  }
+  const preview = m => m.text || (m.file ? (isImg(m.file.type) ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + (m.file.name || 'File')) : '');
 
   const isChat = () => V.view === 'chat';
   const keyOf = members => [...new Set(members.map(e => String(e).toLowerCase()))].sort().join(',');
@@ -108,7 +181,7 @@
     const rows = threads().map(t => {
       const n = unreadIn(t.key), o = others(t.key), grp = t.key === TEAMKEY || o.length > 1;
       const av = t.key === TEAMKEY ? '&#128101;' : o.length > 1 ? o.length + 1 : esc(nameOf(o[0] || '?')[0] || '?');
-      const snip = t.last ? (t.last.by === ME_ID ? 'You' : (t.last.byName || nameOf(t.last.by)).split(' ')[0]) + ': ' + t.last.text : (t.key === TEAMKEY ? 'Everyone on the team' : 'No messages yet');
+      const snip = t.last ? (t.last.by === ME_ID ? 'You' : (t.last.byName || nameOf(t.last.by)).split(' ')[0]) + ': ' + preview(t.last) : (t.key === TEAMKEY ? 'Everyone on the team' : 'No messages yet');
       return `<li><button type="button" class="chrow${n ? ' unread' : ''}" data-open="${esc(t.key)}">
         <span class="chav${grp ? ' grp' : ''}" aria-hidden="true">${av}</span>
         <span class="chmain"><b>${esc(titleOf(t.key))}</b><span class="chsnip">${esc(snip)}</span></span>
@@ -137,7 +210,10 @@
       <div id="chatList" aria-live="polite"></div>
       <form id="chatForm" autocomplete="off"><label class="sr-only" for="chatText">Message</label>
         <textarea id="chatText" rows="1" maxlength="2000" placeholder="Message ${esc(cur === TEAMKEY ? 'the team' : titleOf(cur))}"></textarea>
+        <label class="chclip" title="Attach a photo or file"><input type="file" id="chFile" multiple accept="${ACCEPT}" aria-label="Attach a photo or file">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.6 20a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.6 7.4"/></svg></label>
         <button class="act" type="submit" id="chatSend">Send</button></form>
+      <div id="chFiles"></div>
       <p class="status" id="chatSt"></p>`;
   }
   function drawList(toBottom){
@@ -151,17 +227,20 @@
       const day = dayOf(m.at); if (day !== lastDay){ h += `<div class="cday">${esc(day)}</div>`; lastDay = day; lastBy = ''; }
       const mine = m.by === ME_ID, canDel = mine || (EDIT && cur === TEAMKEY);
       h += `<div class="cmsg${mine ? ' me' : ''}">${group && !mine && m.by !== lastBy ? `<div class="cwho">${esc(m.byName || nameOf(m.by))}</div>` : ''}
-        <div class="bub">${esc(m.text)}</div>
+        ${attHtml(m)}${m.text ? `<div class="bub">${esc(m.text)}</div>` : ''}
         <div class="meta">${esc(when(m.at))}${canDel ? ` &middot; <button class="link" type="button" data-chdel="${esc(m.id)}">Delete</button>` : ''}</div></div>`;
       lastBy = m.by;
     });
     box.innerHTML = h;
     if (toBottom || nearBottom) box.scrollTop = box.scrollHeight;
+    box.querySelectorAll('img.chimg').forEach(i => i.addEventListener('load', () => { if (toBottom || nearBottom) box.scrollTop = box.scrollHeight; }, {once: true}));
+    const missing = list.filter(m => m.file && m.file.path && !hasUrl(m.file.path)).map(m => m.file.path);
+    if (missing.length) signUrls(missing).then(ok => { if (ok && $('chatList') === box) drawList(false); });
     $('chatSt').textContent = msg;
   }
 
   function open(key, push){
-    cur = key; msg = ''; shown = '';
+    cur = key; msg = ''; shown = ''; FILES = [];
     if (push !== false) history.pushState({ssChat: key}, '');
     draw(true); window.scrollTo(0, 0);
     if (key !== null && key !== 'new'){ const t = $('chatText'); if (t && matchMedia('(min-width:900px)').matches) t.focus(); }
@@ -179,14 +258,23 @@
       if (!picked.size) return;
       const key = keyOf([ME_ID, ...picked]);
       if (!msgsIn(key).length) pending[key] = membersOf(key);
-      cur = key; shown = ''; history.replaceState({ssChat: key}, ''); draw(true);
+      cur = key; shown = ''; FILES = []; history.replaceState({ssChat: key}, ''); draw(true);
       const t = $('chatText'); if (t) t.focus(); return;
     }
+    const uf = e.target.closest('[data-unfile]'); if (uf){ FILES.splice(+uf.dataset.unfile, 1); drawFiles(); return; }
+    const a = e.target.closest('a[data-att]');
+    if (a && !a.getAttribute('href')){ e.preventDefault(); const w = window.open('', '_blank'); await signUrls([a.dataset.att]);
+      if (hasUrl(a.dataset.att)){ if (w) w.location = URLS[a.dataset.att].url; else location.href = URLS[a.dataset.att].url; } else { if (w) w.close(); msg = 'That file could not be opened.'; $('chatSt').textContent = msg; } return; }
     const b = e.target.closest('[data-chdel]'); if (!b) return;
     if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'Delete? Tap again'; return; }
-    try { await DB.collection(cur === TEAMKEY ? 'chat' : 'dm').doc(b.dataset.chdel).delete(); } catch(err){ msg = 'Delete did not go through.'; drawList(false); }
+    const m = msgsIn(cur).find(x => x.id === b.dataset.chdel);
+    try {
+      await DB.collection(cur === TEAMKEY ? 'chat' : 'dm').doc(b.dataset.chdel).delete();
+      if (m && m.file && m.file.path) SS.client.storage.from(BUCKET).remove([m.file.path]).catch(() => {});
+    } catch(err){ msg = 'Delete did not go through.'; drawList(false); }
   });
   view.addEventListener('change', e => {
+    if (e.target.id === 'chFile'){ addFiles(e.target.files); e.target.value = ''; return; }
     if (e.target.type !== 'checkbox') return;
     e.target.checked ? picked.add(e.target.value) : picked.delete(e.target.value);
     const s = $('chStart'); s.disabled = !picked.size; s.textContent = startLabel();
@@ -225,8 +313,8 @@
       const here = isChat() && cur === m.key;
       if (here && !document.hidden) return;
       const who = m.byName || nameOf(m.by), where = m.key === TEAMKEY ? ' in Team chat' : others(m.key).length > 1 ? ' in ' + titleOf(m.key) : '';
-      if (!here) toast(`${who}${where}: ${m.text}`);
-      sysNotify(who + (where || ' (private)'), m.text);
+      if (!here) toast(`${who}${where}: ${preview(m)}`);
+      sysNotify(who + (where || ' (private)'), preview(m));
     });
   }
 
@@ -243,29 +331,46 @@
     const db = await claude.use('db'); if (!db) return;
     try { const r = await SS.client.rpc('team_people'); PEOPLE = (r && r.data) || []; } catch(e){}
     db.collection('chat').onSnapshot(s => {
-      TEAMMSG = s.docs.map(d => ({id: d.id, uid: 'c:' + d.id, key: TEAMKEY, ...d.data()})).filter(m => m.text).sort(byTime);
+      TEAMMSG = s.docs.map(d => ({id: d.id, uid: 'c:' + d.id, key: TEAMKEY, ...d.data()})).filter(m => m.text || m.file).sort(byTime);
       gotTeam = true; changed();
     }, () => { gotTeam = true; if (isChat() && $('chatList')) $('chatList').innerHTML = '<p class="note">Messages could not load. Check your connection and reopen the app.</p>'; });
     db.collection('dm').onSnapshot(s => {
       DMS = s.docs.map(d => { const x = d.data(); return {id: d.id, uid: 'd:' + d.id, ...x, key: keyOf(x.members || [])}; })
-        .filter(m => m.text && (m.members || []).includes(ME_ID)).sort(byTime);
+        .filter(m => (m.text || m.file) && (m.members || []).includes(ME_ID)).sort(byTime);
       gotDm = true; changed();
     }, () => { gotDm = true; changed(); });
     if (isChat()) draw(true);
   })();
   document.addEventListener('visibilitychange', markRead);
 
+  let sending = false;
   async function send(){
-    const ta = $('chatText'), text = ta.value.trim(); if (!text || !cur) return;
+    const ta = $('chatText'), text = ta.value.trim(), key = cur;
+    if ((!text && !FILES.length) || !key || sending) return;
     if (!ME_ID){ $('chatSt').textContent = 'Sign in to send messages.'; return; }
-    $('chatSend').disabled = true; msg = '';
-    const base = {text, by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString()};
+    sending = true; $('chatSend').disabled = true; msg = '';
+    const team = key === TEAMKEY, coll = team ? 'chat' : 'dm';
+    const post = extra => DB.collection(coll).add({text: '', by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), ...(team ? {} : {members: membersOf(key)}), ...extra});
     try {
-      if (cur === TEAMKEY) await DB.collection('chat').add(base);
-      else await DB.collection('dm').add({...base, members: membersOf(cur)});
-      ta.value = ''; ta.style.height = '';
-    } catch(e){ msg = 'That message did not send. Try again.'; }
-    $('chatSend').disabled = false; $('chatSt').textContent = msg; ta.focus();
+      if (FILES.length){
+        const uid = await myUid(); if (!uid) throw new Error('no user');
+        const files = FILES.slice(); let first = true;
+        for (const f of files){
+          $('chatSt').textContent = `Sending ${f.name}...`;
+          const p = await prepare(f), rnd = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+          const path = `${team ? 'team' : 'dm'}/${uid}/${rnd}/${p.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file'}`;
+          const { error } = await SS.client.storage.from(BUCKET).upload(path, p.blob, {contentType: p.type, upsert: false});
+          if (error) throw error;
+          const file = {path, name: p.name, type: p.type, size: p.blob.size}; if (p.w) { file.w = p.w; file.h = p.h; }
+          await post({file, ...(first && text ? {text} : {})});
+          FILES.splice(FILES.indexOf(f), 1); drawFiles();
+          if (first && text){ ta.value = ''; ta.style.height = ''; } first = false;
+        }
+      }
+      if (ta.value.trim()){ await post({text: ta.value.trim()}); ta.value = ''; ta.style.height = ''; }
+    } catch(e){ msg = FILES.length ? `${FILES[0].name} did not send. Check your connection and try again.` : 'That message did not send. Try again.'; }
+    sending = false; $('chatSend').disabled = false; $('chatSt').textContent = msg; drawFiles();
+    if (cur === key) ta.focus();
   }
   view.addEventListener('submit', e => { e.preventDefault(); send(); });
   view.addEventListener('keydown', e => { if (e.target.id === 'chatText' && e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
