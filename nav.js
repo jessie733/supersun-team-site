@@ -108,6 +108,9 @@
   nav.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   sub.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(curTab(), b.dataset.sub); });
   document.addEventListener('ss:badges', drawTabs);
+  // The number on the home-screen icon: new tasks plus unread messages.
+  document.addEventListener('ss:badges', () => { const b = window.ssBadges || {}, n = (b.tasks || 0) + (b.chat || 0);
+    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){} });
 
   function meCard(){
     const mine = SEATS.filter(s => s.y27 && s.y27.exists && (s.y27.holders || []).some(h => h.name === myPerson));

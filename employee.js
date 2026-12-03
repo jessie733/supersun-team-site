@@ -173,7 +173,6 @@
       if (!bar){ bar = document.createElement('button'); bar.id = 'ntBar'; bar.type = 'button'; document.body.appendChild(bar); }
       bar.textContent = `\u{1F514} ${n} new task${n===1?'':'s'} for you`; }
     window.ssBadges = {...(window.ssBadges || {}), tasks: n}; document.dispatchEvent(new Event('ss:badges'));
-    try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){}
   }
   function toast(msg){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role','status'); document.body.appendChild(t); }
     t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000); }
