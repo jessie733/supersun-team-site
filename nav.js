@@ -61,7 +61,7 @@
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
     lead: [['all',"Everyone"],['person','One person'],['cash','Cash plan']]
   };
-  const TITLES = {today:'', plan:'My plan', msgs:'Team messages', team:'Team', me:'', lead:'Leaders'};
+  const TITLES = {today:'', plan:'My plan', msgs:'Messages', team:'Team', me:'', lead:'Leaders'};
 
   const nav = document.createElement('nav'); nav.id = 'ssTabs'; nav.setAttribute('aria-label', 'Main');
   document.body.appendChild(nav);
