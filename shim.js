@@ -93,7 +93,7 @@
     const bar = document.querySelector('.viewbar'); if (!bar || document.querySelector('.ss-who')) return;
     const w = document.createElement('span'); w.className = 'ss-who';
     w.innerHTML = `<span></span><button class="ghost" type="button">Sign out</button>`;
-    w.firstChild.textContent = ME.person + (ME.role === 'leader' ? ' (leader)' : '');
+    w.firstChild.textContent = ME.person + (ME.role === 'leader' ? ' (leader)' : ME.role === 'coach' ? ' (view only)' : '');
     w.lastChild.onclick = async () => { await sb.auth.signOut(); location.reload(); };
     bar.appendChild(w);
   }
@@ -169,6 +169,7 @@
     isOwner: async () => ME.role === 'leader',
     id: async () => ME.email || null,
     person: () => ME.person,
+    role: () => ME.role,
     profiles: async ids => Object.fromEntries([].concat(ids).map(i => [i, { id: i, name: i }]))
   };
   const downloads = {

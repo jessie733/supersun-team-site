@@ -236,6 +236,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView th,#cashView td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-size:13px}
 #cashView th{font-weight:600;background:var(--panel);position:sticky;top:0;z-index:1}
 #cashView td.l,#cashView th.l{text-align:left}
+#cashView td.up{color:var(--good);font-weight:600} #cashView td.dn{color:var(--bad);font-weight:600} #cashView td.mute,#cashView .plan{color:var(--muted)} #cashView .plan{font-style:italic}
+#cashView table.rep th.grp{text-align:center;border-left:2px solid var(--line)} #cashView table.rep .gl{border-left:2px solid var(--line)}
+#cashView table.rep tr.sum td{font-weight:700;border-top:2px solid var(--line)}
+.viewonly .vobar{display:block} .vobar{display:none;background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:13.5px}
+.viewonly #cashView .av,.viewonly #cashView [data-close],.viewonly #c_projT input,.viewonly #c_projT select,.viewonly #c_projT button,.viewonly #c_projOn,.viewonly #allList input[type=checkbox],.viewonly #meView input[type=checkbox],.viewonly #gantt input,.viewonly #gantt select{pointer-events:none}
+.viewonly [data-mt="hr"],.viewonly #c_addProj,.viewonly #assignBox,.viewonly #aStatus2,.viewonly #loginList,.viewonly [data-asfor]{display:none!important}
 #cashView .cf td:first-child,#cashView .cf th:first-child{position:sticky;left:0;z-index:2;background:inherit;text-align:left;max-width:360px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
 #cashView .cf th:first-child{z-index:3;background:var(--panel)}
 #cashView .cf tr{background:var(--panel)}
@@ -377,7 +383,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div class="scroll"><div class="gantt" id="gantt"></div></div>
   </div>
   <div id="cashView" hidden>
-  <h2 style="margin-top:14px">2027 Cash Plan <span class="lead">Jessie &amp; Gabe only</span></h2>
+  <h2 style="margin-top:14px">2027 Cash Plan <span class="lead">Leaders &amp; coach only</span></h2>
+  <div class="vobar">View only. This is the plan as Jessie and Gabe last set it. You can try numbers on the What-ifs tab: they only change your screen.</div>
   <div class="ctrls"><small id="c_planLabel"></small>
       <label class="tog"><input type="checkbox" id="c_projOn"> <span id="c_projLab">Big GC project</span></label>
       <button class="ghost" id="c_reset" type="button">Reset to plan</button>
@@ -398,6 +405,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <div class="panel"><h3 style="margin-top:0">Plan vs goal by quarter</h3><div class="scroll" style="border:0"><table id="c_qtable"></table></div>
         <p class="note">Profit = net operating profit (P&amp;L view): sales minus job costs and expenses. Loans, vehicle down payments, owner draws and taxes are left out.</p></div>
     </div>
+    <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Budget vs actual, month by month</h3>
+      <p class="note" style="margin-top:0">Budget is the plan. Actual comes from the weeks closed on the Weekly cash flow tab. A month still in progress compares only the weeks closed so far. Green is good for the business (more revenue or profit, less spending), red is not.</p>
+      <div class="scroll" style="border:0"><table class="rep" id="c_bva"></table></div></div>
+    <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">2027 vs 2026</h3>
+      <p class="note" style="margin-top:0" id="c_yoyNote"></p>
+      <div class="scroll" style="border:0"><table class="rep" id="c_yoy"></table></div></div>
   </section>
 
   <section id="c_v-weekly" hidden>
@@ -470,6 +483,7 @@ const AREA = {'Team':'var(--team)','Systems':'var(--systems)','Marketing & Sales
 const WEEKS = (() => { const w = [[D('2027-01-01'), D('2027-01-03')]]; for (let s = D('2027-01-04'); s <= D('2027-12-31'); s += 7*DAY) w.push([s, Math.min(s+6*DAY, D('2027-12-31'))]); return w; })();
 
 let SEATS = [], selSeat = null, editSeat = false;
+let SEE = false, COACH = false;
 let DB = null, EDIT = false, GOALS = [], LGOALS = [], TASKS = [], LTASKS = [], POS = [], BOARD = null, mode = 'loading';
 let V = { zoom: 0, ownerF: '', areas: {} };
 try { const s = JSON.parse(localStorage.getItem('ssTeam') || 'null'); if (s) V = Object.assign(V, s); } catch(e){}
@@ -653,9 +667,10 @@ async function upd(key, patch){ try { await ref(key).update(patch); } catch(e){ 
 function kpiTile(k){ const kf = v => v==null || v==='' ? '-' : (k.unit==='$' ? fmt$(v) : k.unit==='%' ? Math.round(num(v)*100)+'%' : Math.round(num(v)).toLocaleString('en-US'));
   return `<div class="kpi"><div class="k">${esc(k.label)}</div><div class="v">${kf(k.actual)}</div><div class="t">Target ${kf(k.target)}</div></div>`; }
 function renderMe(){
-  let vv = V.view || (EDIT ? 'all' : 'me');
-  if ((vv==='cash' || vv==='all') && !EDIT) vv = 'me';
-  const locked = !EDIT && !!ME_ID;            // signed-in team member: their own plan only
+  let vv = V.view || (SEE ? 'all' : 'me');
+  if ((vv==='cash' || vv==='all') && !SEE) vv = 'me';
+  if (COACH && vv==='me' && !V.me) vv = 'all';
+  const locked = !EDIT && !COACH && !!ME_ID;            // signed-in team member: their own plan only
   const me = locked ? myPerson : (V.me || ''), on = vv==='me', org = vv==='org', gl = vv==='goals', cash = vv==='cash', all = vv==='all', tm = !on && !org && !gl && !cash && !all;
   $('vTeam').setAttribute('aria-pressed', tm); $('vGoals').setAttribute('aria-pressed', gl); $('vMe').setAttribute('aria-pressed', on); $('vOrg').setAttribute('aria-pressed', org); $('vCash').setAttribute('aria-pressed', cash); $('vAll').setAttribute('aria-pressed', all);
   $('meWrap').hidden = !on || locked; $('teamView').hidden = !tm; $('goalsView').hidden = !gl; $('meView').hidden = !on; $('orgView').hidden = !org; $('cashView').hidden = !cash; $('allView').hidden = !all;
@@ -758,14 +773,14 @@ function renderAssign(){
 }
 function renderAll(){
   const q = planQ();
-  $('allTop').innerHTML = `<div class="planhd"><h2>Everyone's 90-day plans</h2>${qSeg(q)}</div><p class="note">Only leaders see this view. Each person sees just their own plan when they sign in.</p>`;
+  $('allTop').innerHTML = `<div class="planhd"><h2>Everyone's 90-day plans</h2>${qSeg(q)}</div><p class="note">${COACH ? 'View only. Everyone\'s 90-day plan and how far along each task is.' : 'Only leaders see this view. Each person sees just their own plan when they sign in.'}</p>`;
   if (!$('assignBox').innerHTML || !$('assignBox').contains(document.activeElement)) renderAssign();
   const people = POS.filter(p => p);
   $('allList').innerHTML = `<div class="pcards">${people.map(p => { const ts = pTasks(p, q), gs = pGoals(p, q), id = idOf(p);
     return `<div class="pcard"><div class="hd"><h3>${esc(p)}</h3><span class="pill ${id?'good':'mute'}">${id?'Can sign in':'Not on team list'}</span>${sumBar(ts)}</div>
       <div class="note" style="margin:4px 0 6px">${gs.length} goal${gs.length===1?'':'s'} this quarter &middot; <button class="link" type="button" data-openp="${esc(p)}">Open plan</button> &middot; <button class="link" type="button" data-asfor="${esc(p)}">+ Assign</button></div>
-      ${ts.length ? ts.map(t => taskRow(t, true)).join('') : '<div class="note">Nothing assigned this quarter.</div>'}</div>`; }).join('')}</div>`;
-  renderMembers();
+      ${ts.length ? ts.map(t => taskRow(t, EDIT)).join('') : '<div class="note">Nothing assigned this quarter.</div>'}</div>`; }).join('')}</div>`;
+  if (EDIT) renderMembers();
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-pq],[data-openp],[data-asfor],[data-pdel],[data-unlink],#whoGo,#asGo'); if (!b) return;
@@ -798,7 +813,7 @@ document.addEventListener('change', async e => {
 let cashLoading = false;
 async function loadCash(){
   if (CASH){ CASH.show(); return; }
-  if (cashLoading || !DB || !EDIT) return; cashLoading = true;
+  if (cashLoading || !DB || !SEE) return; cashLoading = true;
   const note = document.getElementById('c_loadNote'); note.textContent = 'Loading the cash plan...';
   const tm = setTimeout(() => { if (!CASH) note.textContent = "Can't reach the cash plan yet. Check your connection."; }, 10000);
   try { const s = await DB.doc('exec/model').get(); clearTimeout(tm);
@@ -935,9 +950,11 @@ async function init(){
   try { DB = await claude.use('db'); } catch(e){ DB = null; }
   if (!DB){ mode = 'off'; $('updated').textContent = 'Sign in to see the board.'; $('gStatus').textContent = 'The goals could not be loaded in this view.'; renderBoard(); renderGantt(); return; }
   try { USER = await claude.use('user'); EDIT = USER ? !!(await USER.canEdit()) : false; ME_ID = USER ? await USER.id() : null; } catch(e){ EDIT = false; }
-  $('execSeg').hidden = !EDIT; renderMe();
+  COACH = !EDIT && !!(USER && USER.role && USER.role()==='coach'); SEE = EDIT || COACH; window.ssCoach = COACH;
+  document.body.classList.toggle('viewonly', COACH);
+  $('execSeg').hidden = !SEE; renderMe();
   try { V = Object.assign({ zoom: 0, ownerF: '', areas: {} }, JSON.parse(localStorage.getItem('ssTeam:' + ME_ID) || 'null') || {}); } catch(e){}
-  V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = '';   // everyone opens the app on Today
+  V.view = COACH ? 'all' : 'me'; V.mt = 'today'; V.day = ''; V.me = '';   // everyone opens the app on Today (a coach on Leaders)
   myPerson = (USER && USER.person) ? USER.person() : ''; loginsReady = true;
   if (EDIT && !V.me) V.me = myPerson;
   if (EDIT) loadMembers();
@@ -947,7 +964,7 @@ async function init(){
   const done = () => { clearTimeout(timer); mode = 'ready'; };
   DB.collection('goals').onSnapshot(s => { done(); GOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => { done(); $('gStatus').textContent = 'The goals could not be loaded.'; renderGantt(); });
   DB.collection('tasks').onSnapshot(s => { TASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
-  if (EDIT){
+  if (SEE){
     DB.collection('lgoals').onSnapshot(s => { LGOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
     DB.collection('ltasks').onSnapshot(s => { LTASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
   }
@@ -962,16 +979,16 @@ function renderMembers(){
   const box = $('loginList'); if (!box) return;
   if (box.contains(document.activeElement)) return;
   const rows = MEMBERS.map(m => `<div class="prow"><div class="tx"><b>${esc(m.person)}</b> <span class="note">${esc(m.email)}</span></div>
-      <select data-mrole="${esc(m.email)}" aria-label="Role for ${esc(m.person)}"><option value="member"${m.role==='member'?' selected':''}>Team member</option><option value="leader"${m.role==='leader'?' selected':''}>Leader (sees everything)</option></select>
+      <select data-mrole="${esc(m.email)}" aria-label="Role for ${esc(m.person)}"><option value="member"${m.role==='member'?' selected':''}>Team member</option><option value="leader"${m.role==='leader'?' selected':''}>Leader (sees everything)</option><option value="coach"${m.role==='coach'?' selected':''}>Business coach (view only)</option></select>
       <label class="note"><input type="checkbox" data-mact="${esc(m.email)}" ${m.active?'checked':''}> Can sign in</label>
       ${m.email===SS.me.email?'':`<button class="link" type="button" data-mdel="${esc(m.email)}">Remove</button>`}</div>`).join('');
   box.innerHTML = `<h2>Team logins</h2>
-    <p class="note" style="max-width:85ch">People on this list sign in with their email and a 6-digit code. Team members see their own 90-day plan plus the team pages. Leaders also see everyone's plans, leadership goals and the cash plan.</p>
+    <p class="note" style="max-width:85ch">People on this list sign in with their email and a 6-digit code. Team members see their own 90-day plan plus the team pages. Leaders also see everyone's plans, leadership goals and the cash plan. A business coach can see the Team and Leaders pages but can't change anything, and never sees messages or HR files.</p>
     <div class="wk">${rows || '<div class="note">Nobody on the list yet.</div>'}</div>
     <div class="editor" style="margin-top:10px">
-      <label>Person<select id="mPerson"><option value="">Pick a name</option>${POS.map(p => `<option${p===memDraft.person?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+      <label>Person<select id="mPerson"><option value="">Pick a name</option>${POS.concat(['Business coach']).map(p => `<option${p===memDraft.person?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
       <label>Email<input type="email" id="mEmail" value="${esc(memDraft.email)}" placeholder="name@example.com"></label>
-      <label>Access<select id="mRole"><option value="member">Team member</option><option value="leader"${memDraft.role==='leader'?' selected':''}>Leader (sees everything)</option></select></label>
+      <label>Access<select id="mRole"><option value="member">Team member</option><option value="leader"${memDraft.role==='leader'?' selected':''}>Leader (sees everything)</option><option value="coach"${memDraft.role==='coach'?' selected':''}>Business coach (view only)</option></select></label>
       <div class="btns"><button class="act" type="button" id="mAdd">Add to team list</button></div></div>
     <p class="status" id="mSt"></p>`;
 }
@@ -1027,7 +1044,11 @@ function freshState(){
            period: 'W', steps: 3, profitGoal: BASE.goals.prof_lo, zoom: 0, areas: {}, ownerF: '' };
 }
 function load(){ try { const s = JSON.parse(localStorage.getItem('ss27') || 'null'); if (s && s.v===5) return s.state; } catch(e){} return null; }
-function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S})); } catch(e){} }
+let shareT = 0, shared = '';
+function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S})); } catch(e){}
+  // Leaders: keep a copy of the plan settings (price increases, hires, what-ifs) where the coach's view reads them.
+  if (typeof EDIT !== 'undefined' && EDIT && !window.ssCoach){ clearTimeout(shareT); shareT = setTimeout(() => { const j = JSON.stringify(S);
+    if (j===shared || !DB) return; shared = j; DB.doc('exec/plan').set({json: j, at: new Date().toISOString()}).catch(() => { shared = ''; }); }, 2000); } }
 S = load() || freshState();
 
 // ------------------------------------------------------------------ engine (mirrors the Excel formulas)
@@ -1237,7 +1258,54 @@ function renderOverview(){
     const vs = qs.map(f), tot = b===3 ? vs.reduce((a,c)=>a+c,0)/4 : (l.includes('end of quarter') ? vs[3] : vs.reduce((a,c)=>a+c,0));
     const cell = v => b===3 ? Math.round(v) : fmtK(v);
     return `<tr${b===1||b===2?' style="font-weight:600"':''}><td class="l">${l}</td>${vs.map(v=>`<td>${cell(v)}</td>`).join('')}<td><b>${cell(tot)}</b></td></tr>`; }).join('');
+  renderBvA(); renderYoY();
   drawChart();
+}
+// ------------------------------------------------------------------ budget vs actual, and 2027 vs 2026
+const MON = [...Array(12).keys()].map(m => new Date(Date.UTC(2027,m,1)).toLocaleString('en-US',{month:'short',timeZone:'UTC'}));
+const wksOf = m => OUT.W.map((w,j) => w.mo===m+1 ? j : -1).filter(j => j>=0);
+const isClosedW = j => !!(ACT[j] && ACT[j].closed);
+const sumJ = (o, k, js) => js.reduce((a,j) => a + o.R[k][j], 0);
+const MEAS = [['Revenue', (o,js) => sumJ(o,'t_inc',js), 1], ['Expenses', (o,js) => sumJ(o,'t_inc',js) - sumJ(o,'np',js), -1], ['Net profit', (o,js) => sumJ(o,'np',js), 1]];
+function chgTd(a, b, good, gl){
+  if (a==null || b==null) return `<td class="mute${gl?' gl':''}">-</td>`;
+  // Next to a small or negative base a percent means little: show the dollar difference instead.
+  if (Math.abs(b) < 5000 || b < 0){ const d = a-b, ok = (d>=0 ? 1 : -1)*good > 0, flat = Math.abs(d) < 500;
+    return `<td class="${flat ? '' : ok ? 'up' : 'dn'}${gl?' gl':''}">${flat ? '' : d>0 ? '\u25B2 ' : '\u25BC '}${d>=0?'+':''}${fmtK(d)}</td>`; }
+  const p = (a-b)/Math.abs(b), flat = Math.abs(p) < 0.005, ok = (p>=0 ? 1 : -1)*good > 0;
+  return `<td class="${flat ? '' : ok ? 'up' : 'dn'}${gl?' gl':''}">${flat ? '' : p>0 ? '\u25B2 ' : '\u25BC '}${Math.abs(p*100).toFixed(1)}%</td>`; }
+function renderBvA(){
+  let h = '<tr><th class="l"></th>' + MEAS.map(([l]) => `<th class="grp" colspan="3">${l}</th>`).join('') + '</tr>'
+        + '<tr><th class="l">Month</th>' + MEAS.map(() => '<th class="gl">Budget</th><th>Actual</th><th>Up / down</th>').join('') + '</tr>';
+  const ytd = [];
+  MON.forEach((lab, m) => { const js = wksOf(m), cl = js.filter(isClosedW);
+    const part = cl.length && cl.length < js.length, none = !cl.length;
+    h += `<tr><td class="l">${lab}${part ? ` <span class="plan">(${cl.length} of ${js.length} wks)</span>` : ''}</td>` + MEAS.map(([l,f,good]) => {
+      const b = f(PROJ, none ? js : cl), a = none ? null : f(OUT, cl);
+      return `<td class="gl">${fmtK(b)}</td><td>${a==null ? '<span class="mute">-</span>' : fmtK(a)}</td>${chgTd(a, none ? null : b, good)}`; }).join('') + '</tr>';
+    ytd.push(...cl); });
+  h += '<tr class="sum"><td class="l">Year to date</td>' + MEAS.map(([l,f,good]) => { const b = f(PROJ, ytd), a = ytd.length ? f(OUT, ytd) : null;
+    return `<td class="gl">${ytd.length ? fmtK(b) : '-'}</td><td>${a==null ? '-' : fmtK(a)}</td>${chgTd(a, ytd.length ? b : null, good)}`; }).join('') + '</tr>';
+  const allJ = OUT.W.map((w,j) => j);
+  h += '<tr><td class="l">Full-year budget</td>' + MEAS.map(([l,f]) => `<td class="gl">${fmtK(f(PROJ, allJ))}</td><td></td><td></td>`).join('') + '</tr>';
+  $('bva').innerHTML = h;
+}
+let Y26 = null;
+function renderYoY(){
+  const has = !!(Y26 && Array.isArray(Y26.months) && Y26.months.length===12);
+  $('yoyNote').innerHTML = has
+    ? `2026 actuals${Y26.source ? ' from ' + esc(Y26.source) : ''}. 2027 shows actuals for finished months and the plan (in grey italics) for the rest.`
+    : '<b>2026 actuals are not loaded yet.</b> Once they are, each month shows last year next to this year with the change. 2027 shows actuals for finished months and the plan (grey italics) for the rest.';
+  const pick = [['Revenue', 'rev', (o,js) => sumJ(o,'t_inc',js)], ['Net profit', 'np', (o,js) => sumJ(o,'np',js)]];
+  let h = '<tr><th class="l"></th>' + pick.map(([l]) => `<th class="grp" colspan="3">${l}</th>`).join('') + '</tr>'
+        + '<tr><th class="l">Month</th>' + pick.map(() => '<th class="gl">2026</th><th>2027</th><th>Change</th>').join('') + '</tr>';
+  const tot = pick.map(() => [0, 0]);
+  MON.forEach((lab, m) => { const js = wksOf(m), done = js.every(isClosedW);
+    h += `<tr><td class="l">${lab}</td>` + pick.map(([l,k,f], i) => { const v26 = has ? num(Y26.months[m][k]) : null, v27 = f(OUT, js);
+      tot[i][0] += v26 || 0; tot[i][1] += v27;
+      return `<td class="gl">${v26==null ? '<span class="mute">-</span>' : fmtK(v26)}</td><td${done ? '' : ' class="plan"'}>${fmtK(v27)}</td>${chgTd(v26==null ? null : v27, v26, 1)}`; }).join('') + '</tr>'; });
+  h += '<tr class="sum"><td class="l">Year</td>' + pick.map(([l,k,f], i) => `<td class="gl">${has ? fmtK(tot[i][0]) : '-'}</td><td>${fmtK(tot[i][1])}</td>${chgTd(has ? tot[i][1] : null, has ? tot[i][0] : null, 1)}`).join('') + '</tr>';
+  $('yoy').innerHTML = h;
 }
 function drawChart(){
   const el = $('chart'), Wd = Math.max(320, el.clientWidth || 700), H = 260, pad = {l:52, r:10, t:10, b:26};
@@ -1368,6 +1436,9 @@ async function initDb(){
         const ae = document.activeElement; const typing = ae && ae.classList && ae.classList.contains('av');
         ACT = n; if (!typing) renderAll(); },
       () => { clearTimeout(t); actMode = 'local'; renderAll(); });
+    DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT) renderYoY(); }, () => {});
+    if (window.ssCoach) DB.doc('exec/plan').get().then(s => { if (!s.exists) return;
+      try { const st = JSON.parse(s.data().json); S = Object.assign(st, {cv: S.cv, period: S.period}); renderWhatIf(); renderAll(); } catch(e){} }).catch(() => {});
     DB.collection('projects').onSnapshot(snap => { projMode = 'db'; PROJECTS = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b)=>(a.n||0)-(b.n||0)); renderAll(); },
       () => { projMode = 'local'; renderAll(); });
   }

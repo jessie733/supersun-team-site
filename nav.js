@@ -105,8 +105,9 @@
     const v = V.view || 'me';
     if (v === 'chat') return 'msgs';
     if (v === 'team' || v === 'goals' || v === 'org') return 'team';
-    if (v === 'all' || v === 'cash') return EDIT ? 'lead' : 'today';
-    if (EDIT && !own()) return 'lead';
+    if (v === 'all' || v === 'cash') return SEE ? 'lead' : 'today';
+    if (SEE && !own()) return 'lead';
+    if (COACH) return v === 'me' && V.mt === 'hr' ? 'me' : 'lead';
     const m = V.mt || 'today';
     return m === 'hr' ? 'me' : (m === 'week' || m === 'quarter') ? 'plan' : 'today';
   }
@@ -132,7 +133,7 @@
     const t = curTab(), b = window.ssBadges || {};
     const n = {today: b.tasks || 0, msgs: b.chat || 0};
     nav.innerHTML = `<div class="brand"><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M8 0 0 13h5l-2 9 11-14H8z" fill="var(--sun)"/></svg>Supersun</div>` + (myPerson ? `<div class="whoami"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span><span>${esc(myPerson)}</span></div>` : '') +
-      TABS.filter(([k]) => k !== 'lead' || EDIT).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('');
+      TABS.filter(([k]) => COACH ? ['team','lead','me'].includes(k) : (k !== 'lead' || EDIT)).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('');
   }
   nav.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   sub.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(curTab(), b.dataset.sub); });
@@ -149,11 +150,11 @@
     const perm = 'Notification' in window ? Notification.permission : 'none';
     const alerts = perm === 'granted' ? 'Alerts are on for this device.' : perm === 'denied' ? 'Alerts are blocked for this app in your phone or browser settings.' : perm === 'default' ? '<button class="act" type="button" id="ntAsk">Turn on alerts on this device</button>' : '';
     return `<div id="ssMe"><h3>${esc(myPerson || 'Me')}</h3>
-      <div class="note">${mine.length ? 'Your role: <b>' + mine.map(s => esc(s.title)).join(' and ') + '</b>' : 'Your role is not on the org chart yet.'}</div>
+      <div class="note">${COACH ? 'Business coach: you can see the Team and Leaders pages. Nothing you click changes the plan.' : mine.length ? 'Your role: <b>' + mine.map(s => esc(s.title)).join(' and ') + '</b>' : 'Your role is not on the org chart yet.'}</div>
       ${nexts.length ? `<div class="note" style="margin-top:4px">Next step: <b>${nexts.map(id => esc(T(id))).join(' or ')}</b></div>` : ''}
       <div class="row">${mine.length ? `<button class="ghost" type="button" data-mycareer="${esc((nexts[0] || mine[0].id))}">See what the next step takes</button>` : ''}
         <button class="ghost" type="button" id="ssSignOut">Sign out</button></div>
-      ${alerts ? `<div class="row note">${alerts}</div>` : ''}</div>`;
+      ${alerts && !COACH ? `<div class="row note">${alerts}</div>` : ''}</div>`;
   }
   document.addEventListener('click', async e => {
     const c = e.target.closest('[data-mycareer]');
@@ -164,7 +165,8 @@
 
   const baseRenderMe = renderMe;
   renderMe = function(){
-    if (!V.view || (!EDIT && (V.view === 'all' || V.view === 'cash'))) V.view = 'me';
+    if (!V.view || (!SEE && (V.view === 'all' || V.view === 'cash'))) V.view = 'me';
+    if (COACH && V.view === 'me' && V.mt !== 'hr' && (!V.me || V.me === myPerson)) V.view = 'all';
     if (V.view === 'me' && !V.mt) V.mt = 'today';
     if (EDIT && V.view === 'me' && !V.me && myPerson) V.me = myPerson;
     const r = baseRenderMe();
@@ -182,6 +184,7 @@
     if (V.view === 'me' && t !== 'lead'){
       const mv = $('meView');
       mv.querySelectorAll(':scope > .mtabs, :scope > .planhd > h2').forEach(x => { x.hidden = true; });
+      if (t === 'me' && COACH) mv.innerHTML = '';   // a coach has no plan or HR files: just the card with Sign out
       if (t === 'me' && !$('ssMe')) mv.insertAdjacentHTML('afterbegin', meCard());
     }
     drawTabs();

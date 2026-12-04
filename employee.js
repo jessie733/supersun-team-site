@@ -358,7 +358,7 @@
     if (box.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     const q = planQ(), [qa, qb] = QR[q-1], people = POS.filter(x => x);
     const qq = +(gDraft.q || q), [da, db] = QR[qq-1];
-    let h = `<div class="editor" style="margin-top:12px"><div style="grid-column:1/-1"><h3 style="margin:0">Assign a goal</h3><span class="note">The goal shows on that person's Quarter and Week-by-week tabs and on the team Goals timeline.</span></div>
+    let h = EDIT ? `<div class="editor" style="margin-top:12px"><div style="grid-column:1/-1"><h3 style="margin:0">Assign a goal</h3><span class="note">The goal shows on that person's Quarter and Week-by-week tabs and on the team Goals timeline.</span></div>
       <label>Who<select id="gpTo"><option value="">Pick a person</option>${people.map(x => `<option${x===gDraft.to?' selected':''}>${esc(x)}</option>`).join('')}</select></label>
       <label style="grid-column:span 2">Goal<input type="text" id="gpText" value="${esc(gDraft.text)}" placeholder="What they'll accomplish this quarter"></label>
       <label>Area<select id="gpArea">${Object.keys(AREA).map(a => `<option${a===gDraft.area?' selected':''}>${esc(a)}</option>`).join('')}</select></label>
@@ -366,10 +366,10 @@
       <label>Starts<input type="date" id="gpStart" value="${esc(gDraft.start || ymd(da))}"></label>
       <label>Done by<input type="date" id="gpEnd" value="${esc(gDraft.end || ymd(db))}"></label>
       <label>Number it moves (optional)<select id="gpKpi"><option value="">None</option>${((BOARD && BOARD.kpis) || []).map(k => `<option${k.label===gDraft.kpi?' selected':''}>${esc(k.label)}</option>`).join('')}</select></label>
-      <div class="btns"><button class="act" type="button" id="gpGo">Assign goal</button></div></div><p class="status" id="gpSt">${esc(gpMsg)}</p>`;
+      <div class="btns"><button class="act" type="button" id="gpGo">Assign goal</button></div></div><p class="status" id="gpSt">${esc(gpMsg)}</p>` : '';
     h += `<div class="wk"><h3>${QL[q-1]} goals by person</h3>${people.map(x => { const gs = pGoals(x, q);
-      return `<div class="prow"><div class="tx"><b>${esc(x)}</b>${gs.length ? gs.map(g => `<div class="note">&bull; ${esc(g.text)} <span class="note">(${md(gS(g))} - ${md(gE(g) ?? gS(g))})</span>${g._c==='goals' ? ` <button class="link" type="button" data-gpdel="${esc(g.id)}">Remove</button>` : ' <span class="pill mute">leaders only</span>'}</div>`).join('') : '<div class="note">No goals this quarter.</div>'}</div>
-        <button class="link" type="button" data-gpfor="${esc(x)}">+ Goal</button></div>`; }).join('')}</div>`;
+      return `<div class="prow"><div class="tx"><b>${esc(x)}</b>${gs.length ? gs.map(g => `<div class="note">&bull; ${esc(g.text)} <span class="note">(${md(gS(g))} - ${md(gE(g) ?? gS(g))})</span>${g._c==='goals' ? (EDIT ? ` <button class="link" type="button" data-gpdel="${esc(g.id)}">Remove</button>` : '') : ' <span class="pill mute">leaders only</span>'}</div>`).join('') : '<div class="note">No goals this quarter.</div>'}</div>
+        ${EDIT ? `<button class="link" type="button" data-gpfor="${esc(x)}">+ Goal</button>` : ''}</div>`; }).join('')}</div>`;
     box.innerHTML = h;
   };
   document.addEventListener('input', e => { const m = {gpText:'text', gpStart:'start', gpEnd:'end'}[e.target.id]; if (m) gDraft[m] = e.target.value; });
