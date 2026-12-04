@@ -728,7 +728,7 @@ const tKey = t => t._c + '/' + t.id;
 const isDone = t => !!t.done || Object.values(PROG).some(p => p && p.done && p.done[tKey(t)]);
 const today0 = () => { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); };
 function pTasks(p, q){ const [a,b] = QR[q-1];
-  return allTasks().filter(t => t.owner===p && tDue(t)!=null && ((tDue(t) >= a && tDue(t) <= b) || (q===curQ() && tDue(t) < a && !isDone(t)))).sort((x,y) => tDue(x)-tDue(y)); }
+  return allTasks().filter(t => t.owner===p && tDue(t)!=null && ((tDue(t) >= a && tDue(t) <= b) || (q===curQ() && tDue(t) < a && !isDone(t) && !t.repeat))).sort((x,y) => tDue(x)-tDue(y)); }
 function pGoals(p, q){ const [a,b] = QR[q-1]; return allGoals().filter(g => g.owner===p && gS(g)!=null && gS(g) <= b && (gE(g) ?? gS(g)) >= a); }
 let MEMBERS = [];
 const idOf = p => (MEMBERS.find(m => m.person===p && m.active) || {}).email || null;

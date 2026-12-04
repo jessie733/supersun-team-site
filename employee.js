@@ -97,8 +97,8 @@
   // Each day it shows up is checked off on its own (the day's checklist ticks), so last Friday's tick doesn't carry over.
   const REPS = [['','Does not repeat'],['weekdays','Every weekday'],['weekly','Every week'],['biweekly','Every 2 weeks'],['monthly','Every month']];
   const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-  function repOn(rep, start, t){
-    if (!rep || start==null || t < start) return false;
+  function repOn(rep, start, t, until){
+    if (!rep || start==null || t < start || (until && t > D(until))) return false;
     const d = new Date(t), s0 = new Date(start), wd = d.getUTCDay();
     if (rep==='weekdays') return wd>=1 && wd<=5;
     if (rep==='weekly') return wd===s0.getUTCDay();
@@ -118,12 +118,12 @@
     const onDay = i => (i.days || DAYSETS.wk).includes(wd);
     const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).map(i => ({...i, team: true}));
     const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
-    const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t) : i.date===key);
+    const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t, i.until) : i.date===key);
     const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
     // Tasks a teammate assigned: once "Got it" is tapped (or when a leader views someone's plan), they sit at the top of the checklist.
     const fromMate = x => x.by && x.by!==em && (!own || seen()[x.id] || isDone(x));
     const given = dueAll.filter(fromMate), due = dueAll.filter(x => !fromMate(x));
-    const repT = allTasks().filter(x => x.owner===p && x.repeat && !x.done && repOn(x.repeat, tDue(x), t) && (x.by===em || fromMate(x)));
+    const repT = allTasks().filter(x => x.owner===p && x.repeat && !x.done && repOn(x.repeat, tDue(x), t, x.until) && (!x.by || x.by===em || fromMate(x)));
     const all = items.length + mine.length + given.length + repT.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length + repT.filter(x => ticks[x.id]).length;
     const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
     let h = `<div class="dnav"><button class="link" type="button" data-day="-1" aria-label="Previous day">&larr;</button><h3>${isToday ? 'Today, ' : ''}${esc(label)}</h3><button class="link" type="button" data-day="1" aria-label="Next day">&rarr;</button>
@@ -131,7 +131,7 @@
       ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
     h += `<div class="wk"><h3>Daily checklist</h3>`;
     if (given.length || repT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Assigned to me' : 'Assigned to ' + esc(p)}</div>` + given.map(x => taskRow(x, EDIT || own)).join('')
-      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, '')).join('');
+      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)) + (x.until ? ' until ' + md(D(x.until)) : ''), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, '')).join('');
     if (!items.length && !mine.length && !given.length && !repT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     WHENS.forEach(([w, wl]) => { const its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
       h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
@@ -192,6 +192,7 @@
   window.taskRow = taskRow = function(t, canTick){
     let h = baseTaskRow(t, canTick); const n = t.by ? fromName(t) : '';
     if (n && t.by!==ME_ID) h = h.replace('</b>', `</b><div class="note">From ${esc(n)}</div>`);
+    if (t.repeat) h = h.replace('</b>', `</b><div class="note">${esc(repLabel(t.repeat, tDue(t)) + (t.until ? ' until ' + md(D(t.until)) : ''))} (check it off on Today)</div>`);
     return h; };
   function updateBadge(){
     const n = newForMe().length;
