@@ -1292,19 +1292,21 @@ function renderBvA(){
 }
 let Y26 = null;
 function renderYoY(){
-  const has = !!(Y26 && Array.isArray(Y26.months) && Y26.months.length===12);
+  const has = !!(Y26 && Array.isArray(Y26.months) && Y26.months.some(x => x && x.rev!=null));
+  const got = m => has && Y26.months[m] && Y26.months[m].rev!=null;
+  const span = has ? MON.filter((l,m) => got(m)) : [], range = span.length===12 ? 'Year' : span.length ? span[0] + '\u2013' + span[span.length-1] : 'Year';
   $('yoyNote').innerHTML = has
-    ? `2026 actuals${Y26.source ? ' from ' + esc(Y26.source) : ''}. 2027 shows actuals for finished months and the plan (in grey italics) for the rest.`
+    ? `2026 actuals${Y26.source ? ' from ' + esc(Y26.source) : ''}. 2027 shows actuals for finished months and the plan (in grey italics) for the rest.${span.length<12 ? ` The total compares ${range} only, the months 2026 has so far.` : ''}`
     : '<b>2026 actuals are not loaded yet.</b> Once they are, each month shows last year next to this year with the change. 2027 shows actuals for finished months and the plan (grey italics) for the rest.';
   const pick = [['Revenue', 'rev', (o,js) => sumJ(o,'t_inc',js)], ['Net profit', 'np', (o,js) => sumJ(o,'np',js)]];
   let h = '<tr><th class="l"></th>' + pick.map(([l]) => `<th class="grp" colspan="3">${l}</th>`).join('') + '</tr>'
         + '<tr><th class="l">Month</th>' + pick.map(() => '<th class="gl">2026</th><th>2027</th><th>Change</th>').join('') + '</tr>';
   const tot = pick.map(() => [0, 0]);
   MON.forEach((lab, m) => { const js = wksOf(m), done = js.every(isClosedW);
-    h += `<tr><td class="l">${lab}</td>` + pick.map(([l,k,f], i) => { const v26 = has ? num(Y26.months[m][k]) : null, v27 = f(OUT, js);
-      tot[i][0] += v26 || 0; tot[i][1] += v27;
+    h += `<tr><td class="l">${lab}</td>` + pick.map(([l,k,f], i) => { const v26 = got(m) ? num(Y26.months[m][k]) : null, v27 = f(OUT, js);
+      if (v26!=null || !has){ tot[i][0] += v26 || 0; tot[i][1] += v27; }
       return `<td class="gl">${v26==null ? '<span class="mute">-</span>' : fmtK(v26)}</td><td${done ? '' : ' class="plan"'}>${fmtK(v27)}</td>${chgTd(v26==null ? null : v27, v26, 1)}`; }).join('') + '</tr>'; });
-  h += '<tr class="sum"><td class="l">Year</td>' + pick.map(([l,k,f], i) => `<td class="gl">${has ? fmtK(tot[i][0]) : '-'}</td><td>${fmtK(tot[i][1])}</td>${chgTd(has ? tot[i][1] : null, has ? tot[i][0] : null, 1)}`).join('') + '</tr>';
+  h += `<tr class="sum"><td class="l">${range}</td>` + pick.map(([l,k,f], i) => `<td class="gl">${has ? fmtK(tot[i][0]) : '-'}</td><td>${fmtK(tot[i][1])}</td>${chgTd(has ? tot[i][1] : null, has ? tot[i][0] : null, 1)}`).join('') + '</tr>';
   $('yoy').innerHTML = h;
 }
 function drawChart(){
