@@ -82,7 +82,7 @@
   window.renderPlan = renderPlan = function(p, locked){
     if (typing()) return;
     const tab = mt(), em = emailOf(p, locked);
-    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['hr','HR files']];
+    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['hr','Position & files']];
     let h = `<div class="planhd"><h2>${esc(p)}${locked ? '' : "'s plan"}</h2></div>
       <div class="mtabs" role="tablist" aria-label="Plan views">${tabs.map(([k,l]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>`;
     if (tab==='today') h += todayHtml(p, locked, em);
@@ -306,6 +306,67 @@
   }
 
   // ---------------------------------------------------------------- HR files
+  // ---------------------------------------------------------------- position agreement + training roadmap (Me tab)
+  const seatsOf = p => (typeof SEATS !== 'undefined' ? SEATS : []).filter(s => s.y27 && s.y27.exists && (s.y27.holders || []).some(h => h.name === p));
+  const seatById = id => (typeof SEATS !== 'undefined' ? SEATS : []).find(s => s.id === id);
+  const roadGoal = (p, sid, ci) => allGoals().find(g => g.owner === p && g.road && g.road.seat === sid && +g.road.chunk === ci);
+  let roadStart = {}, roadMsg = '';
+  const nextMonday = () => { const t = today0(), wd = new Date(t).getUTCDay(); return ymd(t + ((8 - wd) % 7 || 7) * DAY); };
+  function positionHtml(p, locked, em){
+    const mine = seatsOf(p), own = !!em && em === ME_ID, ack = (prog(em).ack) || {};
+    if (!mine.length) return `<div class="wk"><h3>${own ? 'My position' : esc(p) + "'s position"}</h3><div class="note">${own ? "You're not on the org chart yet. Ask Jessie." : esc(p) + ' is not on the org chart yet. Add them to a seat under Team \u2192 Org chart.'}</div></div>`;
+    const li = a => (a && a.length) ? `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="note" style="margin:4px 0 0">To be written.</p>';
+    let h = '';
+    mine.forEach(x => {
+      const ag = x.agreement || [], when = ack[x.id];
+      h += `<div class="wk"><h3>${own ? 'My position' : esc(p) + "'s position"}: ${esc(x.title)}</h3>
+        <div class="k">Purpose</div><p style="margin:4px 0 8px">${esc(x.purpose || '') || '<span class="note">To be written.</span>'}</p>
+        <div class="k">What this seat owns</div>${li(x.resp)}
+        <div class="k" style="margin-top:8px">How we measure it</div>${li(x.kpis)}
+        <div class="k" style="margin-top:8px">Pay range</div><p style="margin:4px 0 8px">${x.payRange ? '<b>' + esc(x.payRange) + '</b>' : '<span class="note">Coming soon</span>'}</p>
+        <div class="k">Expectations &amp; agreement</div>${ag.length ? ag.map(t => `<p style="margin:4px 0 0">${esc(t)}</p>`).join('') : '<p class="note" style="margin:4px 0 0">To be written.</p>'}
+        ${ag.length ? `<p style="margin:10px 0 0">${when ? `<span class="pill good">\u2713 Agreed ${esc(md(D(when.slice(0,10))))}</span>` : own ? `<button class="act" type="button" data-agree="${esc(x.id)}">I've read this and agree</button>` : '<span class="pill warn">Not signed off yet</span>'}</p>` : ''}</div>`;
+      (NEXT[x.id] || []).map(seatById).filter(Boolean).forEach(n => {
+        const road = n.roadmap || [];
+        h += `<div class="wk"><h3>${own ? 'My next step' : 'Next step'}: ${esc(n.title)}</h3>`;
+        if (!road.length){ h += `<div class="note">The roadmap for ${esc(n.title)} hasn't been written yet.${EDIT ? ' Write it on the org chart: Team \u2192 Org chart \u2192 ' + esc(n.title) + ' \u2192 Edit this seat.' : ''}</div></div>`; return; }
+        h += road.map((c, ci) => { const g = roadGoal(p, n.id, ci);
+          let st = '';
+          if (g){ const ts = allTasks().filter(t => t.goal === g.id && t.owner === p), dn = ts.filter(t => isDone(t)).length;
+            st = `<span class="pill ${ts.length && dn === ts.length ? 'good' : 'warn'}">${ts.length && dn === ts.length ? 'Done' : `In progress: ${dn} of ${ts.length}`}</span> <span class="note">started ${esc(md(D(g.start)))}</span>`; }
+          else if (EDIT && em) st = `<span class="roadas"><input type="date" data-rstart="${esc(n.id)}:${ci}" value="${esc(roadStart[n.id + ':' + ci] || nextMonday())}" aria-label="Start date"> <button class="act" type="button" data-rassign="${esc(n.id)}:${ci}">Assign to ${esc(p)}</button></span>`;
+          else st = '<span class="pill mute">Not started</span>';
+          return `<div class="prow"><div class="tx"><b>${esc(c.title)}</b> <span class="note">${c.items.length} item${c.items.length === 1 ? '' : 's'} over ${Math.max(1, ...c.items.map(i => i.w))} week${Math.max(1, ...c.items.map(i => i.w)) === 1 ? '' : 's'}</span><div style="margin-top:4px">${st}</div>
+            <details><summary class="note">See the weeks</summary>${[...new Set(c.items.map(i => i.w))].sort((a,b) => a-b).map(w => `<div style="margin:4px 0"><span class="k">Week ${w}</span><ul style="margin:2px 0 0;padding-left:18px">${c.items.filter(i => i.w === w).map(i => `<li>${esc(i.text)}</li>`).join('')}</ul></div>`).join('')}</details></div></div>`; }).join('');
+        h += `<p class="status" id="roadSt">${esc(roadMsg)}</p></div>`;
+      });
+    });
+    return h;
+  }
+  async function assignRoad(p, sid, ci, start){
+    const n = seatById(sid), c = n && (n.roadmap || [])[ci]; if (!c) return;
+    if (roadGoal(p, sid, ci)){ roadMsg = 'Already assigned.'; return; }
+    const s0 = D(start), weeks = Math.max(1, ...c.items.map(i => i.w)), em = emailFor(p);
+    const end = ymd(s0 + (Math.max(13, weeks) * 7 - 3) * DAY);   // a chunk is a 90-day block
+    const r = await DB.collection('goals').add({text: `${n.title} roadmap: ${c.title}`, owner: p, area: 'Team', start, end, status: 'Not started', progress: 0, assigned: ymd(Date.now()), road: {seat: sid, chunk: ci}});
+    const gid = r && r.id; if (!gid) throw new Error('no id');
+    for (const it of c.items){ const wk = s0 + (it.w - 1) * 7 * DAY;
+      await DB.collection('tasks').add({goal: gid, text: it.text, owner: p, toEmail: em, due: ymd(wk + 4 * DAY), week: ymd(wk), note: `Roadmap: ${n.title}`, done: false,
+        assigned: ymd(Date.now()), created: new Date().toISOString(), by: '', byName: 'Training roadmap'}); }
+    roadMsg = `\u2713 ${c.title} is on ${p}'s plan, starting ${md(s0)}: ${c.items.length} task${c.items.length === 1 ? '' : 's'} over ${weeks} week${weeks === 1 ? '' : 's'}.`;
+  }
+  document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.rstart) roadStart[t.dataset.rstart] = t.value; });
+  document.addEventListener('click', async e => {
+    const a = e.target.closest('[data-agree],[data-rassign]'); if (!a) return;
+    if (a.dataset.agree){ a.disabled = true; try { await saveProg({ack: {...(prog(ME_ID).ack || {}), [a.dataset.agree]: new Date().toISOString()}}); } catch(err){ a.disabled = false; } renderMe(); return; }
+    if (!EDIT) return;
+    const [sid, ci] = a.dataset.rassign.split(':'), p = V.me || myPerson, inp = document.querySelector(`[data-rstart="${a.dataset.rassign}"]`);
+    const start = (inp && inp.value) || nextMonday();
+    if (new Date(D(start)).getUTCDay() !== 1){ roadMsg = 'Pick a Monday to start, so the weeks line up with the plan.'; renderMe(); return; }
+    a.disabled = true; a.textContent = 'Assigning\u2026'; roadMsg = '';
+    try { await assignRoad(p, sid, +ci, start); } catch(err){ roadMsg = 'That did not save. Try again.'; }
+    renderMe();
+  });
   function hrHtml(p, locked, em){
     const company = HR.filter(d => d.for==='all'), mine = em ? HR.filter(d => d.for===em) : [];
     const row = d => { const u = safeUrl(d.url);
@@ -313,7 +374,8 @@
         ${u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener">Open</a>` : '<span class="note">No link yet</span>'}
         ${EDIT ? `<button class="link" type="button" data-hrdel="${esc(d.id)}">Remove</button>` : ''}</div>`; };
     const group = list => KINDS.filter(k => list.some(d => (d.kind||'Other')===k)).map(k => list.filter(d => (d.kind||'Other')===k).map(row).join('')).join('');
-    let h = `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
+    let h = positionHtml(p, locked, em);
+    h += `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
     h += `<div class="wk hrsec"><h3>${locked ? 'My documents' : esc(p) + "'s documents"}</h3>${mine.length ? group(mine) : `<div class="note">${em ? 'Nothing here yet.' : esc(p) + " isn't on the team list yet."}</div>`}</div>`;
     h += `<div class="wk hrsec"><h3>Company documents (everyone)</h3>${company.length ? group(company) : '<div class="note">Nothing here yet.</div>'}</div>`;
     if (EDIT) h += `<div class="editor" style="margin-top:12px"><div class="wide" style="grid-column:1/-1"><h3 style="margin:0">Add a document</h3><span class="note">Paste a Google Drive link. In Drive, share the file with the person's email too, or they won't be able to open it.</span></div>
@@ -329,7 +391,7 @@
   async function saveProg(patch){
     const cur = PROG[ME_ID] || {}, next = {...cur, ...patch};
     if (next.daily){ const cut = ymd(today0() - 120*DAY); next.daily = Object.fromEntries(Object.entries(next.daily).filter(([k]) => k >= cut)); }
-    if (next.mine){ const cut = ymd(today0() - 120*DAY); next.mine = next.mine.filter(i => i.date >= cut); }
+    if (next.mine){ const cut = ymd(today0() - 120*DAY); next.mine = next.mine.filter(i => i.rep ? !(i.until && i.until < cut) : i.date >= cut); }
     PROG[ME_ID] = next; await DB.collection('progress').doc(ME_ID).set(next);
   }
   function curPerson(){ const locked = !EDIT && !!ME_ID; return locked ? myPerson : (V.me || ''); }
