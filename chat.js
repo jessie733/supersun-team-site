@@ -51,6 +51,13 @@
   .cmsg .chfile{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;color:var(--ink);text-decoration:none;max-width:260px}
   .cmsg .chfile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600} .cmsg .chfile small{color:var(--muted);flex:none}
   .cmsg.me .bub+.att,.cmsg .att+.bub{margin-top:4px}
+  .creacts{display:flex;flex-wrap:wrap;gap:4px;padding:0 2px}
+  .cmsg.me .creacts{justify-content:flex-end}
+  .creact{font:inherit;font-size:13px;line-height:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:4px 8px;cursor:pointer;min-height:28px}
+  .creact.rxme{border-color:var(--navy);background:var(--bg);font-weight:700}
+  .cpick{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:3px 6px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  .cpick button{font-size:22px;line-height:1;border:0;background:none;cursor:pointer;padding:6px;border-radius:50%;min-width:40px;min-height:40px}
+  .cpick button:hover,.cpick button:focus-visible{background:var(--bg)}
   #chatPill{position:fixed;left:14px;bottom:14px;z-index:50;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-weight:700;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
   `;
   document.head.appendChild(css);
@@ -60,6 +67,9 @@
   let cur = null;            // null = conversation list, 'new' = picking people, 'team' or a conversation key
   const pending = {};        // conversations started but with no messages yet: key -> member emails
   let FILES = [];            // files picked for the next message
+  // Reactions: the database keeps them on the message as reacts = {like: [emails], ...} (see supabase/22_reactions.sql).
+  const RX = [['like','\u{1F44D}','Like'],['love','\u2764\uFE0F','Love'],['haha','\u{1F602}','Haha'],['wow','\u{1F62E}','Wow'],['party','\u{1F389}','Celebrate'],['thanks','\u{1F64F}','Thanks']];
+  let pickFor = null;        // message id whose reaction picker is open
 
   // ---------------------------------------------------------------- attachments
   const BUCKET = 'attachments', MAXB = 25 * 1024 * 1024;
@@ -228,7 +238,8 @@
       const mine = m.by === ME_ID, canDel = mine || (EDIT && cur === TEAMKEY);
       h += `<div class="cmsg${mine ? ' me' : ''}">${group && !mine && m.by !== lastBy ? `<div class="cwho">${esc(m.byName || nameOf(m.by))}</div>` : ''}
         ${attHtml(m)}${m.text ? `<div class="bub">${esc(m.text)}</div>` : ''}
-        <div class="meta">${esc(when(m.at))}${canDel ? ` &middot; <button class="link" type="button" data-chdel="${esc(m.id)}">Delete</button>` : ''}</div></div>`;
+        ${reactsHtml(m)}
+        <div class="meta">${esc(when(m.at))} &middot; <button class="link" type="button" data-rpick="${esc(m.id)}" aria-expanded="${pickFor === m.id}">${pickFor === m.id ? 'Close' : 'React'}</button>${canDel ? ` &middot; <button class="link" type="button" data-chdel="${esc(m.id)}">Delete</button>` : ''}</div></div>`;
       lastBy = m.by;
     });
     box.innerHTML = h;
@@ -239,8 +250,26 @@
     $('chatSt').textContent = msg;
   }
 
+  function reactsHtml(m){
+    const r = (m.reacts && typeof m.reacts === 'object') ? m.reacts : {};
+    const chips = RX.filter(([k]) => Array.isArray(r[k]) && r[k].length).map(([k, e, l]) => { const who = r[k], mine = who.includes(ME_ID);
+      const names = who.map(x => x === ME_ID ? 'You' : nameOf(x)).join(', ');
+      return `<button type="button" class="creact${mine ? ' rxme' : ''}" data-react="${esc(m.id)}" data-kind="${k}" title="${esc(names)}" aria-label="${esc(l)}: ${esc(names)}${mine ? '. Tap to remove yours' : ''}" aria-pressed="${mine}">${e} ${who.length}</button>`; }).join('');
+    const pick = pickFor === m.id ? `<div class="cpick" role="group" aria-label="Pick a reaction">${RX.map(([k, e, l]) => `<button type="button" data-react="${esc(m.id)}" data-kind="${k}" aria-label="${l}" title="${l}">${e}</button>`).join('')}</div>` : '';
+    return chips || pick ? `<div class="creacts">${chips}</div>${pick}` : '';
+  }
+  async function react(id, kind){
+    const coll = cur === TEAMKEY ? 'chat' : 'dm', m = msgsIn(cur).find(x => x.id === id); if (!m) return;
+    // Show it right away; the database update arrives a moment later and replaces this.
+    const r = {...(m.reacts || {})}, lst = (r[kind] || []).slice(), i = lst.indexOf(ME_ID);
+    if (i >= 0) lst.splice(i, 1); else lst.push(ME_ID);
+    if (lst.length) r[kind] = lst; else delete r[kind];
+    const before = m.reacts; m.reacts = r; pickFor = null; drawList(false);
+    const { error } = await SS.client.rpc('react', {p_collection: coll, p_id: id, p_kind: kind});
+    if (error){ m.reacts = before; msg = 'That reaction did not save.'; drawList(false); }
+  }
   function open(key, push){
-    cur = key; msg = ''; shown = ''; FILES = [];
+    cur = key; msg = ''; shown = ''; FILES = []; pickFor = null;
     if (push !== false) history.pushState({ssChat: key}, '');
     draw(true); window.scrollTo(0, 0);
     if (key !== null && key !== 'new'){ const t = $('chatText'); if (t && matchMedia('(min-width:900px)').matches) t.focus(); }
@@ -261,6 +290,8 @@
       cur = key; shown = ''; FILES = []; history.replaceState({ssChat: key}, ''); draw(true);
       const t = $('chatText'); if (t) t.focus(); return;
     }
+    const rp = e.target.closest('[data-rpick]'); if (rp){ pickFor = pickFor === rp.dataset.rpick ? null : rp.dataset.rpick; drawList(false); return; }
+    const rx = e.target.closest('[data-react]'); if (rx){ react(rx.dataset.react, rx.dataset.kind); return; }
     const uf = e.target.closest('[data-unfile]'); if (uf){ FILES.splice(+uf.dataset.unfile, 1); drawFiles(); return; }
     const a = e.target.closest('a[data-att]');
     if (a && !a.getAttribute('href')){ e.preventDefault(); const w = window.open('', '_blank'); await signUrls([a.dataset.att]);
