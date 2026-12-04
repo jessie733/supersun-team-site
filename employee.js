@@ -328,13 +328,14 @@
         ${ag.length ? `<p style="margin:10px 0 0">${when ? `<span class="pill good">\u2713 Agreed ${esc(md(D(when.slice(0,10))))}</span>` : own ? `<button class="act" type="button" data-agree="${esc(x.id)}">I've read this and agree</button>` : '<span class="pill warn">Not signed off yet</span>'}</p>` : ''}</div>`;
       (NEXT[x.id] || []).map(seatById).filter(Boolean).forEach(n => {
         const road = n.roadmap || [];
-        h += `<div class="wk"><h3>${own ? 'My next step' : 'Next step'}: ${esc(n.title)}</h3>`;
+        h += `<div class="wk"><h3>${own ? 'My next step' : 'Next step'}: ${esc(n.title)}${n.roadmapDraft ? ' <span class="pill warn">Draft, not final</span>' : ''}</h3>`
+          + (n.roadmapDraft ? `<p class="note" style="margin:0 0 6px">This roadmap is still a draft. It may change before it's used, and nothing is assigned from it yet.</p>` : '');
         if (!road.length){ h += `<div class="note">The roadmap for ${esc(n.title)} hasn't been written yet.${EDIT ? ' Write it on the org chart: Team \u2192 Org chart \u2192 ' + esc(n.title) + ' \u2192 Edit this seat.' : ''}</div></div>`; return; }
         h += road.map((c, ci) => { const g = roadGoal(p, n.id, ci);
           let st = '';
           if (g){ const ts = allTasks().filter(t => t.goal === g.id && t.owner === p), dn = ts.filter(t => isDone(t)).length;
             st = `<span class="pill ${ts.length && dn === ts.length ? 'good' : 'warn'}">${ts.length && dn === ts.length ? 'Done' : `In progress: ${dn} of ${ts.length}`}</span> <span class="note">started ${esc(md(D(g.start)))}</span>`; }
-          else if (EDIT && em) st = `<span class="roadas"><input type="date" data-rstart="${esc(n.id)}:${ci}" value="${esc(roadStart[n.id + ':' + ci] || nextMonday())}" aria-label="Start date"> <button class="act" type="button" data-rassign="${esc(n.id)}:${ci}">Assign to ${esc(p)}</button></span>`;
+          else if (EDIT && em && !n.roadmapDraft) st = `<span class="roadas"><input type="date" data-rstart="${esc(n.id)}:${ci}" value="${esc(roadStart[n.id + ':' + ci] || nextMonday())}" aria-label="Start date"> <button class="act" type="button" data-rassign="${esc(n.id)}:${ci}">Assign to ${esc(p)}</button></span>`;
           else st = '<span class="pill mute">Not started</span>';
           return `<div class="prow"><div class="tx"><b>${esc(c.title)}</b> <span class="note">${c.items.length} item${c.items.length === 1 ? '' : 's'} over ${Math.max(1, ...c.items.map(i => i.w))} week${Math.max(1, ...c.items.map(i => i.w)) === 1 ? '' : 's'}</span><div style="margin-top:4px">${st}</div>
             <details><summary class="note">See the weeks</summary>${[...new Set(c.items.map(i => i.w))].sort((a,b) => a-b).map(w => `<div style="margin:4px 0"><span class="k">Week ${w}</span><ul style="margin:2px 0 0;padding-left:18px">${c.items.filter(i => i.w === w).map(i => `<li>${esc(i.text)}</li>`).join('')}</ul></div>`).join('')}</details></div></div>`; }).join('');
@@ -345,6 +346,7 @@
   }
   async function assignRoad(p, sid, ci, start){
     const n = seatById(sid), c = n && (n.roadmap || [])[ci]; if (!c) return;
+    if (n.roadmapDraft){ roadMsg = 'This roadmap is still a draft. Untick Draft on the seat before assigning it.'; return; }
     if (roadGoal(p, sid, ci)){ roadMsg = 'Already assigned.'; return; }
     const s0 = D(start), weeks = Math.max(1, ...c.items.map(i => i.w)), em = emailFor(p);
     const end = ymd(s0 + (Math.max(13, weeks) * 7 - 3) * DAY);   // a chunk is a 90-day block

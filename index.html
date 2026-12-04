@@ -881,6 +881,7 @@ function renderOrg(){
         <label class="wide">How we measure it (one per line)<textarea id="seKpi" rows="3">${esc((x.kpis||[]).join('\n'))}</textarea></label>
         <label class="wide">Expectations &amp; agreement (what the person in this seat agrees to; one paragraph per line). They sign off on it under Me.<textarea id="seAgree" rows="5" placeholder="Show up on time, in uniform, with a stocked van.&#10;Close out every job in the app the same day.">${esc((x.agreement||[]).join('\n'))}</textarea></label>
         <label class="wide">Training roadmap to grow INTO this seat, in 90-day chunks. Start a chunk with ## and add items as Week 1: ..., Week 2: ...
+          <span style="display:flex;gap:6px;align-items:center;margin:4px 0;font-weight:600;color:var(--ink)"><input type="checkbox" id="seDraft"${x.roadmapDraft!==false && (x.roadmapDraft || !(x.roadmap&&x.roadmap.length)) ? ' checked' : ''}> Draft: not final yet (it can't be assigned to anyone while this is ticked)</span>
           <textarea id="seRoad" rows="10" placeholder="## First 90 days: Foundations&#10;Week 1: Read the safety handbook&#10;Week 1: Shadow a service call with the head tech&#10;Week 2: Panel basics module + quiz&#10;## Next 90 days: Running jobs&#10;Week 1: Lead a small job with a tech on site">${esc(x.roadmap && x.roadmap.length ? roadText(x.roadmap) : (x.modules||[]).map(m => 'Week 1: ' + m).join('\n'))}</textarea></label>
         <label class="wide">Role documents (one per line)<textarea id="seDocs" rows="2">${esc((x.docs||[]).join('\n'))}</textarea></label>
         <label class="wide">Job description link (Google Drive, starts with https://)<input type="text" id="seJd" value="${esc((x.jd||{}).url||'')}"></label>
@@ -896,7 +897,7 @@ function renderOrg(){
         <div><div class="k">What this seat owns</div>${li(x.resp)}<div class="k" style="margin-top:10px">How we measure it</div>${li(x.kpis)}</div>
         <div><div class="k">Job description</div>${x.jd && /^https:\/\//.test(x.jd.url||'') ? `<p style="margin:4px 0 0"><a href="${esc(x.jd.url)}" target="_blank" rel="noopener">${esc(x.jd.title||'Open the job description')}</a></p>` : '<p class="note" style="margin:4px 0 0">No job description written yet.</p>'}
           <div class="k" style="margin-top:10px">Next step up</div>${nextHtml}${from.length?`<div class="k" style="margin-top:10px">People usually come from</div><p style="margin:4px 0 0">${esc(from.join(' or '))}</p>`:''}
-          <div class="k" style="margin-top:10px">What to learn to grow into this seat</div>${(x.roadmap&&x.roadmap.length) ? roadHtml(x.roadmap) : (x.modules&&x.modules.length)?li(x.modules):'<p class="note" style="margin:4px 0 0">Added during 90-day planning.</p>'}
+          <div class="k" style="margin-top:10px">What to learn to grow into this seat${x.roadmapDraft && x.roadmap && x.roadmap.length ? ' <span class="pill warn">Draft, not final</span>' : ''}</div>${(x.roadmap&&x.roadmap.length) ? roadHtml(x.roadmap) : (x.modules&&x.modules.length)?li(x.modules):'<p class="note" style="margin:4px 0 0">Added during 90-day planning.</p>'}
           ${(x.agreement&&x.agreement.length) ? `<div class="k" style="margin-top:10px">Expectations &amp; agreement</div>${x.agreement.map(t => `<p style="margin:4px 0 0">${esc(t)}</p>`).join('')}` : ''}
           ${x.docs&&x.docs.length?`<div class="k" style="margin-top:10px">Role documents</div>${(() => `<ul>${x.docs.map(t => { const m = String(t).match(/^(.*?)\s*[—|-]\s*(https:\/\/\S+)$/); return `<li>${m ? `<a href="${esc(m[2])}" target="_blank" rel="noopener">${esc(m[1])}</a>` : esc(t)}</li>`; }).join('')}</ul>`)()}`:''}
           ${EDIT?'<div style="margin-top:10px"><button class="ghost" type="button" id="seEdit">Edit this seat</button></div>':''}</div></div>`;
@@ -912,7 +913,7 @@ $('orgView').addEventListener('click', async e => {
     const lines = id => $(id).value.split('\n').map(t=>t.trim()).filter(Boolean);
     const x = SEATS.find(y => y.id===selSeat);
     const patch = { title: $('seTitle').value.trim() || x.title, payRange: $('sePay').value.trim(), purpose: $('sePurpose').value.trim(), resp: lines('seResp'), kpis: lines('seKpi'),
-                    roadmap: parseRoad($('seRoad').value), agreement: lines('seAgree'), docs: lines('seDocs'), jd: /^https:\/\//.test($('seJd').value.trim()) ? {...(x.jd||{}), url: $('seJd').value.trim()} : null,
+                    roadmap: parseRoad($('seRoad').value), roadmapDraft: $('seDraft').checked, agreement: lines('seAgree'), docs: lines('seDocs'), jd: /^https:\/\//.test($('seJd').value.trim()) ? {...(x.jd||{}), url: $('seJd').value.trim()} : null,
                     y27: {...x.y27, holders: lines('seY27').map(n => ({name:n})), open: Math.max(0, Math.round(+$('seOpen').value||0)), note: $('seNote').value.trim()} };
     try { await DB.collection('seats').doc(selSeat).update(patch); editSeat = false; } catch(err){ $('gStatus').textContent = 'The seat did not save.'; }
     renderOrg();
