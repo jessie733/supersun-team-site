@@ -101,14 +101,18 @@
     const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).map(i => ({...i, team: true}));
     const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
     const mine = (prog(em).mine || []).filter(i => i.date===key);
-    const due = allTasks().filter(x => x.owner===p && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
-    const all = items.length + mine.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length;
+    const dueAll = allTasks().filter(x => x.owner===p && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
+    // Tasks a teammate assigned: once "Got it" is tapped (or when a leader views someone's plan), they sit at the top of the checklist.
+    const fromMate = x => x.by && x.by!==em && (!own || seen()[x.id] || isDone(x));
+    const given = dueAll.filter(fromMate), due = dueAll.filter(x => !fromMate(x));
+    const all = items.length + mine.length + given.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length;
     const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
     let h = `<div class="dnav"><button class="link" type="button" data-day="-1" aria-label="Previous day">&larr;</button><h3>${isToday ? 'Today, ' : ''}${esc(label)}</h3><button class="link" type="button" data-day="1" aria-label="Next day">&rarr;</button>
       ${isToday ? '' : '<button class="link" type="button" data-day="0">Back to today</button>'}
       ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
     h += `<div class="wk"><h3>Daily checklist</h3>`;
-    if (!items.length && !mine.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
+    if (given.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Assigned to me' : 'Assigned to ' + esc(p)}</div>` + given.map(x => taskRow(x, EDIT || own)).join('');
+    if (!items.length && !mine.length && !given.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     WHENS.forEach(([w, wl]) => { const its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
       h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
         EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '')).join(''); });
