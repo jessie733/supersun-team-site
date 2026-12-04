@@ -42,6 +42,8 @@
   .tkform .wide{grid-column:1/-1}
   .tkform [hidden]{display:none}
   .tkok{font-weight:700;color:var(--good)}
+  .tkok:not(:empty){background:#e8f6ec;border:1px solid #9fd5ae;border-radius:8px;padding:10px 12px;margin-top:8px}
+  #tkGo[disabled]{opacity:.6;cursor:default}
   .flash{animation:ssfl 2.5s ease-out;border-radius:8px}
   @keyframes ssfl{from{background:rgba(255,196,0,.35)}to{background:transparent}}
   #ntBar{position:fixed;right:14px;bottom:14px;z-index:50;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-weight:700;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
@@ -49,7 +51,7 @@
   `;
   document.head.appendChild(css);
 
-  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null;
+  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null, tkBusy = false, tkLast = null;
   let HR = [], DAILY = {}, hrDraft = {title:'', url:'', kind:'How we work', for:'all'}, dlDraft = {text:'', days:'wk', when:'day', for:'me'}, myDraft = '';
   const WHENS = [['start','Start of day'],['day','During the day'],['end','End of day']];
   const KINDS = ['How we work', 'My position', 'Pay & benefits', 'Policies & safety', 'Training', 'Other'];
@@ -150,7 +152,7 @@
         <label>Assign to<select id="tkTo"><option value="">Me</option>${others.map(x => `<option value="${esc(x.person)}"${x.person===tkDraft.to?' selected':''}>${esc(x.person)}</option>`).join('')}</select></label>
         <label>Due<input type="date" id="tkDue" value="${esc(tkDraft.due || dayKey)}"></label>
         <label class="wide" id="tkNoteWrap"${forMe ? ' hidden' : ''}>Details for them (optional)<input type="text" id="tkNote" value="${esc(tkDraft.note)}" placeholder="Phone number, address, what done looks like"></label>
-      </div><div class="btns" style="margin-top:8px"><button class="act" type="button" id="tkGo">Add</button></div>
+      </div><div class="btns" style="margin-top:8px"><button class="act" type="button" id="tkGo"${tkBusy ? ' disabled' : ''}>${tkBusy ? 'Adding\u2026' : 'Add'}</button></div>
       <p class="status${tkBad ? '' : ' tkok'}" id="tkSt" role="status">${esc(tkMsg)}</p></div>`;
   }
   function sentHtml(){
@@ -197,9 +199,16 @@
       try { await saveProg({seen: s}); } catch(err){} updateBadge(); renderMe(); return; }
     if (b.dataset.tkdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove? Click again'; return; }
       try { await DB.collection('tasks').doc(b.dataset.tkdel).delete(); } catch(err){ tkMsg = 'Remove did not go through.'; } renderMe(); return; }
-    if (b.id==='tkGo'){ const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim();
+    if (b.id==='tkGo'){ if (tkBusy) return;
+      const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim();
+      // Same task for the same person in the last 2 minutes: ask before adding it again.
+      const sig = to + '|' + text.toLowerCase() + '|' + due;
+      if (text && tkLast && tkLast.sig===sig && Date.now() - tkLast.at < 120000 && b.dataset.sure!=='1'){
+        b.dataset.sure = '1'; b.textContent = 'Already added \u2014 add again?';
+        $('tkSt').textContent = `You just added this${to ? ' for ' + to : ''}. Click again only if you want a second copy.`; $('tkSt').className = 'status'; return; }
       tkBad = true; if (!text){ tkMsg = 'Type the task first.'; $('tkSt').textContent = tkMsg; $('tkSt').className = 'status'; $('tkText').focus(); return; }
       const when = due===ymd(today0()) ? 'today' : md(D(due));
+      tkBusy = true; b.disabled = true; b.textContent = 'Adding\u2026'; $('tkSt').textContent = ''; $('tkSt').className = 'status';
       if (!to){ const id = 'm' + Date.now().toString(36);
         try { await saveProg({mine: (prog(ME_ID).mine || []).concat({id, text, date: due})}); tkBad = false; justAdded = id;
           tkMsg = due===ymd(dayT()) ? `✓ Added to your checklist${when==='today' ? ' for today' : ''}.` : `✓ Added to your checklist for ${when}.`; }
@@ -209,10 +218,11 @@
         const doc = {goal:'', text, owner: to, toEmail: emailFor(to), due, week: wk ? ymd(wk[0]) : due, note, done: false,
                      assigned: ymd(Date.now()), created: new Date().toISOString(), by: ME_ID, byName: myPerson};
         try { const r = await DB.collection('tasks').add(doc); tkBad = false; justAdded = (r && r.id) || '';
-          tkMsg = `✓ Added to ${to}'s task list, due ${when}. They'll get a "New for you" alert.`; }
+          tkMsg = `✓ Sent to ${to}: \u201c${text}\u201d, due ${when}. It's on their Today list now.`; }
         catch(err){ tkMsg = 'That did not save. Try again.'; }
       }
-      if (!tkBad){ tkDraft = {to:'', text:'', due:'', note:''}; document.activeElement.blur();
+      tkBusy = false;
+      if (!tkBad){ tkLast = {sig, at: Date.now()}; tkDraft = {to:'', text:'', due:'', note:''}; document.activeElement.blur();
         clearTimeout(tkTimer); tkTimer = setTimeout(() => { tkMsg = ''; justAdded = ''; const st = $('tkSt'); if (st) st.textContent = ''; }, 8000); }
       renderMe(); return; }
   });
