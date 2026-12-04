@@ -51,7 +51,7 @@
   `;
   document.head.appendChild(css);
 
-  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null, tkBusy = false, tkLast = null;
+  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:'', rep:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null, tkBusy = false, tkLast = null;
   let HR = [], DAILY = {}, hrDraft = {title:'', url:'', kind:'How we work', for:'all'}, dlDraft = {text:'', days:'wk', when:'day', for:'me'}, myDraft = '';
   const WHENS = [['start','Start of day'],['day','During the day'],['end','End of day']];
   const KINDS = ['How we work', 'My position', 'Pay & benefits', 'Policies & safety', 'Training', 'Other'];
@@ -92,6 +92,24 @@
     $('meView').innerHTML = h;
   };
 
+  // ---------------------------------------------------------------- repeating tasks
+  // A task can repeat from its first date: weekdays, weekly or every 2 weeks on that weekday, or monthly on that date.
+  // Each day it shows up is checked off on its own (the day's checklist ticks), so last Friday's tick doesn't carry over.
+  const REPS = [['','Does not repeat'],['weekdays','Every weekday'],['weekly','Every week'],['biweekly','Every 2 weeks'],['monthly','Every month']];
+  const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  function repOn(rep, start, t){
+    if (!rep || start==null || t < start) return false;
+    const d = new Date(t), s0 = new Date(start), wd = d.getUTCDay();
+    if (rep==='weekdays') return wd>=1 && wd<=5;
+    if (rep==='weekly') return wd===s0.getUTCDay();
+    if (rep==='biweekly') return Math.round((t-start)/DAY) % 14 === 0;
+    if (rep==='monthly'){ const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 0)).getUTCDate(); return d.getUTCDate()===Math.min(s0.getUTCDate(), last); }
+    return false; }
+  function repLabel(rep, start){
+    const s0 = start==null ? null : new Date(start), dn = s0 ? DOW[s0.getUTCDay()] : '';
+    const nth = n => n + (n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');
+    return {weekdays:'Repeats every weekday', weekly:`Repeats every ${dn}`, biweekly:`Repeats every other ${dn}`, monthly: s0 ? `Repeats monthly on the ${nth(s0.getUTCDate())}` : 'Repeats monthly'}[rep] || ''; }
+
   // ---------------------------------------------------------------- Today
   function todayHtml(p, locked, em){
     const t = dayT(), key = ymd(t), wd = new Date(t).getUTCDay(), isToday = t===today0();
@@ -100,19 +118,21 @@
     const onDay = i => (i.days || DAYSETS.wk).includes(wd);
     const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).map(i => ({...i, team: true}));
     const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
-    const mine = (prog(em).mine || []).filter(i => i.date===key);
-    const dueAll = allTasks().filter(x => x.owner===p && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
+    const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t) : i.date===key);
+    const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
     // Tasks a teammate assigned: once "Got it" is tapped (or when a leader views someone's plan), they sit at the top of the checklist.
     const fromMate = x => x.by && x.by!==em && (!own || seen()[x.id] || isDone(x));
     const given = dueAll.filter(fromMate), due = dueAll.filter(x => !fromMate(x));
-    const all = items.length + mine.length + given.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length;
+    const repT = allTasks().filter(x => x.owner===p && x.repeat && !x.done && repOn(x.repeat, tDue(x), t) && (x.by===em || fromMate(x)));
+    const all = items.length + mine.length + given.length + repT.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length + repT.filter(x => ticks[x.id]).length;
     const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
     let h = `<div class="dnav"><button class="link" type="button" data-day="-1" aria-label="Previous day">&larr;</button><h3>${isToday ? 'Today, ' : ''}${esc(label)}</h3><button class="link" type="button" data-day="1" aria-label="Next day">&rarr;</button>
       ${isToday ? '' : '<button class="link" type="button" data-day="0">Back to today</button>'}
       ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
     h += `<div class="wk"><h3>Daily checklist</h3>`;
-    if (given.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Assigned to me' : 'Assigned to ' + esc(p)}</div>` + given.map(x => taskRow(x, EDIT || own)).join('');
-    if (!items.length && !mine.length && !given.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
+    if (given.length || repT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Assigned to me' : 'Assigned to ' + esc(p)}</div>` + given.map(x => taskRow(x, EDIT || own)).join('')
+      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, '')).join('');
+    if (!items.length && !mine.length && !given.length && !repT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     WHENS.forEach(([w, wl]) => { const its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
       h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
         EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '')).join(''); });
@@ -121,7 +141,7 @@
         <select id="dlDays" aria-label="Which days">${Object.keys(DAYLBL).map(k => `<option value="${k}"${k===dlDraft.days?' selected':''}>${DAYLBL[k]}</option>`).join('')}</select>
         <select id="dlFor" aria-label="Whose checklist">${em ? `<option value="me"${dlDraft.for==='me'?' selected':''}>Just ${esc(p)}</option>` : ''}<option value="everyone"${dlDraft.for==='everyone'||!em?' selected':''}>Everyone</option></select>
         <button class="act" type="button" id="dlAdd">Add</button></div>`;
-    if (mine.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Added by me' : 'Added by ' + esc(p)}</div>` + mine.map(i => { const r = ckRow(i.id, i.text, '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
+    if (mine.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Added by me' : 'Added by ' + esc(p)}</div>` + mine.map(i => { const r = ckRow(i.id, i.text, i.rep ? repLabel(i.rep, D(i.date)) : '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
       return i.id===justAdded ? `<div class="flash">${r}</div>` : r; }).join('');
     h += `</div>`;
     if (!em){ h += `<p class="note">${esc(p)} isn't on the team list yet, so only the everyone items show.</p>`; return h; }
@@ -154,7 +174,8 @@
       <div class="tkform">
         <label class="wide">Task<input type="text" id="tkText" value="${esc(tkDraft.text)}" placeholder="What needs to get done?"></label>
         <label>Assign to<select id="tkTo"><option value="">Me</option>${others.map(x => `<option value="${esc(x.person)}"${x.person===tkDraft.to?' selected':''}>${esc(x.person)}</option>`).join('')}</select></label>
-        <label>Due<input type="date" id="tkDue" value="${esc(tkDraft.due || dayKey)}"></label>
+        <label><span id="tkDueLab">${tkDraft.rep ? 'First day' : 'Due'}</span><input type="date" id="tkDue" value="${esc(tkDraft.due || dayKey)}"></label>
+        <label>Repeats<select id="tkRep">${REPS.map(([k,l]) => `<option value="${k}"${k===tkDraft.rep?' selected':''}>${l}</option>`).join('')}</select></label>
         <label class="wide" id="tkNoteWrap"${forMe ? ' hidden' : ''}>Details for them (optional)<input type="text" id="tkNote" value="${esc(tkDraft.note)}" placeholder="Phone number, address, what done looks like"></label>
       </div><div class="btns" style="margin-top:8px"><button class="act" type="button" id="tkGo"${tkBusy ? ' disabled' : ''}>${tkBusy ? 'Adding\u2026' : 'Add'}</button></div>
       <p class="status${tkBad ? '' : ' tkok'}" id="tkSt" role="status">${esc(tkMsg)}</p></div>`;
@@ -164,7 +185,7 @@
     if (!sent.length) return '';
     return `<div class="wk"><h3>Tasks I've assigned</h3>${sent.map(t => { const dn = !!t.done || isDone({...t, _c:'tasks'});
       return `<div class="prow${dn?' isdone':''}${t.id===justAdded?' flash':''}"><span aria-hidden="true">${dn?'&#10003;':'&#9675;'}</span><div class="tx"><b>${esc(t.text)}</b>
-        <div class="note">For ${esc(t.owner)}${t.due ? ' &middot; due ' + md(D(t.due)) : ''} &middot; ${dn ? 'Done' : 'Open'}</div></div>
+        <div class="note">For ${esc(t.owner)}${t.repeat ? ' &middot; ' + esc(repLabel(t.repeat, D(t.due))) + ' from ' + md(D(t.due)) : (t.due ? ' &middot; due ' + md(D(t.due)) : '') + ' &middot; ' + (dn ? 'Done' : 'Open')}</div></div>
         <button class="link" type="button" data-tkdel="${esc(t.id)}">Remove</button></div>`; }).join('')}</div>`;
   }
   const baseTaskRow = taskRow;
@@ -204,9 +225,9 @@
     if (b.dataset.tkdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove? Click again'; return; }
       try { await DB.collection('tasks').doc(b.dataset.tkdel).delete(); } catch(err){ tkMsg = 'Remove did not go through.'; } renderMe(); return; }
     if (b.id==='tkGo'){ if (tkBusy) return;
-      const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim();
+      const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim(), rep = $('tkRep').value;
       // Same task for the same person in the last 2 minutes: ask before adding it again.
-      const sig = to + '|' + text.toLowerCase() + '|' + due;
+      const sig = to + '|' + text.toLowerCase() + '|' + due + '|' + rep;
       if (text && tkLast && tkLast.sig===sig && Date.now() - tkLast.at < 120000 && b.dataset.sure!=='1'){
         b.dataset.sure = '1'; b.textContent = 'Already added \u2014 add again?';
         $('tkSt').textContent = `You just added this${to ? ' for ' + to : ''}. Click again only if you want a second copy.`; $('tkSt').className = 'status'; return; }
@@ -214,25 +235,27 @@
       const when = due===ymd(today0()) ? 'today' : md(D(due));
       tkBusy = true; b.disabled = true; b.textContent = 'Adding\u2026'; $('tkSt').textContent = ''; $('tkSt').className = 'status';
       if (!to){ const id = 'm' + Date.now().toString(36);
-        try { await saveProg({mine: (prog(ME_ID).mine || []).concat({id, text, date: due})}); tkBad = false; justAdded = id;
-          tkMsg = due===ymd(dayT()) ? `✓ Added to your checklist${when==='today' ? ' for today' : ''}.` : `✓ Added to your checklist for ${when}.`; }
+        try { await saveProg({mine: (prog(ME_ID).mine || []).concat(rep ? {id, text, date: due, rep} : {id, text, date: due})}); tkBad = false; justAdded = id;
+          tkMsg = rep ? `\u2713 Added to your checklist. ${repLabel(rep, D(due))}, starting ${when}.` : due===ymd(dayT()) ? `✓ Added to your checklist${when==='today' ? ' for today' : ''}.` : `✓ Added to your checklist for ${when}.`; }
         catch(err){ tkMsg = 'That did not save. Try again.'; }
       } else {
         const d = D(due), wk = WEEKS.find(([s,e2]) => d >= s && d <= e2);
         const doc = {goal:'', text, owner: to, toEmail: emailFor(to), due, week: wk ? ymd(wk[0]) : due, note, done: false,
                      assigned: ymd(Date.now()), created: new Date().toISOString(), by: ME_ID, byName: myPerson};
+        if (rep) doc.repeat = rep;
         try { const r = await DB.collection('tasks').add(doc); tkBad = false; justAdded = (r && r.id) || '';
-          tkMsg = `✓ Sent to ${to}: \u201c${text}\u201d, due ${when}. It's on their Today list now.`; }
+          tkMsg = rep ? `✓ Sent to ${to}: \u201c${text}\u201d. ${repLabel(rep, D(due))}, starting ${when}.` : `✓ Sent to ${to}: \u201c${text}\u201d, due ${when}. It's on their Today list now.`; }
         catch(err){ tkMsg = 'That did not save. Try again.'; }
       }
       tkBusy = false;
-      if (!tkBad){ tkLast = {sig, at: Date.now()}; tkDraft = {to:'', text:'', due:'', note:''}; document.activeElement.blur();
+      if (!tkBad){ tkLast = {sig, at: Date.now()}; tkDraft = {to:'', text:'', due:'', note:'', rep:''}; document.activeElement.blur();
         clearTimeout(tkTimer); tkTimer = setTimeout(() => { tkMsg = ''; justAdded = ''; const st = $('tkSt'); if (st) st.textContent = ''; }, 8000); }
       renderMe(); return; }
   });
   let tkTimer = 0;
   document.addEventListener('input', e => { const m = {tkText:'text', tkDue:'due', tkNote:'note'}[e.target.id]; if (m) tkDraft[m] = e.target.value; });
   document.addEventListener('change', async e => { const t = e.target;
+    if (t.id==='tkRep'){ tkDraft.rep = t.value; const l = $('tkDueLab'); if (l) l.textContent = t.value ? 'First day' : 'Due'; return; }
     if (t.id==='tkTo'){ tkDraft.to = t.value; const w = $('tkNoteWrap'); if (w) w.hidden = !t.value; }
     // ticking a task someone gave you (or one you gave) also marks the task itself done, so the other person sees it
     if (t.dataset && t.dataset.pdone && t.dataset.pdone.startsWith('tasks/')){ const id = t.dataset.pdone.slice(6), task = TASKS.find(x => x.id===id);
