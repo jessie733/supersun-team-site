@@ -1378,7 +1378,7 @@ function renderWeekly(){
       cells = cols.map(c => { const p = pc(c), proj = !c.idx.every(isC);
         let ch = '';
         if (p!=null && prev!=null){ const d = (p - prev) * 100;
-          ch = Math.abs(d) < 0.05 ? '<small class="fl">0.0</small>' : `<small class="${(d>0) === goodUp ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; }
+          ch = Math.abs(d) < 0.05 ? '' : `<small class="${(d>0) === goodUp ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; }
         if (p!=null) prev = p;
         return p==null ? '<td class="mute">-</td>' : `<td class="pi${proj ? ' proj' : ''}">${Math.abs(p) < 0.0005 ? '-' : (p*100).toFixed(1) + '%'}${ch}</td>`; }).join('');
       const yi = OUT.R.t_inc.reduce((a,b)=>a+b,0), yv = arr.reduce((a,b)=>a+b,0);
