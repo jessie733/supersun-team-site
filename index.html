@@ -236,6 +236,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView th,#cashView td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-size:13px}
 #cashView th{font-weight:600;background:var(--panel);position:sticky;top:0;z-index:1}
 #cashView td.l,#cashView th.l{text-align:left}
+#cashView td.pi{line-height:1.15} #cashView td.pi small{display:block;font-size:11px;font-weight:600} #cashView td.pi small.up{color:var(--good)} #cashView td.pi small.dn{color:var(--bad)} #cashView td.pi small.fl{color:var(--muted);font-weight:400}
 #cashView td.up{color:var(--good);font-weight:600} #cashView td.dn{color:var(--bad);font-weight:600} #cashView td.mute,#cashView .plan{color:var(--muted)} #cashView .plan{font-style:italic}
 #cashView table.rep th.grp{text-align:center;border-left:2px solid var(--line)} #cashView table.rep .gl{border-left:2px solid var(--line)}
 #cashView table.rep tr.sum td{font-weight:700;border-top:2px solid var(--line)}
@@ -416,9 +417,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
   <section id="c_v-weekly" hidden>
     <h2>Weekly cash flow 2027</h2>
-    <p class="lede">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast.</p>
+    <p class="lede">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast. <b>% of income</b> shows each line as a share of that week's or month's income; the small &#9650;/&#9660; is the change in percentage points from the period before (red = cost share rising). Grey italic = not closed yet, so it's the projection.</p>
     <div class="gtools">
-      <div class="seg" role="group" aria-label="View"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button></div>
+      <div class="seg" role="group" aria-label="View"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button><button id="c_vmI" type="button">% of income</button></div>
       <div class="seg" role="group" aria-label="Period"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button></div>
       <button class="ghost" type="button" id="c_csvBtn">Download CSV</button>
       <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
@@ -1368,6 +1369,22 @@ function renderWeekly(){
     const agg = (A, c) => isBal ? A[c.idx[c.idx.length-1]] : c.idx.reduce((s,j)=>s+A[j],0);
     const trc = cls==='tot' ? 'tot' : cls==='key' ? 'key' : cls==='bal' ? (k==='b_chk'?'tot':'R') : (cls||'');
     let cells, tot;
+    if (vm==='I'){
+      // Each line as a share of that period's income, with the change in percentage points from the period before.
+      if (isBal){ h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cols.map(() => '<td class="mute">-</td>').join('')}<td class="mute">-</td></tr>`; return; }
+      const goodUp = sec==='INCOME' || ['gp','np','k_net'].includes(k);
+      const inc = c => agg(OUT.R.t_inc, c), pc = c => { const i = inc(c); return i >= 500 ? agg(OUT.R[k], c) / i : null; };
+      let prev = null;
+      cells = cols.map(c => { const p = pc(c), proj = !c.idx.every(isC);
+        let ch = '';
+        if (p!=null && prev!=null){ const d = (p - prev) * 100;
+          ch = Math.abs(d) < 0.05 ? '<small class="fl">0.0</small>' : `<small class="${(d>0) === goodUp ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; }
+        if (p!=null) prev = p;
+        return p==null ? '<td class="mute">-</td>' : `<td class="pi${proj ? ' proj' : ''}">${Math.abs(p) < 0.0005 ? '-' : (p*100).toFixed(1) + '%'}${ch}</td>`; }).join('');
+      const yi = OUT.R.t_inc.reduce((a,b)=>a+b,0), yv = arr.reduce((a,b)=>a+b,0);
+      h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td><b>${yi ? (yv/yi*100).toFixed(1) + '%' : '-'}</b></td></tr>`;
+      return;
+    }
     if (vm==='V'){
       const d = c => c.idx.every(isC) ? agg(OUT.R[k], c) - agg(PROJ.R[k], c) : null;
       cells = cols.map(c => { const v = d(c); return v==null ? '<td></td>' : `<td class="${v<-0.004?'neg':v>0.004?'pos':''}">${cls==='cnt'?Math.round(v):f2(v)}</td>`; }).join('');
@@ -1392,7 +1409,7 @@ function renderWeekly(){
   $('cf').innerHTML = h + '</tbody>';
   if (keep && keep.startsWith('a_') || keep && keep.startsWith('b_')){ const el = $(keep); if (el){ el.focus(); el.select && el.select(); } }
   $('perW').setAttribute('aria-pressed', !byM); $('perM').setAttribute('aria-pressed', byM);
-  ['A','P','V'].forEach(x => $('vm'+x).setAttribute('aria-pressed', vm===x));
+  ['A','P','V','I'].forEach(x => $('vm'+x).setAttribute('aria-pressed', vm===x));
   const nC = Object.values(ACT).filter(a => a && a.closed).length;
   if (!$('aStatus').dataset.err) $('aStatus').textContent = (actMode==='db' ? '' : actMode==='loading' ? 'Loading saved actuals... ' : 'Actuals are not saving in this view (sign in to save). ')
     + (nC ? `${nC} week${nC>1?'s':''} closed. Forecast runs from week ${OUT.lastClosed+2} on.` : 'No weeks closed yet. Tick Actual on a week to start.');
@@ -1709,6 +1726,7 @@ PROJECTS = planProjects(); projMode = 'loading';
 $('vmA').onclick = () => { S.vmode = 'A'; renderWeekly(); save(); };
 $('vmP').onclick = () => { S.vmode = 'P'; renderWeekly(); save(); };
 $('vmV').onclick = () => { S.vmode = 'V'; renderWeekly(); save(); };
+$('vmI').onclick = () => { S.vmode = 'I'; renderWeekly(); save(); };
 $('cf').addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.close!=null){ const j = +t.dataset.close;
