@@ -70,6 +70,8 @@
     const db = await claude.use('db'); if (!db) return;
     db.collection('hrdocs').onSnapshot(s => { HR = s.docs.map(d => ({id:d.id, ...d.data()})); rerender(); }, () => {});
     db.collection('policy').onSnapshot(s => { POL = {}; s.docs.forEach(d => { POL[d.id] = d.data(); }); rerender(); }, () => {});
+    // The onboarding start date (follows the cash plan), shown as the start date in a position agreement.
+    db.doc('settings/onboard_bd').onSnapshot(d => { if (d.exists && d.data().start){ window.ssOnbStart = d.data().start; } }, () => {});
     db.collection('signoffs').onSnapshot(s => { SIGNOFF = {}; s.docs.forEach(d => { SIGNOFF[d.id] = d.data(); }); rerender(); }, () => {});
     db.collection('daily').onSnapshot(s => { DAILY = {}; s.docs.forEach(d => { DAILY[d.id] = d.data(); }); rerender(); }, () => {});
     db.collection('goals').onSnapshot(() => { setTimeout(() => { if (EDIT && V.view==='all') renderAll(); }, 50); }, () => {});
