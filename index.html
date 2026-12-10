@@ -982,7 +982,7 @@ async function init(){
   const timer = setTimeout(() => { if (mode==='loading'){ $('gStatus').textContent = "Can't reach the goals yet. Check your connection."; } }, 10000);
   const done = () => { clearTimeout(timer); mode = 'ready'; };
   DB.collection('goals').onSnapshot(s => { done(); GOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => { done(); $('gStatus').textContent = 'The goals could not be loaded.'; renderGantt(); });
-  DB.collection('tasks').onSnapshot(s => { TASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
+  DB.collection('tasks').onSnapshot(s => { TASKS = s.docs.map(d => ({id:d.id, ...d.data()})); window.__tasksLoaded = true; renderGantt(); }, () => {});
   if (SEE){
     DB.collection('lgoals').onSnapshot(s => { LGOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
     DB.collection('ltasks').onSnapshot(s => { LTASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
@@ -1639,6 +1639,8 @@ function renderAll(){
   $('planLabel').textContent = `Plan: ${fmtK(num(S.inputs.goal))} of service work + price increases`;
   renderOverview(); renderWeekly(); renderTeam(); renderProjects(); renderGantt();
   save();
+  if (!window.__onbInit && window.ssOnbSync && typeof EDIT !== 'undefined' && EDIT){ window.__onbInit = 1;   // keep the onboarding plan on this plan's start date
+    const bd = S.people.find(p => /business development/i.test(p.name || '')); if (bd) window.ssOnbSync(bd.start || null); }
 }
 function show(){
   const ok = ['overview','weekly','team','projects','whatif'].includes(S.cv) ? S.cv : 'overview';
@@ -1664,6 +1666,8 @@ $('teamT').addEventListener('change', e => {
   else if (f==='r1d' || f==='r2d'){ p[f] = t.value || null; }
   else { p[f] = t.value==='' ? null : +t.value; }
   renderAll();
+  // The New Business Development Rep's start date drives the onboarding plan for the rep, Jessie and Jaydah (onboard.js).
+  if ((f==='on' || f==='start') && /business development/i.test(p.name || '') && window.ssOnbSync) window.ssOnbSync(p.start || null);
 });
 // gantt events
 $('zoom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.zoom = +b.dataset.z; addTaskFor = null; renderGantt(); save(); });
@@ -1773,6 +1777,7 @@ return { show };
 </script>
 
 <script src="employee.js"></script>
+<script src="onboard.js"></script>
 <script src="chat.js"></script>
 <script src="nav.js"></script>
 <script src="push.js"></script>
