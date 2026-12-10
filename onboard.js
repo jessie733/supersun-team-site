@@ -36,6 +36,8 @@
     ['rep', [13,5], 'plan', 'Day 90 review; final playbook; suggest changes to this plan for the next hire'],
     // ---------------- the rep: day by day, Weeks 1-2
     ['rep', [1,1], 'day', 'Paperwork and I-9'],
+    ['rep', [1,2], 'day', 'Read the Supersun playbook: who we are, what we do, how we do it and why'],
+    ['rep', [1,3], 'day', 'First outreach on your own: one person new to Supersun (business you generate yourself earns commission from day one)'],
     ['rep', [1,1], 'day', 'Log in to Google, GoHighLevel and the phone; turn on 2-step verification'],
     ['rep', [1,1], 'day', 'Read and sign the handbook and How We Work Together'],
     ['rep', [1,1], 'day', 'Pick up the phone, laptop, fleet card and company card'],
@@ -75,6 +77,9 @@
 
     // ---------------- Jessie: setup and support (My Plan)
     ['Jessie', [-2,5], 'plan', 'Position Agreement filled in (start date) and signed'],
+    ['Jessie', [-1,5], 'plan', 'Supersun background playbook ready for the rep: who we are, what we do, how we do it and why'],
+    ['Jessie', [13,5], 'plan', 'Day 90: commission on maintained relationships starts. From here the role must cover its own cost (check monthly)'],
+    ['Jessie', [17,5], 'plan', 'Day 120 check: is the rep bringing in more than the role costs? If not, decide now'],
     ['Jessie', [-2,5], 'plan', 'Buy the rep’s phone and laptop'],
     ['Jessie', [-2,5], 'plan', 'Collect the rep’s driving record and proof of auto insurance'],
     ['Jessie', [-2,5], 'plan', 'Call the insurance agent: workers’ comp (outside-sales class code) and non-owned auto'],
@@ -131,6 +136,7 @@
   // Stable ids from the content, so editing or reordering the plan never mixes up finished items.
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const ids = T.map(t => t[0].toLowerCase().slice(0, 3) + '-' + hash(t[0] + '|' + t[2] + '|' + t[3]));
+  const TPL = hash(T.map(t => JSON.stringify(t)).join('\n'));   // changes whenever the plan's items change
   const off = ([w, d]) => (w > 0 ? (w - 1) * 7 : w * 7) + (d - 1);
   const monday = t => { const wd = new Date(t).getUTCDay(); return t - ((wd + 6) % 7) * DAY; };
   const ownerOf = who => who === 'rep' ? REP : who;
@@ -168,7 +174,7 @@
       Object.values(have).forEach(t => { if (!t.done && !isDone(t)) jobs.push(() => DB.collection('tasks').doc(t.id).delete()); });   // items taken out of the plan
       for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(j => j().catch(() => {})));
       window.ssOnbStart = s0 ? ymd(s0) : null;
-      await DB.doc('settings/onboard_bd').set({start: window.ssOnbStart, at: new Date().toISOString()}).catch(() => {});
+      await DB.doc('settings/onboard_bd').set({start: window.ssOnbStart, tpl: TPL, at: new Date().toISOString()}).catch(() => {});
     } finally { busy = false; if (again !== null){ const a = again; again = null; sync(a); } }
   }
   window.ssOnbSync = sync;
@@ -178,13 +184,13 @@
   (async () => {
     for (let i = 0; i < 60 && (typeof EDIT === 'undefined' || !DB || !window.__tasksLoaded); i++) await new Promise(r => setTimeout(r, 500));
     if (typeof EDIT === 'undefined' || !EDIT || !DB) return;
-    let built;
-    try { const b = await DB.doc('settings/onboard_bd').get(); built = b.exists ? (b.data().start || null) : undefined; } catch(e){ return; }
+    let built, builtTpl;
+    try { const b = await DB.doc('settings/onboard_bd').get(); built = b.exists ? (b.data().start || null) : undefined; builtTpl = b.exists ? b.data().tpl : undefined; } catch(e){ return; }
     const follow = snap => { if (!snap.exists) return;
       let people; try { people = JSON.parse(snap.data().json).people || []; } catch(e){ return; }
       const bd = people.find(p => /business development/i.test(p.name || '')); if (!bd) return;
       const want = bd.start ? ymd(monday(D(bd.start))) : null;
-      if (want !== built && want !== (window.ssOnbStart === undefined ? undefined : window.ssOnbStart)){ built = want; sync(want); } };
+      if ((want !== built && want !== (window.ssOnbStart === undefined ? undefined : window.ssOnbStart)) || (want && builtTpl !== TPL)){ built = want; builtTpl = TPL; sync(want); } };
     DB.doc('exec/plan').onSnapshot(follow, () => {});
   })();
   window.ssOnbCount = T.length;
