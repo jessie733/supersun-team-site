@@ -410,7 +410,9 @@
     const reports = (seatById((x.y27 || {}).parent) || {}).title || '';
     let body = `<p class="pdco">Supersun Electrical Services</p><h1>${esc(x.title)}</h1><p class="pdsub">${which === 'jd' ? 'Job description' : 'Position agreement'}${p && p !== x.title ? ' &middot; ' + esc(p) : ''}</p>
       <h2>Purpose</h2><p>${esc(x.purpose || '') || '<span class="pdmute">To be written.</span>'}</p>`;
-    if (which === 'jd'){
+    if (which === 'jd' && x.jdMd){   // a full written job description (e.g. the one sent to candidates) replaces the summary
+      body = `<p class="pdco">Supersun Electric</p><p class="pdsub">Job description${p && p !== x.title ? ' &middot; ' + esc(p) : ''}</p>` + mdHtml(x.jdMd);
+    } else if (which === 'jd'){
       body += `<h2>What this seat owns</h2>${li(x.resp)}<h2>How we measure it</h2>${li(x.kpis)}
         <h2>Pay range</h2><p>${x.payRange ? esc(x.payRange) : '<span class="pdmute">Coming soon</span>'}</p>
         ${reports || x.dotted ? `<h2>Reports to</h2><p>${esc(reports)}${x.dotted ? '<br>' + esc(x.dotted) : ''}</p>` : ''}`;
