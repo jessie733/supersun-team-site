@@ -1069,6 +1069,10 @@ function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S
   if (typeof EDIT !== 'undefined' && EDIT && !window.ssCoach){ clearTimeout(shareT); shareT = setTimeout(() => { const j = JSON.stringify(S);
     if (j===shared || !DB) return; shared = j; DB.doc('exec/plan').set({json: j, at: new Date().toISOString()}).catch(() => { shared = ''; }); }, 2000); } }
 S = load() || freshState();
+// Dec 2026: the BD seat is final as the New Business Development Representative, $50K base (per-job pay is estimated in 6107).
+(() => { const fix = list => (list || []).forEach(p => { if (/business development/i.test(p.name || '') && !p._bd2){ p.name = 'New Business Development Representative'; p.rate = 50000; p._bd2 = 1;
+  p.note = 'Start tied to a trigger (large project signed, or cash $30K above the floor). $50K base, reviewed at Day 90. Pay per result estimated on line 6107. Fleet card for gas.'; } });
+  fix(S.people); fix(BASE.people); })();
 
 // ------------------------------------------------------------------ engine (mirrors the Excel formulas)
 function compute(over, act){
@@ -1078,7 +1082,7 @@ function compute(over, act){
   P.forEach(p => { p.on = num(p.rate)>0 && !(p.status==='New hire' && !p.start);
                    p.wk0 = !p.on ? 0 : (p.payType==='Salary' ? p.rate/52 : p.rate*p.hrs);
                    p.Q = !p.on ? 0 : (p.start ? p.start + p.wait*DAY : D('2026-01-01')); p.g = 0; });
-  const pick = name => { const p = P.find(x => x.name.startsWith(name)); return p ? p.start : 0; };
+  const pick = name => { const p = P.find(x => x.name.toLowerCase().includes(name.toLowerCase())); return p ? p.start : 0; };
   const startBD = pick('Business Development'), startJ1 = pick('Journeyman #1'), startJ2 = pick('Journeyman #2');
   const proj = PROJECTS.map(p => ({...p, include: num(p.include), contract: num(p.contract), months: num(p.months)||1, start: p.start? D(p.start):0}));
   proj.forEach(p => { p.end = (p.start && p.include) ? p.start + (Math.round(p.months*365/12)-1)*DAY : 0; p.mid = p.start + Math.round(p.months*365/24)*DAY; });
@@ -1145,11 +1149,18 @@ function compute(over, act){
   const has = (j,k) => act[j].v && act[j].v[k]!=null && act[j].v[k]!=='';
   W.forEach((w,j) => { if (closed(j)) EARLY_KEYS.forEach(k => { if (k!=='c5210' && k!=='e6107') row(k)[j] = av(j,k); }); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
-  let cq = 0;
+  // New Business Development Rep pay per result (estimate): $500 per closed job + $2,000 per construction project.
+  // Closed jobs come from the appointment targets x a 65% close rate: months 1-3 learning, 4-6: 3 a month, 7-9: 7, 10+: 12.
+  // About 2 construction projects in year one, each paid half at the first draw and half at final payment.
+  // Each month's pay goes out mid-month (the week with the 15th) for the month before.
+  const bdP = P.find(x => /business development/i.test(x.name || '')), bdStart = bdP && bdP.on && bdP.start ? bdP.start : 0;
+  const bdAppts = k => k <= 3 ? 0 : k <= 6 ? 3 : k <= 9 ? 7 : 12;
+  const bdPay = k => k < 1 ? 0 : bdAppts(k) * 0.65 * num(I.bd_job ?? 500) + ([8, 10, 11, 13].includes(k) ? num(I.bd_gc ?? 2000) / 2 : 0);
+  const day15 = w => { for (let t = w.ws; t <= w.we; t += DAY) if (new Date(t).getUTCDate() === 15) return t; return 0; };
   W.forEach((w,j) => {
     row('c5210')[j] = w.d1 ? num(I.proc)*(M(w.d1)===1 ? num(I.dec26) : mSales[M(w.d1)-2]) : 0;
-    cq = (j>0 && W[j-1].qt===w.qt) ? cq + cs[j] : cs[j];
-    const thr = BASE.billing.commThr; row('e6107')[j] = BASE.billing.commPct*(Math.max(0,cq-thr) - Math.max(0,cq-cs[j]-thr));
+    const t15 = bdStart ? day15(w) : 0, d15 = new Date(t15), s0 = new Date(bdStart);
+    row('e6107')[j] = t15 ? bdPay((d15.getUTCFullYear()*12 + d15.getUTCMonth()) - (s0.getUTCFullYear()*12 + s0.getUTCMonth())) : 0;
     if (closed(j)){ row('c5210')[j] = av(j,'c5210'); row('e6107')[j] = av(j,'e6107'); }
   });
   const G = {
@@ -1216,7 +1227,7 @@ const LAYOUT = [
  ['sec','COST OF GOODS SOLD'], BL('5000'), BL('5005'), BL('5010'), ['c5015','5015 - Supplies & materials (16% of sales)','V'], ['c5016','5016 - Big project materials + rented labor','V'], BL('5055'),
    ['c5060','5060 - Wages (field: Gabe, Gary, Aiden + new field hires)','V'], ['c5065','5065 - Taxes (field payroll)','V'], BL('5200'), ['c5210','5210 - Processing Fee (pulls 1st)','R'], BL('6825'), ['t_cogs','Total Cost Of Goods Sold','tot'],
  ['gp','GROSS PROFIT','key'],
- ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105','6105 - Officer Salary (Jessie)','V'], ['e6106','6106 - Admin Wages (Jaydah + BD rep + CSR)','V'], ['e6107','6107 - BD commission','V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
+ ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105','6105 - Officer Salary (Jessie)','V'], ['e6106','6106 - Admin Wages (Jaydah + New Business Development Rep + CSR)','V'], ['e6107','6107 - New Business Development pay per result (est. $500/closed job, $2K/construction project)','V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
  ['sec','6200 - AUTO EXPENSES'], BL('6210'), BL('6215'), ['e6216','6216 - Fuel / mileage - new hires','V'], BL('6220'), ['e6221','6221 - Insurance - new van + Gabe Tesla (pulls 16th)','R'], BL('6230'), ['e6232','6232 - Gabe sales vehicle (Tesla) (pulls 5th)','R'], BL('6240'), BL('6245'), BL('6227'), BL('6228'), ['e6229','6229 - New service van loan  [CASH ONLY, starts 30 days after hire]','R'], ['e6250','6250 - Van wrap ($5K) + vehicle down payments  [CASH ONLY]','R'], ['t6200','Total 6200 - Auto Expenses','tot'],
  ['sec','6300 - ADVERTISING AND BUSINESS DEVELOPMENT'], BL('6305'), BL('6310'), ['e6316','6316 - PT50 sponsorship (quarterly, pulls 1st)','R'], BL('6315'), BL('6320'), BL('6330'), ['t6300','Total 6300 - Advertising and Business Development','tot'],
  ['sec','6400 - BUSINESS DEVELOPMENT'], BL('6403'), BL('6405'), BL('6406'), BL('6410'), ['t6400','Total 6400 - Business Development','tot'],
@@ -1247,7 +1258,7 @@ function renderOverview(){
     <div class="big">${fmtK(np)} <small>of ${fmtK(goal)}</small></div>
     <div class="meter" role="img" aria-label="${Math.round(pctg*100)}% of goal"><i style="width:${(pctg*100).toFixed(1)}%;background:${np>=goal?'var(--good)':'var(--warn)'}"></i></div>
     <div class="note">${np>=goal ? '<span class="pill good">On plan</span> Price increases cover the gap.' : `<span class="pill bad">${fmtK(goal-np)} short</span> Set price increases on the What-ifs &amp; pricing tab to close it.`}</div>`;
-  const I = S.inputs, steps = [[I.p1,'Jan 4 (BD rep starts)'],[I.p2,'Apr 5 (Journeyman #1)'],[I.p3,'Jul 5 (Journeyman #2)']].filter(([p])=>num(p)>0);
+  const I = S.inputs, steps = [[I.p1,'Jan 4 (New Business Development Rep start)'],[I.p2,'Apr 5 (Journeyman #1)'],[I.p3,'Jul 5 (Journeyman #2)']].filter(([p])=>num(p)>0);
   const comp = [I.p1,I.p2,I.p3].reduce((f,p)=>f*(1+num(p)),1)-1;
   $('heroPrice').innerHTML = `<div class="k">Pricing baked into this plan</div>
     <div class="big">${steps.length ? '+'+pct(comp) : 'None'} <small>${steps.length ? 'by July' : ''}</small></div>
@@ -1436,7 +1447,7 @@ function renderTeam(){
   });
   $('teamT').innerHTML = h + '</tbody>';
   const hireRows = [['Payroll cash (all staff: wages + taxes + comp)', ['c5060','c5065','e6105','e6106','e6108','e6109']], ['Benefits (health)', ['e_hl']], ['Technology (laptops, tablets, AT&T lines, seats)', ['e6640k','e6640l']],
-    ['New van + Gabe Tesla (payments, insurance, fuel, wrap, down)', ['e6229','e6221','e6232','e6216','e6250']], ['One-time hiring costs + uniforms', ['e6690','e6685n']], ['BD commission', ['e6107']], ['Added sales from new hires', ['s_hire']]];
+    ['New van + Gabe Tesla (payments, insurance, fuel, wrap, down)', ['e6229','e6221','e6232','e6216','e6250']], ['One-time hiring costs + uniforms', ['e6690','e6685n']], ['New Business Development pay per result', ['e6107']], ['Added sales from new hires', ['s_hire']]];
   $('hireQ').innerHTML = '<tr><th class="l"></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>2027</th></tr>' + hireRows.map(([l,ks]) => {
     const v = q => ks.reduce((s,k)=>s+qSum(k,q),0); return `<tr><td class="l">${l}</td>${[1,2,3,4].map(q=>`<td>${fmt$(v(q))}</td>`).join('')}<td><b>${fmt$([1,2,3,4].reduce((s,q)=>s+v(q),0))}</b></td></tr>`; }).join('')
     + `<tr><td class="l" colspan="6"><span class="note">Wages post at ${Math.round(S.inputs.net*100)}% take-home plus ${Math.round(S.inputs.tax*100)}% payroll taxes, calibrated to your Q4 2026 books.</span></td></tr>`;
@@ -1444,13 +1455,13 @@ function renderTeam(){
 
 // ------------------------------------------------------------------ Gantt (goals + weekly tasks live in the artifact's database)
 const AREA = {'Team':'var(--team)','Systems':'var(--systems)','Marketing & Sales':'var(--mkt)','Money':'var(--money)','Personal':'var(--personal)'};
-const DEFAULT_POS = ['Jessie','Gabe','Jaydah','Gary','Aiden','BD rep','CSR','Journeyman #1','Journeyman #2','Apprentice #2','Head technician','Lead tech (sales)','Bookkeeper / CPA'];
+const DEFAULT_POS = ['Jessie','Gabe','Jaydah','Gary','Aiden','New Business Development Rep','CSR','Journeyman #1','Journeyman #2','Apprentice #2','Head technician','Lead tech (sales)','Bookkeeper / CPA'];
 let PROJECTS = [], projMode = 'plan';
 let ACT = {}, actMode = 'loading', PROJ = null;
 const EARLY_KEYS = [];   // filled after LAYOUT is defined
 
 let DB = null, GOALS = [], TASKS = [], POS = DEFAULT_POS.slice(), gMode = 'loading', editing = null, addTaskFor = null, confirmDel = false;
-function refDate(ref){ const [n,off] = ref; const find = s => (S.people.find(p=>p.name.startsWith(s))||{}).start;
+function refDate(ref){ const [n,off] = ref; const find = s => (S.people.find(p=>p.name.toLowerCase().includes(s.toLowerCase()))||{}).start;
   const gp = PROJECTS.find(p => p.id==='gc250'), gpOn = gp && num(gp.include) && gp.start;
   const m = {BD: find('Business Development'), CSR: find('Customer Service'), J1: find('Journeyman #1'), J2: find('Journeyman #2'), PS: gpOn ? gp.start : null, ADS: '2027-07-01'};
   if (n==='PE'){ return gpOn ? D(gp.start) + (Math.round(num(gp.months)*365/12)-1+off)*DAY : null; }
@@ -1578,7 +1589,7 @@ async function saveEditor(){
 
 const WF = [
  ["Service work 2027 at today's prices ($/yr, all crews)",'goal',10000],
- ['Price increase 1 - Jan 4 (BD rep start) %','p1',0.1,1], ['Price increase 2 - Apr 5 (Journeyman #1) %','p2',0.1,1], ['Price increase 3 - Jul 5 (Journeyman #2) %','p3',0.1,1],
+ ['Price increase 1 - Jan 4 (New Business Development Rep start) %','p1',0.1,1], ['Price increase 2 - Apr 5 (Journeyman #1) %','p2',0.1,1], ['Price increase 3 - Jul 5 (Journeyman #2) %','p3',0.1,1],
  ['Supplies & materials % of sales','supp',0.01,1], ['Take-home % of gross pay','net',0.01,1], ['Payroll taxes % of gross','tax',0.01,1],
  ['Profit First checking floor $','pf_floor',1000], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
  ['PT50 sponsorship $ / quarter','pt50',500], ['Quarterly profit target (team bonus) $','bonus_tgt',5000], ['Team bonus + party $','bonus_amt',500],

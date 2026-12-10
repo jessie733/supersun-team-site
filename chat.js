@@ -48,6 +48,11 @@
   .chchip button{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 6px}
   .cmsg .att{display:block;margin-top:2px}
   .cmsg img.chimg{display:block;max-width:min(260px,100%);height:auto;max-height:320px;border-radius:12px;border:1px solid var(--line);background:var(--bg);object-fit:cover}
+  .cmsg .chvid{display:flex;flex-direction:column;gap:3px;max-width:min(320px,100%)}
+  .cmsg .chvid video{display:block;width:100%;max-height:420px;border-radius:12px;border:1px solid var(--line);background:#000}
+  .cmsg .chvload{width:240px;height:135px;border-radius:12px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:13px}
+  .cmsg .chvname{font-size:12px;color:var(--muted);padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cmsg.me .chvid{align-self:flex-end}
   .cmsg .chfile{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;color:var(--ink);text-decoration:none;max-width:260px}
   .cmsg .chfile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600} .cmsg .chfile small{color:var(--muted);flex:none}
   .cmsg.me .bub+.att,.cmsg .att+.bub{margin-top:4px}
@@ -72,7 +77,7 @@
   let pickFor = null;        // message id whose reaction picker is open
 
   // ---------------------------------------------------------------- attachments
-  const BUCKET = 'attachments', MAXB = 25 * 1024 * 1024;
+  const BUCKET = 'attachments', MAXB = 50 * 1024 * 1024;
   const OKTYPES = ['image/jpeg','image/png','image/gif','image/webp','image/heic','image/heif','application/pdf','text/plain','text/csv',
     'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint',
@@ -114,7 +119,7 @@
     [...list].forEach(f => {
       const t = typeOf(f);
       if (!OKTYPES.includes(t)) bad = `"${f.name}" can't be sent. Photos, PDFs, Word, Excel, PowerPoint, text files and short videos work.`;
-      else if (f.size > MAXB) bad = `"${f.name}" is ${sizeTxt(f.size)}. Files can be up to 25 MB.`;
+      else if (f.size > MAXB) bad = `"${f.name}" is ${sizeTxt(f.size)}. Files can be up to 50 MB.`;
       else if (FILES.length < 10) FILES.push(f);
     });
     msg = bad; drawFiles(); $('chatSt').textContent = msg;
@@ -127,9 +132,12 @@
     const f = m.file; if (!f || !f.path) return '';
     const u = hasUrl(f.path) ? URLS[f.path].url : '';
     if (isImg(f.type)) return `<a class="att" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><img class="chimg" ${u ? `src="${esc(u)}"` : ''} alt="${esc(f.name || 'Photo')}"${f.w && f.h ? ` width="${+f.w}" height="${+f.h}"` : ''}></a>`;
+    // Videos play right in the conversation (iPhone and computer). The file link underneath still saves it.
+    if (/^video\//.test(f.type || '')) return `<div class="att chvid">${u ? `<video controls playsinline preload="metadata" src="${esc(u)}#t=0.1" aria-label="${esc(f.name || 'Video')}"></video>` : '<div class="chvload">Loading video\u2026</div>'}
+      <a class="chvname" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}">${esc(f.name || 'Video')}${f.size ? ' &middot; ' + sizeTxt(f.size) : ''}</a></div>`;
     return `<a class="att chfile" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><span aria-hidden="true">${fileIcon(f.type)}</span><b>${esc(f.name || 'File')}</b><small>${f.size ? sizeTxt(f.size) : ''}</small></a>`;
   }
-  const preview = m => m.text || (m.file ? (isImg(m.file.type) ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + (m.file.name || 'File')) : '');
+  const preview = m => m.text || (m.file ? (isImg(m.file.type) ? '\u{1F4F7} Photo' : /^video\//.test(m.file.type || '') ? '\u{1F3A5} Video' : '\u{1F4CE} ' + (m.file.name || 'File')) : '');
 
   const isChat = () => V.view === 'chat';
   const keyOf = members => [...new Set(members.map(e => String(e).toLowerCase()))].sort().join(',');
@@ -226,8 +234,12 @@
       <div id="chFiles"></div>
       <p class="status" id="chatSt"></p>`;
   }
+  let drawLater = false;
   function drawList(toBottom){
     const box = $('chatList'); if (!box) return;
+    // Don't redraw under someone watching a video; catch up when it's paused or ends.
+    if (!toBottom && [...box.querySelectorAll('video')].some(v => !v.paused && !v.ended)){ drawLater = true; return; }
+    drawLater = false;
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const list = msgsIn(cur).slice(-300);
     if (!list.length){ box.innerHTML = `<p class="note">No messages yet. ${cur === TEAMKEY ? 'Say hi to the team.' : 'Send the first one.'}</p>`; $('chatSt').textContent = msg; return; }
@@ -244,6 +256,7 @@
     });
     box.innerHTML = h;
     if (toBottom || nearBottom) box.scrollTop = box.scrollHeight;
+    box.querySelectorAll('video').forEach(v => { const go = () => { if (drawLater) drawList(false); }; v.addEventListener('pause', go); v.addEventListener('ended', go); });
     box.querySelectorAll('img.chimg').forEach(i => i.addEventListener('load', () => { if (toBottom || nearBottom) box.scrollTop = box.scrollHeight; }, {once: true}));
     const missing = list.filter(m => m.file && m.file.path && !hasUrl(m.file.path)).map(m => m.file.path);
     if (missing.length) signUrls(missing).then(ok => { if (ok && $('chatList') === box) drawList(false); });
