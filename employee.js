@@ -63,10 +63,14 @@
   const mt = () => V.mt || 'today';
   const dayT = () => V.day ? D(V.day) : today0();
   const prog = em => (em && PROG[em]) || {};
+  // The handbook and How We Work Together (collection "policy"), and Jessie's countersignatures (collection "signoffs").
+  let POL = {}, SIGNOFF = {};
 
   (async () => {
     const db = await claude.use('db'); if (!db) return;
     db.collection('hrdocs').onSnapshot(s => { HR = s.docs.map(d => ({id:d.id, ...d.data()})); rerender(); }, () => {});
+    db.collection('policy').onSnapshot(s => { POL = {}; s.docs.forEach(d => { POL[d.id] = d.data(); }); rerender(); }, () => {});
+    db.collection('signoffs').onSnapshot(s => { SIGNOFF = {}; s.docs.forEach(d => { SIGNOFF[d.id] = d.data(); }); rerender(); }, () => {});
     db.collection('daily').onSnapshot(s => { DAILY = {}; s.docs.forEach(d => { DAILY[d.id] = d.data(); }); rerender(); }, () => {});
     db.collection('goals').onSnapshot(() => { setTimeout(() => { if (EDIT && V.view==='all') renderAll(); }, 50); }, () => {});
     db.collection('tasks').onSnapshot(s => { const list = s.docs.map(d => ({id:d.id, ...d.data()})); setTimeout(() => { checkNew(list); if (!typing()) rerender(); }, 60); }, () => {});
@@ -151,7 +155,7 @@
     h += `<div class="wk"><h3>Plan tasks due${isToday ? ' today or overdue' : ' this day'}</h3>`;
     h += due.length ? due.map(x => taskRow(x, EDIT || own)).join('') : `<div class="note">No plan tasks due${isToday ? ' today' : ''}.</div>`;
     h += `</div>`;
-    if (own) h = newForHtml() + h + sentHtml();
+    if (own) h = waitingHtml() + newForHtml() + h + sentHtml();
     return h;
   }
 
@@ -373,7 +377,8 @@
     renderMe();
   });
   function hrHtml(p, locked, em){
-    const company = HR.filter(d => d.for==='all'), mine = em ? HR.filter(d => d.for===em) : [];
+    const polTitles = Object.values(POL).map(x => x.title);
+    const company = HR.filter(d => d.for==='all' && !polTitles.includes(d.title)), mine = em ? HR.filter(d => d.for===em) : [];
     const row = d => { const u = safeUrl(d.url);
       return `<div class="hrrow"><div class="tx"><b>${esc(d.title)}</b><div class="note">${esc(d.kind||'')}${d.note?' &middot; '+esc(d.note):''}</div></div>
         ${u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener">Open</a>` : '<span class="note">No link yet</span>'}
@@ -386,7 +391,8 @@
     let h = positionHtml(p, locked, em);
     h += `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
     h += `<div class="wk hrsec"><h3>${locked ? 'My documents' : esc(p) + "'s documents"}</h3>${sdocs.map(srow).join('')}${mine.length ? group(mine) : sdocs.length ? '' : `<div class="note">${em ? 'Nothing here yet.' : esc(p) + " isn't on the team list yet."}</div>`}</div>`;
-    h += `<div class="wk hrsec"><h3>Company documents (everyone)</h3>${company.length ? group(company) : '<div class="note">Nothing here yet.</div>'}</div>`;
+    const pols = POLKEYS.filter(k => POL[k]);
+    h += `<div class="wk hrsec"><h3>Company documents (everyone)</h3>${pols.map(k => polRow(k, p, em)).join('')}${company.length ? group(company) : pols.length ? '' : '<div class="note">Nothing here yet.</div>'}</div>`;
     if (EDIT) h += `<div class="editor" style="margin-top:12px"><div class="wide" style="grid-column:1/-1"><h3 style="margin:0">Add a document</h3><span class="note">Paste a Google Drive link. In Drive, share the file with the person's email too, or they won't be able to open it.</span></div>
       <label>Title<input type="text" id="hrTitle" value="${esc(hrDraft.title)}" placeholder="Position agreement"></label>
       <label>Link<input type="url" id="hrUrl" value="${esc(hrDraft.url)}" placeholder="https://docs.google.com/..."></label>
@@ -422,6 +428,10 @@
     #posDoc article{max-width:720px;margin:0 auto;font-size:15px;line-height:1.5} #posDoc h1{font-size:26px;margin:4px 0 2px} #posDoc h2{font-size:16px;margin:20px 0 4px;border-bottom:1px solid #ddd;padding-bottom:3px}
     #posDoc .pdco{font-weight:700;color:#b07d10;margin:0} #posDoc .pdsub{color:#666;margin:0 0 8px} #posDoc .pdmute{color:#888} #posDoc ul{margin:4px 0;padding-left:20px}
     #posDoc .pdbtns{max-width:720px;margin:0 auto 12px;display:flex;gap:8px;justify-content:flex-end}
+    #posDoc h3{font-size:15px;margin:14px 0 4px} #posDoc table{border-collapse:collapse;margin:8px 0;font-size:14px} #posDoc th,#posDoc td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
+    #posDoc .pdnote{background:#fff8e6;border-left:3px solid #e8a317;padding:4px 12px;margin:10px 0} #posDoc .pdsign{margin-top:24px;border-top:2px solid #1d2633;padding-top:6px}
+    #posDoc .pdchk{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-weight:600} #posDoc .pdchk input{width:20px;height:20px;margin-top:2px}
+    #posDoc .pdname{display:flex;flex-direction:column;gap:4px;max-width:360px;font-size:13px;color:#555} #posDoc .pdname input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid #bbb;border-radius:8px}
     @media print{ body.pdopen > *:not(#posDoc){display:none!important} #posDoc{position:static;padding:0} #posDoc .pdbtns{display:none} }`;
   document.head.appendChild(pdCss);
   document.addEventListener('click', e => {
@@ -430,6 +440,109 @@
     if (e.target.id === 'pdClose'){ const d = $('posDoc'); if (d) d.hidden = true; document.body.classList.remove('pdopen'); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('pdopen')){ $('posDoc').hidden = true; document.body.classList.remove('pdopen'); } });
+
+  // ---------------------------------------------------------------- signing the handbook and How We Work Together
+  // Each person signs in the app (name + time stamp, in their own progress doc). That pings Jessie with a task;
+  // her countersignature (time-stamped) goes in signoffs/<their email>. A new version of a document needs a new signature.
+  const POLKEYS = ['handbook', 'howwework'];
+  const stamp = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}); };
+  function polState(key, em){
+    const P = POL[key] || {}, sg = ((prog(em).signed) || {})[key], cs = ((SIGNOFF[em] || {})[key]);
+    const signed = !!(sg && sg.v === P.version), counter = signed && cs && cs.v === P.version ? cs : null;
+    return {signed, sg, counter, old: !!(sg && sg.v !== P.version)};
+  }
+  function polRow(key, p, em){
+    const P = POL[key], st = em ? polState(key, em) : {};
+    const chip = !em ? '' : st.counter ? '<span class="pill good">Signed + countersigned</span>' : st.signed ? '<span class="pill warn">Signed, waiting for Jessie</span>' : st.old ? '<span class="pill bad">New version: sign again</span>' : '<span class="pill bad">Not signed yet</span>';
+    return `<div class="hrrow"><div class="tx"><b>${esc(P.title)}</b><div class="note">Version ${esc(P.version)} &middot; signed in the app ${chip}</div></div>
+      <button class="link open" type="button" data-pol="${key}|${esc(p)}">Open</button></div>`;
+  }
+  function mdHtml(md){
+    const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+    const out = []; let list = null, quote = [], table = null;
+    const flush = () => { if (list){ out.push(`<${list.t}>${list.items.map(i => `<li>${inl(i)}</li>`).join('')}</${list.t}>`); list = null; }
+      if (quote.length){ out.push(`<div class="pdnote">${quote.map(q => q ? `<p>${inl(q)}</p>` : '').join('')}</div>`); quote = []; }
+      if (table){ const [hd, ...rows] = table.filter(r => !/^\s*\|?\s*-{3}/.test(r)); const cells = r => r.replace(/^\s*\||\|\s*$/g, '').split('|').map(c => c.trim());
+        out.push(`<table><tr>${cells(hd).map(c => `<th>${inl(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${cells(r).map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</table>`); table = null; } };
+    md.split('\n').forEach(line => { const l = line.trimEnd();
+      if (/^\|/.test(l)){ if (!table){ flush(); table = []; } table.push(l); return; } else if (table) flush();
+      if (/^>/.test(l)){ if (list) flush(); quote.push(l.replace(/^>\s?/, '')); return; } else if (quote.length) flush();
+      let m;
+      if ((m = l.match(/^(#{1,3})\s+(.*)$/))){ flush(); const n = m[1].length; out.push(`<h${n}>${inl(m[2])}</h${n}>`); return; }
+      if ((m = l.match(/^\s*-\s+(.*)$/))){ if (!list || list.t !== 'ul'){ flush(); list = {t: 'ul', items: []}; } list.items.push(m[1]); return; }
+      if ((m = l.match(/^\s*\d+\.\s+(.*)$/))){ if (!list || list.t !== 'ol'){ flush(); list = {t: 'ol', items: []}; } list.items.push(m[1]); return; }
+      if (!l.trim()){ flush(); return; }
+      flush(); out.push(`<p>${inl(l)}</p>`); });
+    flush(); return out.join('');
+  }
+  let polOpen = null;   // {key, p, em}
+  function openPolicy(key, p){
+    const P = POL[key]; if (!P) return;
+    const em = (p === myPerson) ? ME_ID : emailFor(p), own = !!em && em === ME_ID;
+    polOpen = {key, p, em};
+    const st = em ? polState(key, em) : {};
+    let foot = '';
+    if (st.signed){
+      foot = `<p><b>Signed by ${esc(st.sg.name || p)}</b> on ${esc(stamp(st.sg.at))}.</p>`
+        + (st.counter ? `<p><b>Countersigned by ${esc(st.counter.byName || 'Jessie')}</b> for Supersun Electric on ${esc(stamp(st.counter.at))}.</p>`
+          : EDIT && !own ? `<p><button class="act" type="button" id="polCounter">Countersign as ${esc(myPerson)}</button></p>` : '<p class="pdmute">Waiting for Jessie to countersign.</p>');
+    } else if (own){
+      foot = `${st.old ? '<p class="pdmute">This document has changed since you last signed it. Please read it and sign the new version.</p>' : ''}
+        <label class="pdchk"><input type="checkbox" id="polAgree"> I have read this document in full and agree to it.</label>
+        <label class="pdname">Type your full name<input type="text" id="polName" autocomplete="name" value="${esc(myPerson)}"></label>
+        <p><button class="act" type="button" id="polSign">Sign</button> <span class="pdmute" id="polSt"></span></p>`;
+    } else foot = `<p class="pdmute">${esc(p)} hasn't signed this version yet.</p>`;
+    let d = $('posDoc'); if (!d){ d = document.createElement('div'); d.id = 'posDoc'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d); }
+    d.innerHTML = `<div class="pdbtns"><button class="act" type="button" id="pdPrint">Print / save as PDF</button><button class="ghost" type="button" id="pdClose">Close</button></div>
+      <article><p class="pdco">Supersun Electric</p><p class="pdsub">Version ${esc(P.version)}${p ? ' &middot; ' + esc(p) : ''}</p>${mdHtml(P.md || '')}<div class="pdsign"><h2>Signatures</h2>${foot}</div></article>`;
+    d.hidden = false; document.body.classList.add('pdopen'); d.scrollTop = 0;
+  }
+  async function signPolicy(){
+    const o = polOpen; if (!o) return; const P = POL[o.key], st = $('polSt');
+    if (!$('polAgree').checked){ st.textContent = 'Tick the box to confirm you read it.'; return; }
+    const name = $('polName').value.trim(); if (name.length < 3){ st.textContent = 'Type your full name.'; return; }
+    $('polSign').disabled = true; st.textContent = 'Signing\u2026';
+    const at = new Date().toISOString();
+    try {
+      await saveProg({signed: {...(prog(ME_ID).signed || {}), [o.key]: {v: P.version, at, name}}});
+      const jEm = emailFor('Jessie');
+      if (ME_ID === jEm){   // Jessie signing her own copy: her signature is the company's too
+        await DB.collection('signoffs').doc(ME_ID).set({...(SIGNOFF[ME_ID] || {}), [o.key]: {v: P.version, at, by: ME_ID, byName: myPerson}});
+      } else {
+        const today = ymd(today0()), mon = ymd(today0() - ((new Date(today0()).getUTCDay() + 6) % 7) * DAY);
+        await DB.collection('tasks').add({goal: '', text: `Countersign ${myPerson}'s ${P.title}`, owner: 'Jessie', toEmail: jEm, due: today, week: mon,
+          note: `${myPerson} signed it ${stamp(at)}. Countersign from the "Waiting for your signature" box on your Today.`, done: false,
+          assigned: today, created: at, by: ME_ID, byName: myPerson, sig: {key: o.key, email: ME_ID}});
+      }
+      openPolicy(o.key, o.p);
+    } catch(err){ $('polSign').disabled = false; st.textContent = 'That did not save. Try again.'; }
+  }
+  async function counterPolicy(){
+    const o = polOpen; if (!o || !EDIT) return; const P = POL[o.key], b = $('polCounter');
+    b.disabled = true; b.textContent = 'Countersigning\u2026';
+    const at = new Date().toISOString();
+    try {
+      await DB.collection('signoffs').doc(o.em).set({...(SIGNOFF[o.em] || {}), [o.key]: {v: P.version, at, by: ME_ID, byName: myPerson}});
+      SIGNOFF[o.em] = {...(SIGNOFF[o.em] || {}), [o.key]: {v: P.version, at, by: ME_ID, byName: myPerson}};
+      for (const t of TASKS.filter(t => t.sig && t.sig.key === o.key && t.sig.email === o.em && !t.done)) await DB.collection('tasks').doc(t.id).update({done: true}).catch(() => {});
+      openPolicy(o.key, o.p); renderMe();
+    } catch(err){ b.disabled = false; b.textContent = 'That did not save. Try again.'; }
+  }
+  // Leaders: who signed and is waiting for a countersignature.
+  function waitingHtml(){
+    if (!EDIT) return '';
+    const rows = [];
+    Object.keys(PROG).forEach(em => POLKEYS.forEach(k => { if (!POL[k] || em === ME_ID) return; const st = polState(k, em);
+      if (st.signed && !st.counter) rows.push({em, k, who: nameOf(em) || em, at: st.sg.at}); }));
+    if (!rows.length) return '';
+    return `<div class="wk newfor"><h3>Waiting for your signature</h3>${rows.map(r => `<div class="prow"><div class="tx"><b>${esc(r.who)}: ${esc(POL[r.k].title)}</b><div class="note">Signed ${esc(stamp(r.at))}</div></div>
+      <button class="act" type="button" data-pol="${r.k}|${esc(r.who)}">Open + countersign</button></div>`).join('')}</div>`;
+  }
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-pol]'); if (o){ const [k, p] = o.dataset.pol.split('|'); openPolicy(k, p); return; }
+    if (e.target.id === 'polSign'){ signPolicy(); return; }
+    if (e.target.id === 'polCounter'){ counterPolicy(); return; }
+  });
 
   // ---------------------------------------------------------------- saving
   async function saveProg(patch){
