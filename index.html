@@ -1159,11 +1159,12 @@ function compute(over, act){
   W.forEach((w,j) => { if (closed(j)) EARLY_KEYS.forEach(k => { if (k!=='c5210' && k!=='e6107') row(k)[j] = av(j,k); }); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
   // New Business Development Rep pay per result (estimate): $500 per closed job + $2,000 per construction project.
-  // Closed jobs come from the appointment targets x a 65% close rate: months 1-3 learning, 4-6: 3 a month, 7-9: 7, 10+: 12.
+  // Closed jobs come from the appointment targets x a 65% close rate: months 1-3 shadowing (only self-generated jobs pay, not
+  // estimated here), 4-6: 8 a month (break-even), 7-9: 10, 10+: 12.
   // About 2 construction projects in year one, each paid half at the first draw and half at final payment.
   // Each month's pay goes out mid-month (the week with the 15th) for the month before.
   const bdP = P.find(x => /business development/i.test(x.name || '')), bdStart = bdP && bdP.on && bdP.start ? bdP.start : 0;
-  const bdAppts = k => k <= 3 ? 0 : k <= 6 ? 3 : k <= 9 ? 7 : 12;
+  const bdAppts = k => k <= 3 ? 0 : k <= 6 ? 8 : k <= 9 ? 10 : 12;
   const bdPay = k => k < 1 ? 0 : bdAppts(k) * 0.65 * num(I.bd_job ?? 500) + ([8, 10, 11, 13].includes(k) ? num(I.bd_gc ?? 2000) / 2 : 0);
   const day15 = w => { for (let t = w.ws; t <= w.we; t += DAY) if (new Date(t).getUTCDate() === 15) return t; return 0; };
   W.forEach((w,j) => {
