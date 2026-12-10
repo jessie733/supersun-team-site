@@ -332,7 +332,7 @@
         <div class="k" style="margin-top:8px">How we measure it</div>${li(x.kpis)}
         <div class="k" style="margin-top:8px">Pay range</div><p style="margin:4px 0 8px">${x.payRange ? '<b>' + esc(x.payRange) + '</b>' : '<span class="note">Coming soon</span>'}</p>
         <div class="k">Expectations &amp; agreement</div>${ag.length ? ag.map(t => `<p style="margin:4px 0 0">${esc(t)}</p>`).join('') : '<p class="note" style="margin:4px 0 0">To be written.</p>'}
-        ${ag.length ? `<p style="margin:10px 0 0">${when ? `<span class="pill good">\u2713 Agreed ${esc(md(D(when.slice(0,10))))}</span>` : own ? `<button class="act" type="button" data-agree="${esc(x.id)}">I've read this and agree</button>` : '<span class="pill warn">Not signed off yet</span>'}</p>` : ''}</div>`;
+        ${POL['pa_' + x.id] ? `<div class="k" style="margin-top:10px">Full position agreement</div>${polRow('pa_' + x.id, p, em)}` : ag.length ? `<p style="margin:10px 0 0">${when ? `<span class="pill good">\u2713 Agreed ${esc(md(D(when.slice(0,10))))}</span>` : own ? `<button class="act" type="button" data-agree="${esc(x.id)}">I've read this and agree</button>` : '<span class="pill warn">Not signed off yet</span>'}</p>` : ''}</div>`;
       (NEXT[x.id] || []).map(seatById).filter(Boolean).forEach(n => {
         const road = n.roadmap || [];
         h += `<div class="wk"><h3>${own ? 'My next step' : 'Next step'}: ${esc(n.title)}${n.roadmapDraft ? ' <span class="pill warn">Draft, not final</span>' : ''}</h3>`
@@ -386,7 +386,7 @@
     const group = list => KINDS.filter(k => list.some(d => (d.kind||'Other')===k)).map(k => list.filter(d => (d.kind||'Other')===k).map(row).join('')).join('');
     // The seat's job description and position agreement, listed as documents. Built from the seat, so always current.
     const sdocs = seatsOf(p).flatMap(x => [['jd', 'Job description', x], ['pa', 'Position agreement', x]]);
-    const srow = ([w, k, x]) => `<div class="hrrow"><div class="tx"><b>${esc(k)}: ${esc(x.title)}</b><div class="note">${esc(k)} &middot; kept current from the org chart</div></div>
+    const srow = ([w, k, x]) => w === 'pa' && POL['pa_' + x.id] ? polRow('pa_' + x.id, p, em) : `<div class="hrrow"><div class="tx"><b>${esc(k)}: ${esc(x.title)}</b><div class="note">${esc(k)} &middot; kept current from the org chart</div></div>
         <button class="link open" type="button" data-posdoc="${esc(x.id)}|${w}|${esc(p)}">Open</button></div>`;
     let h = positionHtml(p, locked, em);
     h += `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
@@ -496,7 +496,7 @@
     } else foot = `<p class="pdmute">${esc(p)} hasn't signed this version yet.</p>`;
     let d = $('posDoc'); if (!d){ d = document.createElement('div'); d.id = 'posDoc'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d); }
     d.innerHTML = `<div class="pdbtns"><button class="act" type="button" id="pdPrint">Print / save as PDF</button><button class="ghost" type="button" id="pdClose">Close</button></div>
-      <article><p class="pdco">Supersun Electric</p><p class="pdsub">Version ${esc(P.version)}${p ? ' &middot; ' + esc(p) : ''}</p>${mdHtml(P.md || '')}<div class="pdsign"><h2>Signatures</h2>${foot}</div></article>`;
+      <article><p class="pdco">Supersun Electric</p><p class="pdsub">Version ${esc(P.version)}${p ? ' &middot; ' + esc(p) : ''}</p>${mdHtml((P.md || '').replace(/\{\{start\}\}/g, window.ssOnbStart ? new Date(window.ssOnbStart + 'T12:00:00').toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'}) : 'as set in your offer'))}<div class="pdsign"><h2>Signatures</h2>${foot}</div></article>`;
     d.hidden = false; document.body.classList.add('pdopen'); d.scrollTop = 0;
   }
   async function signPolicy(){
@@ -534,7 +534,7 @@
   function waitingHtml(){
     if (!EDIT) return '';
     const rows = [];
-    Object.keys(PROG).forEach(em => POLKEYS.forEach(k => { if (!POL[k] || em === ME_ID) return; const st = polState(k, em);
+    Object.keys(PROG).forEach(em => Object.keys(POL).forEach(k => { if (em === ME_ID) return; const st = polState(k, em);
       if (st.signed && !st.counter) rows.push({em, k, who: nameOf(em) || em, at: st.sg.at}); }));
     if (!rows.length) return '';
     return `<div class="wk newfor"><h3>Waiting for your signature</h3>${rows.map(r => `<div class="prow"><div class="tx"><b>${esc(r.who)}: ${esc(POL[r.k].title)}</b><div class="note">Signed ${esc(stamp(r.at))}</div></div>
