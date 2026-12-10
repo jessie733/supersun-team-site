@@ -309,7 +309,8 @@
 
   // ---------------------------------------------------------------- HR files
   // ---------------------------------------------------------------- position agreement + training roadmap (Me tab)
-  const seatsOf = p => (typeof SEATS !== 'undefined' ? SEATS : []).filter(s => s.y27 && s.y27.exists && (s.y27.holders || []).some(h => h.name === p));
+  // A person's seats: where they're listed as the holder, or (for a position like "New Business Development Rep") the seat it names.
+  const seatsOf = p => (typeof SEATS !== 'undefined' ? SEATS : []).filter(s => s.y27 && s.y27.exists && ((s.y27.holders || []).some(h => h.name === p) || (p && String(s.title || '').toLowerCase().startsWith(String(p).toLowerCase()))));
   const seatById = id => (typeof SEATS !== 'undefined' ? SEATS : []).find(s => s.id === id);
   const roadGoal = (p, sid, ci) => allGoals().find(g => g.owner === p && g.road && g.road.seat === sid && +g.road.chunk === ci);
   let roadStart = {}, roadMsg = '';
@@ -321,7 +322,7 @@
     let h = '';
     mine.forEach(x => {
       const ag = x.agreement || [], when = ack[x.id];
-      h += `<div class="wk"><h3>${own ? 'My position' : esc(p) + "'s position"}: ${esc(x.title)}</h3>
+      h += `<div class="wk"><h3>${own ? 'My job description & position agreement' : esc(p) + "'s job description & position agreement"}: ${esc(x.title)}</h3>
         <div class="k">Purpose</div><p style="margin:4px 0 8px">${esc(x.purpose || '') || '<span class="note">To be written.</span>'}</p>
         <div class="k">What this seat owns</div>${li(x.resp)}
         <div class="k" style="margin-top:8px">How we measure it</div>${li(x.kpis)}

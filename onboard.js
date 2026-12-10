@@ -168,8 +168,24 @@
       Object.values(have).forEach(t => { if (!t.done && !isDone(t)) jobs.push(() => DB.collection('tasks').doc(t.id).delete()); });   // items taken out of the plan
       for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(j => j().catch(() => {})));
       window.ssOnbStart = s0 ? ymd(s0) : null;
+      await DB.doc('settings/onboard_bd').set({start: window.ssOnbStart, at: new Date().toISOString()}).catch(() => {});
     } finally { busy = false; if (again !== null){ const a = again; again = null; sync(a); } }
   }
   window.ssOnbSync = sync;
+
+  // Follow the shared cash plan: whenever its New Business Development Rep start date differs from the date the
+  // onboarding plan was last built on, re-date it. This runs for leaders on any device, so a change made anywhere sticks.
+  (async () => {
+    for (let i = 0; i < 60 && (typeof EDIT === 'undefined' || !DB || !window.__tasksLoaded); i++) await new Promise(r => setTimeout(r, 500));
+    if (typeof EDIT === 'undefined' || !EDIT || !DB) return;
+    let built;
+    try { const b = await DB.doc('settings/onboard_bd').get(); built = b.exists ? (b.data().start || null) : undefined; } catch(e){ return; }
+    const follow = snap => { if (!snap.exists) return;
+      let people; try { people = JSON.parse(snap.data().json).people || []; } catch(e){ return; }
+      const bd = people.find(p => /business development/i.test(p.name || '')); if (!bd) return;
+      const want = bd.start ? ymd(monday(D(bd.start))) : null;
+      if (want !== built && want !== (window.ssOnbStart === undefined ? undefined : window.ssOnbStart)){ built = want; sync(want); } };
+    DB.doc('exec/plan').onSnapshot(follow, () => {});
+  })();
   window.ssOnbCount = T.length;
 })();

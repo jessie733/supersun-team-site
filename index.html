@@ -376,7 +376,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div class="gtools">
     <div class="seg" role="group" aria-label="Zoom" id="zoom"></div>
     <label class="note" for="ownerF">Show goals for</label><select id="ownerF"></select>
-    <span id="adminTools" hidden><button class="act" type="button" id="addGoal">+ Add goal</button> <button class="ghost" type="button" id="managePos">People &amp; positions</button></span>
+    <span id="adminTools" hidden><button class="act" type="button" id="addGoal">+ Add goal</button> <button class="ghost" type="button" id="managePos">People &amp; positions</button> <button class="link" type="button" id="archTog" hidden>Show archived goals</button></span>
   </div>
   <div class="chips" id="areaF"></div>
   <div class="legend"><span><i></i>Bar = planned dates, darker part = progress</span></div>
@@ -538,6 +538,12 @@ async function saveScore(){
 }
 
 // ------------------------------------------------------------- gantt
+// Archived goals stay saved but drop out of plans, the Goals chart and everyone's views. Leaders can show them to edit or restore.
+let RAWG = [], RAWLG = [], showArch = false;
+function applyArch(){ GOALS = RAWG.filter(g => showArch || !g.archived); LGOALS = RAWLG.filter(g => showArch || !g.archived);
+  const n = RAWG.concat(RAWLG).filter(g => g.archived).length, b = document.getElementById('archTog');
+  if (b){ b.hidden = !n && !showArch; b.textContent = showArch ? 'Hide archived goals' : `Show archived goals (${n})`; }
+  renderGantt(); if (typeof renderMe === 'function' && V.view === 'me') renderMe(); }
 const allGoals = () => GOALS.map(g => ({...g, _c:'goals'})).concat(LGOALS.map(g => ({...g, _c:'lgoals', lead:true})));
 const allTasks = () => TASKS.map(t => ({...t, _c:'tasks'})).concat(LTASKS.map(t => ({...t, _c:'ltasks'})));
 const gS = g => g.start ? D(g.start) : null, gE = g => g.end ? D(g.end) : gS(g);
@@ -637,6 +643,7 @@ function renderEditor(){
     <label class="wide">Resources (one per line)<textarea id="edRes" rows="2">${esc(((g.details||{}).res||[]).join('\n'))}</textarea></label>
     <label class="row"><input type="checkbox" id="edTop" ${g.top?'checked':''}> Top goal for 2027</label>
     <label class="row"><input type="checkbox" id="edLead" ${lead?'checked':''}> Leadership only (hidden from the team)</label>
+    <label class="row"><input type="checkbox" id="edArch" ${g.archived?'checked':''}> Archived (kept, but hidden from plans and the Goals chart)</label>
     <div class="btns"><button class="act" type="button" id="edSave">${editing.key?'Save':'Add goal'}</button><button class="ghost" type="button" id="edCancel">Cancel</button>
       ${editing.key ? `<button class="danger" type="button" id="edDel">${confirmDel?'Click again to delete for good':'Delete goal'}</button>` : ''}</div></div>`;
 }
@@ -645,7 +652,7 @@ async function saveEditor(){
   const body = { text: $('edText').value.trim() || 'Untitled goal', area: $('edArea').value, owner: $('edOwner').value, start: $('edStart').value || null,
                  end: $('edEnd').value || $('edStart').value || null, status: $('edStatus').value, top: $('edTop').checked,
                  progress: $('edProg').value==='' ? null : Math.max(0, Math.min(100, +$('edProg').value)), kpi: $('edKpi').value || null,
-                 details: { why: $('edWhy').value.trim(), steps: lns('edSteps'), done: lns('edDone'), res: lns('edRes') } };
+                 details: { why: $('edWhy').value.trim(), steps: lns('edSteps'), done: lns('edDone'), res: lns('edRes') }, archived: $('edArch').checked };
   const toC = $('edLead').checked ? 'lgoals' : 'goals';
   try {
     if (!editing.key){ body.n = 1000 + GOALS.length + LGOALS.length; await DB.collection(toC).add(body); }
@@ -925,6 +932,7 @@ $('meSel').addEventListener('change', e => { V.me = e.target.value; saveV(); ren
 $('zoom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.zoom = +b.dataset.z; addTaskFor = null; saveV(); renderGantt(); });
 $('ownerF').addEventListener('change', e => { V.ownerF = e.target.value; saveV(); renderGantt(); });
 $('areaF').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.areas[b.dataset.a] = V.areas[b.dataset.a]===false; saveV(); renderGantt(); });
+$('archTog').onclick = () => { showArch = !showArch; applyArch(); };
 $('addGoal').onclick = () => { editing = {text:'', area:'Team', owner: V.ownerF || 'Jessie', start: V.zoom ? ymd(Date.UTC(2027,(V.zoom-1)*3,1)) : '2027-01-04', end: V.zoom ? ymd(Date.UTC(2027,V.zoom*3,0)) : '2027-03-31', status:'Not started'}; confirmDel = false; renderEditor(); $('edText').focus(); };
 $('managePos').onclick = () => { editing = null;
   $('editor').innerHTML = `<div class="editor"><label class="wide">People and positions you can assign (one per line)<textarea id="posList" rows="8">${esc(POS.join('\n'))}</textarea></label><div class="btns"><button class="act" type="button" id="posSave">Save list</button><button class="ghost" type="button" id="posCancel">Cancel</button></div></div>`; };
@@ -981,10 +989,10 @@ async function init(){
   DB.collection('progress').onSnapshot(s => { PROG = {}; s.docs.forEach(d => { PROG[d.id] = d.data(); }); renderMe(); renderGantt(); }, () => {});
   const timer = setTimeout(() => { if (mode==='loading'){ $('gStatus').textContent = "Can't reach the goals yet. Check your connection."; } }, 10000);
   const done = () => { clearTimeout(timer); mode = 'ready'; };
-  DB.collection('goals').onSnapshot(s => { done(); GOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => { done(); $('gStatus').textContent = 'The goals could not be loaded.'; renderGantt(); });
+  DB.collection('goals').onSnapshot(s => { done(); RAWG = s.docs.map(d => ({id:d.id, ...d.data()})); applyArch(); }, () => { done(); $('gStatus').textContent = 'The goals could not be loaded.'; renderGantt(); });
   DB.collection('tasks').onSnapshot(s => { TASKS = s.docs.map(d => ({id:d.id, ...d.data()})); window.__tasksLoaded = true; renderGantt(); }, () => {});
   if (SEE){
-    DB.collection('lgoals').onSnapshot(s => { LGOALS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
+    DB.collection('lgoals').onSnapshot(s => { RAWLG = s.docs.map(d => ({id:d.id, ...d.data()})); applyArch(); }, () => {});
     DB.collection('ltasks').onSnapshot(s => { LTASKS = s.docs.map(d => ({id:d.id, ...d.data()})); renderGantt(); }, () => {});
   }
   DB.doc('settings/team').onSnapshot(s => { POS = (s.exists && Array.isArray(s.data().positions)) ? s.data().positions.slice() : []; renderGantt(); }, () => {});
@@ -1063,10 +1071,10 @@ function freshState(){
            period: 'W', steps: 3, profitGoal: BASE.goals.prof_lo, zoom: 0, areas: {}, ownerF: '' };
 }
 function load(){ try { const s = JSON.parse(localStorage.getItem('ss27') || 'null'); if (s && s.v===5) return s.state; } catch(e){} return null; }
-let shareT = 0, shared = '';
+let shareT = 0, shared = '', planSynced = false;
 function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S})); } catch(e){}
   // Leaders: keep a copy of the plan settings (price increases, hires, what-ifs) where the coach's view reads them.
-  if (typeof EDIT !== 'undefined' && EDIT && !window.ssCoach){ clearTimeout(shareT); shareT = setTimeout(() => { const j = JSON.stringify(S);
+  if (typeof EDIT !== 'undefined' && EDIT && !window.ssCoach && planSynced){ clearTimeout(shareT); shareT = setTimeout(() => { const j = JSON.stringify(S);
     if (j===shared || !DB) return; shared = j; DB.doc('exec/plan').set({json: j, at: new Date().toISOString()}).catch(() => { shared = ''; }); }, 2000); } }
 S = load() || freshState();
 // Dec 2026: the BD seat is final as the New Business Development Representative, $50K base (per-job pay is estimated in 6107).
@@ -1485,8 +1493,10 @@ async function initDb(){
         ACT = n; if (!typing) renderAll(); },
       () => { clearTimeout(t); actMode = 'local'; renderAll(); });
     DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT) renderYoY(); }, () => {});
-    if (window.ssCoach) DB.doc('exec/plan').get().then(s => { if (!s.exists) return;
-      try { const st = JSON.parse(s.data().json); S = Object.assign(st, {cv: S.cv, period: S.period}); renderWhatIf(); renderAll(); } catch(e){} }).catch(() => {});
+    // Everyone works from the latest shared plan (Jessie's and Gabe's changes, on any device). A leader shares changes only after loading it.
+    DB.doc('exec/plan').get().then(s => { if (!s.exists){ planSynced = true; return; }
+      try { const st = JSON.parse(s.data().json); shared = s.data().json; S = Object.assign(st, {cv: S.cv, period: S.period, zoom: S.zoom, areas: S.areas, ownerF: S.ownerF});
+        planSynced = true; renderWhatIf(); renderAll(); } catch(e){ planSynced = true; } }).catch(() => { planSynced = true; });
     DB.collection('projects').onSnapshot(snap => { projMode = 'db'; PROJECTS = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b)=>(a.n||0)-(b.n||0)); renderAll(); },
       () => { projMode = 'local'; renderAll(); });
   }
