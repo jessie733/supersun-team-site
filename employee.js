@@ -379,9 +379,13 @@
         ${u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener">Open</a>` : '<span class="note">No link yet</span>'}
         ${EDIT ? `<button class="link" type="button" data-hrdel="${esc(d.id)}">Remove</button>` : ''}</div>`; };
     const group = list => KINDS.filter(k => list.some(d => (d.kind||'Other')===k)).map(k => list.filter(d => (d.kind||'Other')===k).map(row).join('')).join('');
+    // The seat's job description and position agreement, listed as documents. Built from the seat, so always current.
+    const sdocs = seatsOf(p).flatMap(x => [['jd', 'Job description', x], ['pa', 'Position agreement', x]]);
+    const srow = ([w, k, x]) => `<div class="hrrow"><div class="tx"><b>${esc(k)}: ${esc(x.title)}</b><div class="note">${esc(k)} &middot; kept current from the org chart</div></div>
+        <button class="link open" type="button" data-posdoc="${esc(x.id)}|${w}|${esc(p)}">Open</button></div>`;
     let h = positionHtml(p, locked, em);
     h += `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
-    h += `<div class="wk hrsec"><h3>${locked ? 'My documents' : esc(p) + "'s documents"}</h3>${mine.length ? group(mine) : `<div class="note">${em ? 'Nothing here yet.' : esc(p) + " isn't on the team list yet."}</div>`}</div>`;
+    h += `<div class="wk hrsec"><h3>${locked ? 'My documents' : esc(p) + "'s documents"}</h3>${sdocs.map(srow).join('')}${mine.length ? group(mine) : sdocs.length ? '' : `<div class="note">${em ? 'Nothing here yet.' : esc(p) + " isn't on the team list yet."}</div>`}</div>`;
     h += `<div class="wk hrsec"><h3>Company documents (everyone)</h3>${company.length ? group(company) : '<div class="note">Nothing here yet.</div>'}</div>`;
     if (EDIT) h += `<div class="editor" style="margin-top:12px"><div class="wide" style="grid-column:1/-1"><h3 style="margin:0">Add a document</h3><span class="note">Paste a Google Drive link. In Drive, share the file with the person's email too, or they won't be able to open it.</span></div>
       <label>Title<input type="text" id="hrTitle" value="${esc(hrDraft.title)}" placeholder="Position agreement"></label>
@@ -391,6 +395,41 @@
       <div class="btns"><button class="act" type="button" id="hrAdd">Add document</button></div></div><p class="status" id="hrSt"></p>`;
     return h;
   }
+
+  // A clean, printable page for a seat's job description or position agreement (Print / save as PDF).
+  function openPosDoc(sid, which, p){
+    const x = seatById(sid); if (!x) return;
+    const li = a => (a && a.length) ? `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="pdmute">To be written.</p>';
+    const em = emailFor(p), when = em ? ((prog(em).ack || {})[sid]) : null;
+    const reports = (seatById((x.y27 || {}).parent) || {}).title || '';
+    let body = `<p class="pdco">Supersun Electrical Services</p><h1>${esc(x.title)}</h1><p class="pdsub">${which === 'jd' ? 'Job description' : 'Position agreement'}${p && p !== x.title ? ' &middot; ' + esc(p) : ''}</p>
+      <h2>Purpose</h2><p>${esc(x.purpose || '') || '<span class="pdmute">To be written.</span>'}</p>`;
+    if (which === 'jd'){
+      body += `<h2>What this seat owns</h2>${li(x.resp)}<h2>How we measure it</h2>${li(x.kpis)}
+        <h2>Pay range</h2><p>${x.payRange ? esc(x.payRange) : '<span class="pdmute">Coming soon</span>'}</p>
+        ${reports || x.dotted ? `<h2>Reports to</h2><p>${esc(reports)}${x.dotted ? '<br>' + esc(x.dotted) : ''}</p>` : ''}`;
+    } else {
+      body += `<h2>Expectations &amp; agreement</h2>${(x.agreement || []).length ? x.agreement.map(t => `<p>${esc(t)}</p>`).join('') : '<p class="pdmute">To be written.</p>'}
+        <h2>Pay range</h2><p>${x.payRange ? esc(x.payRange) : '<span class="pdmute">Coming soon</span>'}</p>
+        <h2>Sign-off</h2><p>${when ? 'Agreed in the Supersun Team app on ' + esc(new Date(when).toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'})) + '.' : 'Not signed off yet. Sign off under Me \u2192 Position & files.'}</p>`;
+    }
+    let d = $('posDoc'); if (!d){ d = document.createElement('div'); d.id = 'posDoc'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d); }
+    d.innerHTML = `<div class="pdbtns"><button class="act" type="button" id="pdPrint">Print / save as PDF</button><button class="ghost" type="button" id="pdClose">Close</button></div><article>${body}</article>`;
+    d.hidden = false; document.body.classList.add('pdopen'); $('pdClose').focus();
+  }
+  const pdCss = document.createElement('style');
+  pdCss.textContent = `#posDoc{position:fixed;inset:0;z-index:100;background:#fff;color:#1d2633;overflow:auto;padding:20px}
+    #posDoc article{max-width:720px;margin:0 auto;font-size:15px;line-height:1.5} #posDoc h1{font-size:26px;margin:4px 0 2px} #posDoc h2{font-size:16px;margin:20px 0 4px;border-bottom:1px solid #ddd;padding-bottom:3px}
+    #posDoc .pdco{font-weight:700;color:#b07d10;margin:0} #posDoc .pdsub{color:#666;margin:0 0 8px} #posDoc .pdmute{color:#888} #posDoc ul{margin:4px 0;padding-left:20px}
+    #posDoc .pdbtns{max-width:720px;margin:0 auto 12px;display:flex;gap:8px;justify-content:flex-end}
+    @media print{ body.pdopen > *:not(#posDoc){display:none!important} #posDoc{position:static;padding:0} #posDoc .pdbtns{display:none} }`;
+  document.head.appendChild(pdCss);
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-posdoc]'); if (o){ const [sid, w, p] = o.dataset.posdoc.split('|'); openPosDoc(sid, w, p); return; }
+    if (e.target.id === 'pdPrint'){ window.print(); return; }
+    if (e.target.id === 'pdClose'){ const d = $('posDoc'); if (d) d.hidden = true; document.body.classList.remove('pdopen'); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('pdopen')){ $('posDoc').hidden = true; document.body.classList.remove('pdopen'); } });
 
   // ---------------------------------------------------------------- saving
   async function saveProg(patch){
