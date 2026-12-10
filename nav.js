@@ -232,7 +232,7 @@
   // Phones keep the app open in the background for days. When it comes back to the front, check whether
   // a newer version was published and, if so, reload (unless the person is in the middle of typing).
   (() => {
-    const FILES = ['index.html', 'shim.js', 'employee.js', 'chat.js', 'nav.js', 'push.js'];
+    const FILES = ['index.html', 'shim.js', 'employee.js', 'onboard.js', 'chat.js', 'nav.js', 'push.js'];
     const stamp = () => Promise.all(FILES.map(f => fetch(f, {method: 'HEAD', cache: 'no-cache'})
       .then(r => r.headers.get('etag') || r.headers.get('last-modified') || '').catch(() => ''))).then(a => a.every(Boolean) ? a.join('|') : '');
     let first = '', hiddenAt = 0;

@@ -740,8 +740,8 @@ function sumBar(ts){ const d = ts.filter(isDone).length, n = ts.length, pc = n ?
 function taskRow(t, canTick){ const due = tDue(t), dn = isDone(t), late = !dn && due < today0();
   const g = allGoals().find(x => x.id===t.goal);
   return `<div class="prow${dn?' isdone':''}">${canTick ? `<input type="checkbox" data-pdone="${esc(tKey(t))}" ${dn?'checked':''} aria-label="Done: ${esc(t.text)}">` : `<span aria-hidden="true">${dn?'&#10003;':'&#9675;'}</span>`}
-    <div class="tx"><b>${esc(t.text)}</b>${g?`<div class="note">Goal: ${esc(g.text)}</div>`:''}${t.note?`<div class="note">${esc(t.note)}</div>`:''}</div>
-    <span class="due${late?' late':''}">${late?'Overdue &middot; ':''}${t.due?'Due ':'Wk of '}${md(due)}</span>${EDIT?`<button class="link" type="button" data-pdel="${esc(tKey(t))}" aria-label="Remove task">Remove</button>`:''}</div>`; }
+    <div class="tx"><b>${esc(t.text)}</b>${t.onbDay ? '' : `${g?`<div class="note">Goal: ${esc(g.text)}</div>`:''}${t.note?`<div class="note">${esc(t.note)}</div>`:''}`}</div>
+    ${t.onbDay && !late ? '' : `<span class="due${late?' late':''}">${late?'Overdue &middot; ':''}${t.due?'Due ':'Wk of '}${md(due)}</span>`}${EDIT && !t.onb?`<button class="link" type="button" data-pdel="${esc(tKey(t))}" aria-label="Remove task">Remove</button>`:''}</div>`; }
 function renderPlan(p, locked){
   const q = planQ(), ts = pTasks(p, q), gs = pGoals(p, q), canTick = EDIT || (locked && p===myPerson);
   let h = `<div class="planhd"><h2>${esc(p)}'s 90-day plan</h2>${qSeg(q)}${sumBar(ts)}</div>`;
