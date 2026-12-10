@@ -539,13 +539,14 @@ async function saveScore(){
 
 // ------------------------------------------------------------- gantt
 // Archived goals stay saved but drop out of plans, the Goals chart and everyone's views. Leaders can show them to edit or restore.
-let RAWG = [], RAWLG = [], showArch = false;
-function applyArch(){ GOALS = RAWG.filter(g => showArch || !g.archived); LGOALS = RAWLG.filter(g => showArch || !g.archived);
+let RAWG = [], RAWLG = [], showArch = false, ARCH = new Set();
+function applyArch(){ ARCH = new Set(RAWG.concat(RAWLG).filter(g => g.archived).map(g => g.id)); GOALS = RAWG.filter(g => showArch || !g.archived); LGOALS = RAWLG.filter(g => showArch || !g.archived);
   const n = RAWG.concat(RAWLG).filter(g => g.archived).length, b = document.getElementById('archTog');
   if (b){ b.hidden = !n && !showArch; b.textContent = showArch ? 'Hide archived goals' : `Show archived goals (${n})`; }
   renderGantt(); if (typeof renderMe === 'function' && V.view === 'me') renderMe(); }
 const allGoals = () => GOALS.map(g => ({...g, _c:'goals'})).concat(LGOALS.map(g => ({...g, _c:'lgoals', lead:true})));
-const allTasks = () => TASKS.map(t => ({...t, _c:'tasks'})).concat(LTASKS.map(t => ({...t, _c:'ltasks'})));
+// Tasks under an archived goal are hidden with it (and come back if the goal is restored).
+const allTasks = () => TASKS.map(t => ({...t, _c:'tasks'})).concat(LTASKS.map(t => ({...t, _c:'ltasks'}))).filter(t => showArch || !t.goal || !ARCH.has(t.goal));
 const gS = g => g.start ? D(g.start) : null, gE = g => g.end ? D(g.end) : gS(g);
 function groupOf(g){ if (g.top) return 'top'; const s = gS(g), e = gE(g); if (s==null) return 'off';
   if (e!=null && (e-s)/DAY >= 300) return 'all'; return 'q' + Math.ceil(M(Math.max(s, D('2027-01-01')))/3); }
