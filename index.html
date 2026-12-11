@@ -1107,12 +1107,13 @@ function compute(over, act){
                    w.hol = 1 - hol.reduce((s,[d,f]) => s + ((d>=w.ws && d<=w.we) ? 1-f : 0), 0); });
   const daysEmp = (p,w) => !p.start ? 0 : (p.start<=w.ws ? w.n : (p.start<=w.we ? (w.we-p.start)/DAY+1 : 0));
   const ramp = (p,w) => { const r = p.ramp||1; const x = (w.ws-p.start)/DAY/(r*365/12); return Math.min(1, x); };
-  // New Business Development Rep: revenue follows the appointment targets (same ones that drive their pay on line 6107):
-  // qualified appointments a month x 65% close rate x $2,700 average ticket. Months 1-3 (shadowing) aren't counted.
-  const bdAppts = k => k <= 3 ? 0 : k <= 6 ? 8 : k <= 9 ? 10 : 12;
+  // New Business Development Rep: targets are CLOSED jobs a week from the partners they run (months 1-3 shadowing: not counted,
+  // 4-6: 6 a week, 7-9: 8, 10+: 11, the middle of 10-12). Partners already send about 7 a week, and that's in the base sales,
+  // so only jobs above that baseline count as new revenue here ($2,700 average ticket). Their pay (line 6107) counts every job.
+  const bdJobs = k => k <= 3 ? 0 : k <= 6 ? 6 : k <= 9 ? 8 : 11;
   const isBD = p => /business development/i.test(p.name || '');
   const bdMonth = (p,w) => Math.floor((w.ws - p.start)/DAY/(365/12)) + 1;
-  const hireSales = (p,w) => isBD(p) ? bdAppts(bdMonth(p,w)) * num(I.bd_close ?? 0.65) * num(I.bd_ticket ?? 2700) * 12/52 : p.sales*ramp(p,w);
+  const hireSales = (p,w) => isBD(p) ? Math.max(0, bdJobs(bdMonth(p,w)) - num(I.bd_base ?? 7)) * num(I.bd_ticket ?? 2700) : p.sales*ramp(p,w);
   const sHire = W.map(w => P.reduce((s,p) => s + ((p.start && p.start<=w.ws) ? hireSales(p,w) : 0), 0) * w.n/7);
   const cs = W.map(w => P.reduce((s,p) => s + ((p.start && p.start<=w.ws && p.comm) ? hireSales(p,w) : 0), 0) * w.n/7);
   const baseAnnual = num(I.goal) - sHire.reduce((a,b)=>a+b,0);
@@ -1164,18 +1165,18 @@ function compute(over, act){
   const has = (j,k) => act[j].v && act[j].v[k]!=null && act[j].v[k]!=='';
   W.forEach((w,j) => { if (closed(j)) EARLY_KEYS.forEach(k => { if (k!=='c5210' && k!=='e6107') row(k)[j] = av(j,k); }); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
-  // New Business Development Rep pay per result (estimate): $500 per closed job + $2,000 per construction project.
-  // Closed jobs come from the appointment targets x a 65% close rate: months 1-3 shadowing (only self-generated jobs pay, not
-  // estimated here), 4-6: 8 a month (break-even), 7-9: 10, 10+: 12.
-  // About 2 construction projects in year one, each paid half at the first draw and half at final payment.
-  // Each month's pay goes out mid-month (the week with the 15th) for the month before.
+  // New Business Development Rep pay per result (estimate), paid weekly for jobs completed and collected the week before.
+  // Weekly ladder: jobs 1-15 $100 each, 16-25 $250 each, 26+ $350 each. Months 1-3 shadowing: only self-generated jobs pay
+  // (not estimated here). Construction projects: 3% of the contract (about 2 x $40K in year one), half at first draw, half at final.
   const bdP = P.find(x => /business development/i.test(x.name || '')), bdStart = bdP && bdP.on && bdP.start ? bdP.start : 0;
-  const bdPay = k => k < 1 ? 0 : bdAppts(k) * 0.65 * num(I.bd_job ?? 500) + ([8, 10, 11, 13].includes(k) ? num(I.bd_gc ?? 2000) / 2 : 0);
+  const bdTier = n => Math.min(n, 15)*100 + Math.max(0, Math.min(n, 25) - 15)*250 + Math.max(0, n - 25)*350;
+  const bdGC = k => [8, 10, 11, 13].includes(k) ? num(I.bd_gc_val ?? 40000) * 0.03 / 2 : 0;
   const day15 = w => { for (let t = w.ws; t <= w.we; t += DAY) if (new Date(t).getUTCDate() === 15) return t; return 0; };
   W.forEach((w,j) => {
     row('c5210')[j] = w.d1 ? num(I.proc)*(M(w.d1)===1 ? num(I.dec26) : mSales[M(w.d1)-2]) : 0;
-    const t15 = bdStart ? day15(w) : 0, d15 = new Date(t15), s0 = new Date(bdStart);
-    row('e6107')[j] = t15 ? bdPay((d15.getUTCFullYear()*12 + d15.getUTCMonth()) - (s0.getUTCFullYear()*12 + s0.getUTCMonth())) : 0;
+    const t15 = bdStart ? day15(w) : 0, d15 = new Date(t15), s0 = new Date(bdStart), pw = W[j-1];
+    row('e6107')[j] = (pw && bdStart && pw.ws >= bdStart ? bdTier(bdJobs(bdMonth(bdP, pw))) * pw.n/7 : 0)
+      + (t15 ? bdGC((d15.getUTCFullYear()*12 + d15.getUTCMonth()) - (s0.getUTCFullYear()*12 + s0.getUTCMonth())) : 0);
     if (closed(j)){ row('c5210')[j] = av(j,'c5210'); row('e6107')[j] = av(j,'e6107'); }
   });
   const G = {
@@ -1242,7 +1243,7 @@ const LAYOUT = [
  ['sec','COST OF GOODS SOLD'], BL('5000'), BL('5005'), BL('5010'), ['c5015','5015 - Supplies & materials (16% of sales)','V'], ['c5016','5016 - Big project materials + rented labor','V'], BL('5055'),
    ['c5060','5060 - Wages (field: Gabe, Gary, Aiden + new field hires)','V'], ['c5065','5065 - Taxes (field payroll)','V'], BL('5200'), ['c5210','5210 - Processing Fee (pulls 1st)','R'], BL('6825'), ['t_cogs','Total Cost Of Goods Sold','tot'],
  ['gp','GROSS PROFIT','key'],
- ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105','6105 - Officer Salary (Jessie)','V'], ['e6106','6106 - Admin Wages (Jaydah + New Business Development Rep + CSR)','V'], ['e6107','6107 - New Business Development pay per result (est. $500/closed job, $2K/construction project)','V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
+ ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105','6105 - Officer Salary (Jessie)','V'], ['e6106','6106 - Admin Wages (Jaydah + New Business Development Rep + CSR)','V'], ['e6107','6107 - New Business Development pay per result (weekly ladder $100/$250/$350 per closed job + 3% of construction)','V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
  ['sec','6200 - AUTO EXPENSES'], BL('6210'), BL('6215'), ['e6216','6216 - Fuel / mileage - new hires','V'], BL('6220'), ['e6221','6221 - Insurance - new van + Gabe Tesla (pulls 16th)','R'], BL('6230'), ['e6232','6232 - Gabe sales vehicle (Tesla) (pulls 5th)','R'], BL('6240'), BL('6245'), BL('6227'), BL('6228'), ['e6229','6229 - New service van loan  [CASH ONLY, starts 30 days after hire]','R'], ['e6250','6250 - Van wrap ($5K) + vehicle down payments  [CASH ONLY]','R'], ['t6200','Total 6200 - Auto Expenses','tot'],
  ['sec','6300 - ADVERTISING AND BUSINESS DEVELOPMENT'], BL('6305'), BL('6310'), ['e6316','6316 - PT50 sponsorship (quarterly, pulls 1st)','R'], BL('6315'), BL('6320'), BL('6330'), ['t6300','Total 6300 - Advertising and Business Development','tot'],
  ['sec','6400 - BUSINESS DEVELOPMENT'], BL('6403'), BL('6405'), BL('6406'), BL('6410'), ['t6400','Total 6400 - Business Development','tot'],
