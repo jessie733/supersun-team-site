@@ -567,7 +567,8 @@
   let ideaDraft = {kind: 'issue', text: '', note: ''}, ideaMsg = '', ideaOpen = '';
   function ideaRow(i, own){
     const k = IKIND[i.kind] || IKIND.issue, st = (ISTAT.find(s => s[0] === (i.status || 'open')) || ISTAT[0])[1];
-    const meta = [`Added ${md(D(i.at))}`]; if (i.upd && i.upd !== i.at) meta.push(`updated ${md(D(i.upd))}`); if (i.rev) meta.push(`last talked through at a Lion Meeting ${md(D(i.rev))}`);
+    const lt = x => new Date(x).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
+    const meta = [`Added ${lt(i.at)}`]; if (i.upd && i.upd.slice(0,10) !== i.at.slice(0,10)) meta.push(`updated ${lt(i.upd)}`); if (i.rev) meta.push(`last talked through at a Lion Meeting ${lt(i.rev)}`);
     const flags = (i.lion ? ' <span class="pill warn">Lion Meeting</span>' : '') + (i.plan ? ' <span class="pill good">90-day planning</span>' : '');
     let h = `<div class="prow idea" data-iid="${esc(i.id)}"><div class="tx"><span class="pill mute">${k[0]}</span>${flags} <b>${esc(i.text)}</b>
       ${i.note ? `<div class="note" style="white-space:pre-wrap">${esc(i.note)}</div>` : ''}<div class="note">${esc(st)} &middot; ${meta.join(' &middot; ')}</div>`;

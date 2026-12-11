@@ -299,7 +299,7 @@
     if (cur !== null) open(null, false);
   });
   // Tapping the Messages tab always goes back to the conversation list.
-  document.addEventListener('click', e => { if (e.target.closest('[data-tab="msgs"]')){ cur = null; shown = ''; if (history.state && history.state.ssChat) history.replaceState(null, ''); } }, true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-tab="msgs"]')){ cur = null; shown = ''; if (history.state && history.state.ssChat) history.back(); } }, true);
 
   view.addEventListener('click', async e => {
     const o = e.target.closest('[data-open]'); if (o) return open(o.dataset.open);
