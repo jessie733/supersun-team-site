@@ -103,18 +103,47 @@
   const clone = v => JSON.parse(JSON.stringify(v));
   const docSnap = (id, data) => ({ id, exists: !!data, data: () => (data ? clone(data) : undefined) });
   const watchers = {};               // collection -> Set of refresh functions
+  const chans = {};                  // collection -> live channel
+  const fire = c => (watchers[c] || []).forEach(f => f());
+  // One live channel per collection. Phones drop it when the app goes to the background; if it closes or errors
+  // while the app is open, open a fresh one and reload that collection, so nothing sent meanwhile is missed.
+  function openChan(c) {
+    const old = chans[c]; chans[c] = null;
+    if (old) { try { sb.removeChannel(old); } catch (e) {} }
+    let t = null, wasDown = false;
+    const ch = sb.channel('docs-' + c + '-' + rid().slice(0, 6))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'collection=eq.' + c },
+        () => { clearTimeout(t); t = setTimeout(() => fire(c), 150); })
+      .subscribe(status => {
+        if (chans[c] !== ch) return;
+        if (status === 'SUBSCRIBED') { if (wasDown) fire(c); wasDown = false; }
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          wasDown = true;
+          if (!document.hidden) setTimeout(() => { if (chans[c] === ch && !document.hidden) { openChan(c); fire(c); } }, 3000);
+        }
+      });
+    chans[c] = ch;
+  }
   function watch(c, fn) {
-    if (!watchers[c]) {
-      watchers[c] = new Set();
-      let t = null;
-      sb.channel('docs-' + c + '-' + rid().slice(0, 6))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'collection=eq.' + c },
-          () => { clearTimeout(t); t = setTimeout(() => watchers[c].forEach(f => f()), 150); })
-        .subscribe();
-    }
+    if (!watchers[c]) { watchers[c] = new Set(); openChan(c); }
     watchers[c].add(fn);
     return () => watchers[c].delete(fn);
   }
+  // Coming back to the app (or back online): make sure the sign-in is fresh, reconnect any channel that dropped,
+  // and reload everything once, so messages sent while the phone was asleep show up without closing the app.
+  let hiddenAt = 0, resuming = false;
+  async function resume() {
+    if (resuming || !ME.email) return; resuming = true;
+    try { await sb.auth.getSession(); } catch (e) {}
+    Object.keys(watchers).forEach(c => { const ch = chans[c]; if (!ch || ch.state !== 'joined') openChan(c); fire(c); });
+    resuming = false;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (Date.now() - hiddenAt > 2000) resume();
+  });
+  window.addEventListener('online', resume);
+  window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
   const refreshNow = c => (watchers[c] || []).forEach(f => f());   // our own writes show at once
   async function getDoc(c, id) {
     const { data, error } = await sb.from('docs').select('id,data').eq('collection', c).eq('id', id).maybeSingle();
@@ -151,10 +180,14 @@
       doc: id => docRef(c, id),
       add: async d => { const id = rid(); await setDoc(c, id, d); return { id }; },
       onSnapshot(next, onErr) {
-        const run = async () => {
-          const { data, error } = await sb.from('docs').select('id,data').eq('collection', c);
-          if (error) { onErr && onErr(err(error, 'read_failed')); return; }
-          next({ docs: (data || []).map(r => docSnap(r.id, r.data)) });
+        // A failed load (weak signal, an expired sign-in) is tried again a few times before it counts as an error.
+        const run = async (tries = 0) => {
+          let res; try { res = await sb.from('docs').select('id,data').eq('collection', c); } catch (e) { res = { error: e }; }
+          if (res.error) {
+            if (tries < 4) { if (tries === 1) { try { await sb.auth.refreshSession(); } catch (e) {} } setTimeout(() => run(tries + 1), [1000, 2500, 5000, 10000][tries]); return; }
+            onErr && onErr(err(res.error, 'read_failed')); return;
+          }
+          next({ docs: (res.data || []).map(r => docSnap(r.id, r.data)) });
         };
         run(); return watch(c, run);
       }

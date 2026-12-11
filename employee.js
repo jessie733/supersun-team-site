@@ -41,6 +41,9 @@
   .tkform label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
   .tkform .wide{grid-column:1/-1}
   .tkform [hidden]{display:none}
+  .ibtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  .ibtns button.ghost[aria-pressed="true"]{border-color:var(--sun);font-weight:600}
+  .idea .tx>b{display:inline}
   .tkok{font-weight:700;color:var(--good)}
   .tkok:not(:empty){background:#e8f6ec;border:1px solid #9fd5ae;border-radius:8px;padding:10px 12px;margin-top:8px}
   #tkGo[disabled]{opacity:.6;cursor:default}
@@ -64,7 +67,7 @@
   const dayT = () => V.day ? D(V.day) : today0();
   const prog = em => (em && PROG[em]) || {};
   // The handbook and How We Work Together (collection "policy"), and Jessie's countersignatures (collection "signoffs").
-  let POL = {}, SIGNOFF = {};
+  let POL = {}, SIGNOFF = {}, IDEAS = {};
 
   (async () => {
     const db = await claude.use('db'); if (!db) return;
@@ -73,6 +76,7 @@
     // The onboarding start date (follows the cash plan), shown as the start date in a position agreement.
     db.doc('settings/onboard_bd').onSnapshot(d => { if (d.exists && d.data().start){ window.ssOnbStart = d.data().start; } }, () => {});
     db.collection('signoffs').onSnapshot(s => { SIGNOFF = {}; s.docs.forEach(d => { SIGNOFF[d.id] = d.data(); }); rerender(); }, () => {});
+    db.collection('ideas').onSnapshot(s => { IDEAS = {}; s.docs.forEach(d => { IDEAS[d.id] = d.data(); }); if (V.view==='all') renderAll(); else if (!typing()) rerender(); }, () => {});
     db.collection('daily').onSnapshot(s => { DAILY = {}; s.docs.forEach(d => { DAILY[d.id] = d.data(); }); rerender(); }, () => {});
     db.collection('goals').onSnapshot(() => { setTimeout(() => { if (EDIT && V.view==='all') renderAll(); }, 50); }, () => {});
     db.collection('tasks').onSnapshot(s => { const list = s.docs.map(d => ({id:d.id, ...d.data()})); setTimeout(() => { checkNew(list); if (!typing()) rerender(); }, 60); }, () => {});
@@ -82,18 +86,21 @@
   })();
   function rerender(){ if (V.view==='me' || (!EDIT && !V.view)) renderMe(); }
 
-  function typing(){ const a = document.activeElement; return a && $('meView').contains(a) && a.matches('input[type=text],input[type=url],input[type=date],select'); }
+  function typing(){ const a = document.activeElement; return a && $('meView').contains(a) && a.matches('input[type=text],input[type=url],input[type=date],select,textarea'); }
 
   // ---------------------------------------------------------------- the tabbed plan
   window.renderPlan = renderPlan = function(p, locked){
     if (typing()) return;
     const tab = mt(), em = emailOf(p, locked);
     const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['hr','Position & files']];
+    // The idea log: the person's own, or any person's for a leader. Never for the coach.
+    if (!COACH && (em === ME_ID || EDIT)) tabs.splice(3, 0, ['ideas', 'Idea log']);
     let h = `<div class="planhd"><h2>${esc(p)}${locked ? '' : "'s plan"}</h2></div>
       <div class="mtabs" role="tablist" aria-label="Plan views">${tabs.map(([k,l]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>`;
     if (tab==='today') h += todayHtml(p, locked, em);
     else if (tab==='week') h += weekHtml(p, locked);
-    else if (tab==='quarter') h += quarterHtml(p, locked);
+    else if (tab==='quarter') h += quarterHtml(p, locked) + (!COACH && (em === ME_ID || EDIT) ? planIdeasHtml(em) : '');
+    else if (tab==='ideas' && !COACH && (em === ME_ID || EDIT)) h += ideasHtml(p, locked, em);
     else h += hrHtml(p, locked, em);
     $('meView').innerHTML = h;
   };
@@ -548,6 +555,92 @@
     if (e.target.id === 'polCounter'){ counterPolicy(); return; }
   });
 
+
+  // ---------------------------------------------------------------- Idea log
+  // Each person's own list of issues, opportunities and initiatives (collection "ideas", one doc per email).
+  // Only that person and leaders can read it. Flag items for the weekly Lion Meeting; flag initiatives for 90-day planning,
+  // where a leader can turn one into a goal on that person's growth plan.
+  const IKIND = {issue: ['Issue', 'Something in the way that needs solving'], opp: ['Opportunity', 'Something we could do better, or a chance to win'], init: ['Initiative', 'An idea you want to add to your growth plan']};
+  const ISTAT = [['open','Open'],['working','Working on it'],['done','Solved / done'],['plan','Added to growth plan'],['drop','Dropped']];
+  const iLive = i => !['done','plan','drop'].includes(i.status || 'open');
+  const ideasOf = em => ((em && IDEAS[em]) || {}).items || [];
+  let ideaDraft = {kind: 'issue', text: '', note: ''}, ideaMsg = '', ideaOpen = '';
+  function ideaRow(i, own){
+    const k = IKIND[i.kind] || IKIND.issue, st = (ISTAT.find(s => s[0] === (i.status || 'open')) || ISTAT[0])[1];
+    const meta = [`Added ${md(D(i.at))}`]; if (i.upd && i.upd !== i.at) meta.push(`updated ${md(D(i.upd))}`); if (i.rev) meta.push(`last talked through at a Lion Meeting ${md(D(i.rev))}`);
+    const flags = (i.lion ? ' <span class="pill warn">Lion Meeting</span>' : '') + (i.plan ? ' <span class="pill good">90-day planning</span>' : '');
+    let h = `<div class="prow idea" data-iid="${esc(i.id)}"><div class="tx"><span class="pill mute">${k[0]}</span>${flags} <b>${esc(i.text)}</b>
+      ${i.note ? `<div class="note" style="white-space:pre-wrap">${esc(i.note)}</div>` : ''}<div class="note">${esc(st)} &middot; ${meta.join(' &middot; ')}</div>`;
+    if (own){
+      h += `<div class="ibtns">
+        <button type="button" class="ghost" data-idea="${esc(i.id)}" data-act="lion" aria-pressed="${!!i.lion}">${i.lion ? '&#10003; On Lion Meeting list' : 'Bring to Lion Meeting'}</button>
+        ${i.kind === 'init' ? `<button type="button" class="ghost" data-idea="${esc(i.id)}" data-act="plan" aria-pressed="${!!i.plan}">${i.plan ? '&#10003; On 90-day planning list' : 'Bring to 90-day planning'}</button>` : ''}
+        ${i.lion ? `<button type="button" class="ghost" data-idea="${esc(i.id)}" data-act="rev">Talked through today</button>` : ''}
+        <label class="note">Status <select data-istat="${esc(i.id)}">${ISTAT.map(([v,l]) => `<option value="${v}"${(i.status || 'open') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <button type="button" class="link" data-idea="${esc(i.id)}" data-act="edit">${ideaOpen === i.id ? 'Close notes' : 'Notes / next step'}</button>
+        <button type="button" class="link" data-idea="${esc(i.id)}" data-act="del">Delete</button></div>`;
+      if (ideaOpen === i.id) h += `<div class="addrow"><textarea id="ideaNote" rows="3" style="flex:1;min-width:200px;font:inherit" placeholder="What you've learned, what you'll try next">${esc(i.note || '')}</textarea><button type="button" class="act" data-idea="${esc(i.id)}" data-act="savenote">Save notes</button></div>`;
+    }
+    return h + '</div></div>';
+  }
+  function ideasHtml(p, locked, em){
+    const own = !!em && em === ME_ID, items = ideasOf(em).slice().sort((a,b) => String(b.upd || b.at).localeCompare(String(a.upd || a.at)));
+    const live = items.filter(iLive), closed = items.filter(i => !iLive(i));
+    let h = `<p class="note">${own ? 'Your own log of issues, opportunities and initiatives you are working on. Only you and leadership can see it.' : `${esc(p)}'s idea log. Only ${esc(p)} and leadership can see it. View only.`}
+      Flag items to review each week at the Lion Meeting, and bring initiatives to your 90-day planning to add them to your growth plan.</p>`;
+    if (own) h += `<div class="wk"><h3 style="margin:0 0 6px">Add to my log</h3>
+      <div class="tkform"><label>Type<select id="ideaKind">${Object.entries(IKIND).map(([v,[l]]) => `<option value="${v}"${ideaDraft.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="wide">What is it?<input type="text" id="ideaText" maxlength="300" value="${esc(ideaDraft.text)}" placeholder="${esc(IKIND[ideaDraft.kind][1])}"></label>
+      <label class="wide">Notes (optional)<textarea id="ideaNew" rows="2" style="font:inherit" placeholder="Why it matters, what you've tried, what you need">${esc(ideaDraft.note)}</textarea></label></div>
+      <div class="addrow"><button type="button" class="act" id="ideaAdd">Add</button><span class="status" id="ideaSt">${esc(ideaMsg)}</span></div></div>`;
+    const lion = live.filter(i => i.lion), plan = live.filter(i => i.kind === 'init' && i.plan);
+    h += `<div class="wk"><h3 style="margin:0">For this week's Lion Meeting (${lion.length})</h3>${lion.length ? lion.map(i => ideaRow(i, own)).join('') : `<div class="note">${own ? 'Nothing flagged. Tap "Bring to Lion Meeting" on an item to talk it through this week.' : 'Nothing flagged for the Lion Meeting.'}</div>`}</div>`;
+    h += `<div class="wk"><h3 style="margin:0">For 90-day planning (${plan.length})</h3>${plan.length ? plan.map(i => ideaRow(i, own)).join('') : `<div class="note">${own ? 'Flag an initiative with "Bring to 90-day planning" and it shows up here and for leadership when we plan the next quarter.' : 'No initiatives flagged for 90-day planning.'}</div>`}</div>`;
+    const rest = live.filter(i => !i.lion && !(i.kind === 'init' && i.plan));
+    h += Object.keys(IKIND).map(k => { const l = rest.filter(i => (i.kind || 'issue') === k); return l.length ? `<div class="wk"><h3 style="margin:0">${IKIND[k][0]}s (${l.length})</h3>${l.map(i => ideaRow(i, own)).join('')}</div>` : ''; }).join('');
+    if (!items.length) h += `<div class="empty">${own ? 'Your log is empty. Add the first issue, opportunity or initiative above.' : esc(p) + ' has not added anything yet.'}</div>`;
+    if (closed.length) h += `<details class="wk"><summary><b>Closed (${closed.length})</b> <span class="note">solved, added to a growth plan, or dropped</span></summary>${closed.map(i => ideaRow(i, own)).join('')}</details>`;
+    return h;
+  }
+  async function saveIdeas(items){ const next = {person: myPerson, items}; IDEAS[ME_ID] = next; await DB.collection('ideas').doc(ME_ID).set(next); }
+  async function editIdea(id, patch){ const items = ideasOf(ME_ID).map(i => i.id === id ? {...i, ...patch, upd: new Date().toISOString()} : i); await saveIdeas(items); }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#ideaAdd,[data-idea]'); if (!b || !ME_ID) return;
+    if (b.id === 'ideaAdd'){
+      const text = $('ideaText').value.trim(), note = $('ideaNew').value.trim(), kind = $('ideaKind').value;
+      if (!text){ $('ideaSt').textContent = 'Write what it is first.'; return; }
+      const now = new Date().toISOString();
+      b.disabled = true;
+      try { await saveIdeas(ideasOf(ME_ID).concat({id: 'i' + Date.now().toString(36), kind, text, note, status: 'open', lion: false, plan: false, at: now, upd: now}));
+        ideaDraft = {kind, text: '', note: ''}; ideaMsg = 'Added to your log.'; }
+      catch(err){ ideaMsg = 'That did not save. Try again.'; }
+      document.activeElement.blur(); renderMe(); return; }
+    const id = b.dataset.idea, i = ideasOf(ME_ID).find(x => x.id === id); if (!i) return;
+    const act = b.dataset.act; ideaMsg = '';
+    try {
+      if (act === 'lion') await editIdea(id, {lion: !i.lion});
+      else if (act === 'plan') await editIdea(id, {plan: !i.plan});
+      else if (act === 'rev') await editIdea(id, {rev: new Date().toISOString()});
+      else if (act === 'edit'){ ideaOpen = ideaOpen === id ? '' : id; }
+      else if (act === 'savenote'){ await editIdea(id, {note: $('ideaNote').value.trim()}); ideaOpen = ''; }
+      else if (act === 'del'){ if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = 'Delete for good? Tap again'; return; }
+        await saveIdeas(ideasOf(ME_ID).filter(x => x.id !== id)); }
+    } catch(err){ ideaMsg = 'That did not save. Try again.'; }
+    document.activeElement.blur(); renderMe();
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'ideaText') ideaDraft.text = e.target.value; else if (e.target.id === 'ideaNew') ideaDraft.note = e.target.value; });
+  document.addEventListener('change', async e => { const t = e.target;
+    if (t.id === 'ideaKind'){ ideaDraft.kind = t.value; ideaDraft.text = $('ideaText').value; ideaDraft.note = $('ideaNew').value; t.blur(); renderMe(); return; }
+    if (t.dataset && t.dataset.istat && ME_ID){ const st = t.value; t.blur();
+      try { await editIdea(t.dataset.istat, {status: st, ...(iLive({status: st}) ? {} : {lion: false})}); } catch(err){ ideaMsg = 'That did not save. Try again.'; } renderMe(); } });
+
+  // On the Quarter tab: the initiatives this person wants to bring to 90-day planning.
+  function planIdeasHtml(em){
+    const l = ideasOf(em).filter(i => iLive(i) && i.kind === 'init' && i.plan);
+    return `<div class="wk"><h3 style="margin:0">Initiatives for 90-day planning (${l.length})</h3>${l.length ? l.map(i => `<div class="note">&bull; <b>${esc(i.text)}</b>${i.note ? ' - ' + esc(i.note) : ''}</div>`).join('') : '<div class="note">None flagged yet.</div>'}
+      <div class="note" style="margin-top:4px">Flag initiatives in the <button class="link" type="button" data-mt="ideas">Idea log</button>.</div></div>`;
+  }
+
   // ---------------------------------------------------------------- saving
   async function saveProg(patch){
     const cur = PROG[ME_ID] || {}, next = {...cur, ...patch};
@@ -614,6 +707,9 @@
       <label>Done by<input type="date" id="gpEnd" value="${esc(gDraft.end || ymd(db))}"></label>
       <label>Number it moves (optional)<select id="gpKpi"><option value="">None</option>${((BOARD && BOARD.kpis) || []).map(k => `<option${k.label===gDraft.kpi?' selected':''}>${esc(k.label)}</option>`).join('')}</select></label>
       <div class="btns"><button class="act" type="button" id="gpGo">Assign goal</button></div></div><p class="status" id="gpSt">${esc(gpMsg)}</p>` : '';
+    if (EDIT){ const rows = people.map(x => { const em = idOf(x), l = ideasOf(em).filter(i => iLive(i) && i.kind === 'init' && i.plan);
+        return l.length ? `<div class="prow"><div class="tx"><b>${esc(x)}</b>${l.map(i => `<div class="note">&bull; ${esc(i.text)}${i.note ? ' - ' + esc(i.note) : ''} <button class="link" type="button" data-ideagoal="${esc(i.id)}" data-ideaem="${esc(em)}" data-ideap="${esc(x)}">Make it a goal</button></div>`).join('')}</div></div>` : ''; }).join('');
+      h += `<div class="wk"><h3>Initiatives brought to 90-day planning</h3>${rows || '<div class="note">No one has flagged an initiative yet. People flag them in their Idea log.</div>'}</div>`; }
     h += `<div class="wk"><h3>${QL[q-1]} goals by person</h3>${people.map(x => { const gs = pGoals(x, q);
       return `<div class="prow"><div class="tx"><b>${esc(x)}</b>${gs.length ? gs.map(g => `<div class="note">&bull; ${esc(g.text)} <span class="note">(${md(gS(g))} - ${md(gE(g) ?? gS(g))})</span>${g._c==='goals' ? (EDIT ? ` <button class="link" type="button" data-gpdel="${esc(g.id)}">Remove</button>` : '') : ' <span class="pill mute">leaders only</span>'}</div>`).join('') : '<div class="note">No goals this quarter.</div>'}</div>
         ${EDIT ? `<button class="link" type="button" data-gpfor="${esc(x)}">+ Goal</button>` : ''}</div>`; }).join('')}</div>`;
@@ -625,15 +721,22 @@
     if (t.id==='gpStart') gDraft.start = t.value; if (t.id==='gpEnd') gDraft.end = t.value;
     if (t.id==='gpQ'){ gDraft.q = t.value; gDraft.start = ''; gDraft.end = ''; t.blur(); renderAll(); } });
   document.addEventListener('click', async e => {
-    const b = e.target.closest('#gpGo,[data-gpdel],[data-gpfor]'); if (!b || !EDIT) return;
-    gpMsg = ''; if (b.dataset.gpfor){ gDraft.to = b.dataset.gpfor; renderAll(); $('gpText').focus(); return; }
+    const b = e.target.closest('#gpGo,[data-gpdel],[data-gpfor],[data-ideagoal]'); if (!b || !EDIT) return;
+    gpMsg = ''; if (b.dataset.gpfor){ gDraft.to = b.dataset.gpfor; gDraft.idea = null; renderAll(); $('gpText').focus(); return; }
+    if (b.dataset.ideagoal){ const i = ideasOf(b.dataset.ideaem).find(x => x.id === b.dataset.ideagoal); if (!i) return;
+      gDraft.to = b.dataset.ideap; gDraft.text = i.text; gDraft.idea = {em: b.dataset.ideaem, id: i.id}; renderAll();
+      const t = $('gpText'); if (t){ t.scrollIntoView({block: 'center'}); t.focus(); } return; }
     if (b.dataset.gpdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove goal? Click again'; return; }
       try { await DB.collection('goals').doc(b.dataset.gpdel).delete(); } catch(err){ $('gpSt').textContent = 'Remove did not go through.'; } return; }
     const g = {to: $('gpTo').value, text: $('gpText').value.trim(), area: $('gpArea').value, start: $('gpStart').value, end: $('gpEnd').value, kpi: $('gpKpi').value};
     if (!g.to || !g.text || !g.start){ $('gpSt').textContent = 'Pick a person, write the goal and set when it starts.'; return; }
     if (g.end && g.end < g.start){ $('gpSt').textContent = 'The done-by date is before the start date.'; return; }
     try { await DB.collection('goals').add({text: g.text, owner: g.to, area: g.area, start: g.start, end: g.end || g.start, kpi: g.kpi, status: 'Not started', progress: 0, assigned: ymd(Date.now())});
-      gDraft = {to: g.to, text:'', area: g.area, q: gDraft.q, start:'', end:'', kpi:''}; document.activeElement.blur(); gpMsg = `Goal assigned to ${g.to}.`; renderAll(); }
+      // A goal made from someone's initiative marks that initiative "Added to growth plan" in their log.
+      const fi = gDraft.idea;
+      if (fi && fi.em && IDEAS[fi.em]){ try { const d = IDEAS[fi.em], now = new Date().toISOString();
+        await DB.collection('ideas').doc(fi.em).set({...d, items: (d.items || []).map(i => i.id === fi.id ? {...i, status: 'plan', plan: false, upd: now} : i)}); } catch(err){} }
+      gDraft = {to: g.to, text:'', area: g.area, q: gDraft.q, start:'', end:'', kpi:''}; document.activeElement.blur(); gpMsg = `Goal assigned to ${g.to}.` + (fi ? ' Their initiative is marked "Added to growth plan".' : ''); renderAll(); }
     catch(err){ $('gpSt').textContent = 'The goal did not save.'; }
   });
 

@@ -283,14 +283,23 @@
   }
   function open(key, push){
     cur = key; msg = ''; shown = ''; FILES = []; pickFor = null;
-    if (push !== false) history.pushState({ssChat: key}, '');
+    // Keep at most ONE back step for an open conversation. Opening another chat (from the list, the Messages tab or an alert)
+    // replaces that step instead of stacking a new one, so Back always lands on the list in one tap and never on an older chat.
+    if (push !== false){ if (history.state && history.state.ssChat) history.replaceState({ssChat: key}, ''); else history.pushState({ssChat: key}, ''); }
     draw(true); window.scrollTo(0, 0);
     if (key !== null && key !== 'new'){ const t = $('chatText'); if (t && matchMedia('(min-width:900px)').matches) t.focus(); }
   }
   function back(){ if (history.state && history.state.ssChat) history.back(); else open(null, false); }
-  window.addEventListener('popstate', e => { if (!isChat()) return; const k = (e.state && e.state.ssChat) || null; if (k !== cur) open(k, false); });
+  window.addEventListener('popstate', e => {
+    if (!isChat()) return;
+    const k = (e.state && e.state.ssChat) || null;
+    // Back (or forward) never opens a conversation, it only ever returns to the list. Older app versions left extra
+    // chat steps behind; landing on one of those used to reopen a different person's chat.
+    if (k) history.replaceState(null, '');
+    if (cur !== null) open(null, false);
+  });
   // Tapping the Messages tab always goes back to the conversation list.
-  document.addEventListener('click', e => { if (e.target.closest('[data-tab="msgs"]')){ cur = null; shown = ''; } }, true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-tab="msgs"]')){ cur = null; shown = ''; if (history.state && history.state.ssChat) history.replaceState(null, ''); } }, true);
 
   view.addEventListener('click', async e => {
     const o = e.target.closest('[data-open]'); if (o) return open(o.dataset.open);
