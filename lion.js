@@ -39,7 +39,7 @@
   function goalStats(g, by){
     const ts = allTasks().filter(t => t.goal === g.id && !t.repeat && tDue(t) != null);
     const done = ts.filter(isDone).length, dueBy = ts.filter(t => tDue(t) <= by).length;
-    const lateOpen = ts.filter(t => tDue(t) <= by && !isDone(t));
+    const lateOpen = ts.filter(t => tDue(t) <= by && tDue(t) < today0() && !isDone(t));
     return {n: ts.length, done, dueBy, lateOpen, pct: ts.length ? Math.round(done / ts.length * 100) : 0, exp: ts.length ? Math.round(dueBy / ts.length * 100) : 0};
   }
   function goalRows(p, by, inWeek){
