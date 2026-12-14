@@ -195,14 +195,36 @@
       </div><div class="btns" style="margin-top:8px"><button class="act" type="button" id="tkGo"${tkBusy ? ' disabled' : ''}>${tkBusy ? 'Adding\u2026' : 'Add'}</button></div>
       <p class="status${tkBad ? '' : ' tkok'}" id="tkSt" role="status">${esc(tkMsg)}</p></div>`;
   }
+  let sentWk = null;
+  const monOf = t => t - ((new Date(t).getUTCDay()+6)%7)*DAY;
   function sentHtml(){
-    const sent = TASKS.filter(t => t.by===ME_ID && t.owner!==myPerson).sort((a,b) => String(a.due).localeCompare(String(b.due)));
-    if (!sent.length) return '';
-    return `<div class="wk"><h3>Tasks I've assigned</h3>${sent.map(t => { const dn = !!t.done || isDone({...t, _c:'tasks'});
+    const all = TASKS.filter(t => t.by===ME_ID && t.owner!==myPerson);
+    if (!all.length) return '';
+    const s = sentWk ?? monOf(dayT()), e = s + 6*DAY, cur = s===monOf(today0()), dn = t => !!t.done || isDone({...t, _c:'tasks'});
+    const inWk = all.filter(t => !t.repeat && t.due && D(t.due) >= s && D(t.due) <= e).sort((a,b) => D(a.due)-D(b.due));
+    const older = cur ? all.filter(t => !t.repeat && t.due && D(t.due) < s && !dn(t)).sort((a,b) => D(a.due)-D(b.due)) : [];
+    const reps = all.filter(t => t.repeat && D(t.due) <= e && (!t.until || D(t.until) >= s));
+    const byD = {}; inWk.forEach(t => (byD[t.due] = byD[t.due] || []).push(t));
+    const grp = (lab, ts) => `<div class="note" style="margin:10px 0 0;font-weight:700;color:var(--ink)">${lab}</div>` + row(ts);
+    const done = inWk.filter(dn).length;
+    let h = `<div class="wk" id="sentBox"><h3>Tasks I've assigned</h3>
+      <div class="dnav" style="margin:4px 0 0"><button class="link" type="button" data-sentwk="-1" aria-label="Previous week">&larr;</button><b>Week of ${md(s)} - ${md(e)}</b><button class="link" type="button" data-sentwk="1" aria-label="Next week">&rarr;</button>
+      ${cur ? '' : '<button class="link" type="button" data-sentwk="0">This week</button>'}${inWk.length ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/inWk.length*100)}%"></i></span>${done} of ${inWk.length} done</span>` : ''}</div>`;
+    if (older.length) h += grp('Still open from earlier weeks', older);
+    h += Object.keys(byD).sort().map(k => grp(new Date(D(k)).toLocaleDateString('en-US',{weekday:'long', month:'short', day:'numeric', timeZone:'UTC'}), byD[k])).join('');
+    if (reps.length) h += grp('Repeating', reps);
+    if (!older.length && !inWk.length && !reps.length) h += `<div class="note" style="margin-top:8px">Nothing you assigned is due this week.</div>`;
+    return h + `</div>`;
+  }
+  function row(ts){
+    return ts.map(t => { const dn = !!t.done || isDone({...t, _c:'tasks'});
       return `<div class="prow${dn?' isdone':''}${t.id===justAdded?' flash':''}"><span aria-hidden="true">${dn?'&#10003;':'&#9675;'}</span><div class="tx"><b>${esc(t.text)}</b>
         <div class="note">For ${esc(t.owner)}${t.repeat ? ' &middot; ' + esc(repLabel(t.repeat, D(t.due))) + ' from ' + md(D(t.due)) : (t.due ? ' &middot; due ' + md(D(t.due)) : '') + ' &middot; ' + (dn ? 'Done' : 'Open')}</div></div>
-        <button class="link" type="button" data-tkdel="${esc(t.id)}">Remove</button></div>`; }).join('')}</div>`;
+        <button class="link" type="button" data-tkdel="${esc(t.id)}">Remove</button></div>`; }).join('');
   }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-sentwk]'); if (!b) return;
+    const k = +b.dataset.sentwk; sentWk = k===0 ? null : (sentWk ?? monOf(dayT())) + k*7*DAY; rerender(); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-day]')) sentWk = null; }, true);
   const baseTaskRow = taskRow;
   window.taskRow = taskRow = function(t, canTick){
     let h = baseTaskRow(t, canTick); const n = t.by ? fromName(t) : '';
@@ -291,14 +313,17 @@
   function weekHtml(p, locked){
     const q = planQ(), ts = pTasks(p, q), wks = qWeeks(q), t0 = today0(), [qa] = QR[q-1], canTick = EDIT || (locked && p===myPerson);
     let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>` + (window.ssGoalPctHtml ? window.ssGoalPctHtml(p) : '');
-    const late = ts.filter(x => tDue(x) < qa);
+    const curIdx = wks.findIndex(w => t0 >= w.s && t0 <= w.e), cw = curIdx >= 0 ? wks[curIdx] : null;
+    // Unfinished tasks from past weeks roll into this week so they stay in sight.
+    const rolled = cw ? ts.filter(x => !x.repeat && tDue(x) < cw.s && !isDone(x)) : [];
+    const late = cw ? [] : ts.filter(x => tDue(x) < qa);
     if (late.length) h += `<div class="wk"><h3>Still open from earlier</h3>${late.map(x => taskRow(x, canTick)).join('')}</div>`;
-    const curIdx = wks.findIndex(w => t0 >= w.s && t0 <= w.e);
     h += wks.map((w, i) => {
-      const wt = ts.filter(x => tDue(x) >= w.s && tDue(x) <= w.e), gs = allGoals().filter(g => g.owner===p && gS(g)!=null && gS(g) <= w.e && (gE(g) ?? gS(g)) >= w.s);
+      const moved = i < curIdx ? ts.filter(x => tDue(x) >= w.s && tDue(x) <= w.e && rolled.includes(x)).length : 0;
+      const wt = rolled.concat(ts.filter(x => tDue(x) >= w.s && tDue(x) <= w.e)).filter(x => i===curIdx ? true : !rolled.includes(x)).filter((x, k, a) => a.indexOf(x)===k), gs = allGoals().filter(g => g.owner===p && gS(g)!=null && gS(g) <= w.e && (gE(g) ?? gS(g)) >= w.s);
       const d = wt.filter(isDone).length, open = i===curIdx || (curIdx<0 && wt.length && i===wks.findIndex(x => ts.some(y => tDue(y) >= x.s && tDue(y) <= x.e)));
       return `<details class="wk wkd"${open?' open':''}><summary><h3>${w.n > 0 ? 'Week ' + w.n + ' &middot; ' : 'Week of '}${md(w.s)} - ${md(w.e)}</h3>${i===curIdx?'<span class="pill warn">This week</span>':''}
-        <span class="note">${wt.length ? `${d} of ${wt.length} task${wt.length===1?'':'s'} done` : 'No tasks'}${gs.length ? ` &middot; ${gs.length} goal${gs.length===1?'':'s'} running` : ''}</span></summary>
+        <span class="note">${wt.length ? `${d} of ${wt.length} task${wt.length===1?'':'s'} done` : 'No tasks'}${moved ? ` &middot; ${moved} unfinished moved to this week` : ''}${i===curIdx && rolled.length ? ` &middot; ${rolled.length} carried over` : ''}${gs.length ? ` &middot; ${gs.length} goal${gs.length===1?'':'s'} running` : ''}</span></summary>
         ${gs.length ? `<div class="wkchips">${gs.map(g => `<span class="chip" style="background:${AREA[g.area]||'var(--muted)'}">${esc(g.text.length>60?g.text.slice(0,58)+'...':g.text)}</span>`).join('')}</div>` : ''}
         ${wt.length ? wt.map(x => taskRow(x, canTick)).join('') : '<div class="note">Nothing due this week.</div>'}</details>`; }).join('');
     return h;
@@ -316,9 +341,23 @@
     h += `<tr><th scope="row" style="font-weight:600;color:var(--ink)">Tasks due</th>${wks.map(w => { const wt = ts.filter(x => tDue(x) >= w.s && tDue(x) <= w.e), d = wt.filter(isDone).length;
       return `<td${now(w)}>${wt.length ? `<span class="cnt${d===wt.length?' ok':''}" title="${d} of ${wt.length} done">${wt.length}</span>` : ''}</td>`; }).join('')}</tr>`;
     h += `</tbody></table></div><p class="note">Each column is a week. Open <button class="link" type="button" data-mt="week">Week by week</button> to see and tick the tasks.</p>`;
-    h += gs.length ? `<h3 style="margin-top:14px">My goals this quarter</h3><div class="mine">${gs.map(goalCard).join('')}</div>` : '';
+    const canTick = EDIT || (locked && p===myPerson);
+    h += gs.length ? `<h3 style="margin-top:14px">My goals this quarter</h3><p class="note" style="margin:0 0 6px">Tap a goal to see every step it takes to get there.</p>` + gs.map(g => {
+      const st = allTasks().filter(x => x.goal===g.id && tDue(x)!=null).sort((a,b) => tDue(a)-tDue(b)), one = st.filter(x => !x.repeat), d = one.filter(isDone).length;
+      const byW = {}; st.forEach(x => { const k = x.repeat ? 'Repeating' : 'Week of ' + md(tDue(x) - ((new Date(tDue(x)).getUTCDay()+6)%7)*DAY); (byW[k] = byW[k] || []).push(x); });
+      const keys = Object.keys(byW).sort((a,b) => (a==='Repeating') - (b==='Repeating'));
+      return `<details class="qgoal" data-qgoal="${esc(g.id)}"${openGoals.has(g.id)?' open':''}><summary>${goalCard(g)}<span class="qgsum">${st.length ? `${d} of ${one.length} steps done${st.length>one.length ? ` + ${st.length-one.length} repeating` : ''}` : 'No steps yet'} <span class="qgarrow" aria-hidden="true">&#9662;</span></span></summary>
+        <div class="qgsteps">${st.length ? keys.map(k => `<div class="wk"><h3>${esc(k)}</h3>${byW[k].map(x => taskRow(x, canTick)).join('')}</div>`).join('') : '<div class="note">No tasks are linked to this goal yet.</div>'}</div></details>`; }).join('') : '';
     return h;
   }
+
+  const openGoals = new Set();
+  document.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.qgoal) return; d.open ? openGoals.add(d.dataset.qgoal) : openGoals.delete(d.dataset.qgoal); }, true);
+  const qgCss = document.createElement('style');
+  qgCss.textContent = `details.qgoal{margin:0 0 10px}details.qgoal>summary{list-style:none;cursor:pointer}details.qgoal>summary::-webkit-details-marker{display:none}
+    .qgsum{display:block;margin:-4px 0 0;padding:8px 14px;font-size:13px;font-weight:600;color:var(--navy);background:var(--bg);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
+    details.qgoal[open] .qgarrow{display:inline-block;transform:rotate(180deg)}.qgsteps{padding:4px 0 0 12px;border-left:3px solid var(--line);margin:6px 0 0 6px}`;
+  document.head.appendChild(qgCss);
 
   // ---------------------------------------------------------------- HR files
   // ---------------------------------------------------------------- position agreement + training roadmap (Me tab)
