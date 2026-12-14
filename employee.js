@@ -92,14 +92,15 @@
   window.renderPlan = renderPlan = function(p, locked){
     if (typing()) return;
     const tab = mt(), em = emailOf(p, locked);
-    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['hr','Position & files']];
+    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['lion','Lion Meetings'],['hr','Position & files']];
     // The idea log: the person's own, or any person's for a leader. Never for the coach.
-    if (!COACH && (em === ME_ID || EDIT)) tabs.splice(3, 0, ['ideas', 'Idea log']);
+    if (!COACH && (em === ME_ID || EDIT)) tabs.splice(4, 0, ['ideas', 'Idea log']);
     let h = `<div class="planhd"><h2>${esc(p)}${locked ? '' : "'s plan"}</h2></div>
       <div class="mtabs" role="tablist" aria-label="Plan views">${tabs.map(([k,l]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>`;
     if (tab==='today') h += todayHtml(p, locked, em);
     else if (tab==='week') h += weekHtml(p, locked);
     else if (tab==='quarter') h += quarterHtml(p, locked) + (!COACH && (em === ME_ID || EDIT) ? planIdeasHtml(em) : '');
+    else if (tab==='lion' && window.ssLionHtml) h += window.ssLionHtml(p);
     else if (tab==='ideas' && !COACH && (em === ME_ID || EDIT)) h += ideasHtml(p, locked, em);
     else h += hrHtml(p, locked, em);
     $('meView').innerHTML = h;

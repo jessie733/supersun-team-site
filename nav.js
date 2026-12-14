@@ -87,7 +87,7 @@
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
   const TABS = [['today','Today'],['plan','My plan'],['ideas','Idea log'],['msgs','Messages'],['team','Team'],['me','Me'],['lead','Leaders']];
   const SUBS = {
-    plan: [['week','Week by week'],['quarter','Quarter view']],
+    plan: [['week','Week by week'],['quarter','Quarter view'],['lion','Lion Meetings']],
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
     lead: [['all',"Everyone"],['lion','Lion Meeting'],['person','One person'],['cash','Cash plan']]
   };
@@ -110,23 +110,23 @@
     if (SEE && !own()) return 'lead';
     if (COACH) return v === 'me' && V.mt === 'hr' ? 'me' : 'lead';
     const m = V.mt || 'today';
-    return m === 'hr' ? 'me' : m === 'ideas' ? 'ideas' : (m === 'week' || m === 'quarter') ? 'plan' : 'today';
+    return m === 'hr' ? 'me' : m === 'ideas' ? 'ideas' : (m === 'week' || m === 'quarter' || m === 'lion') ? 'plan' : 'today';
   }
   function curSub(t){
-    if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : 'week';
+    if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : V.mt === 'lion' ? 'lion' : 'week';
     if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
     if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : V.view === 'lion' ? 'lion' : 'person';
     return '';
   }
   function go(t, s){
     if (t === 'today'){ V.view = 'me'; V.me = myPerson; V.mt = 'today'; V.day = ''; }
-    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' ? 'quarter' : 'week'); }
+    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' || V.mt === 'lion' ? V.mt : 'week'); }
     else if (t === 'ideas'){ V.view = 'me'; V.me = myPerson; V.mt = 'ideas'; }
     else if (t === 'msgs') V.view = 'chat';
     else if (t === 'team'){ V.view = {score:'team', goals:'goals', org:'org'}[s || 'score']; if (V.view === 'org') selSeat = null; }
     else if (t === 'me'){ V.view = 'me'; V.me = myPerson; V.mt = 'hr'; }
     else if (t === 'lead'){ s = s || 'all';
-      if (s === 'person'){ const others = POS.filter(x => x && x !== myPerson); V.view = 'me'; V.me = (V.leadMe && V.leadMe !== myPerson) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
+      if (s === 'person'){ const others = POS.filter(x => x && x !== myPerson); V.view = 'me'; V.me = (V.leadMe && V.leadMe !== myPerson) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
       else V.view = s; }
     saveV(); renderMe(); window.scrollTo(0, 0);
   }
