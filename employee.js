@@ -102,7 +102,8 @@
     else if (tab==='quarter') h += quarterHtml(p, locked) + (!COACH && (em === ME_ID || EDIT) ? planIdeasHtml(em) : '');
     else if (tab==='lion' && window.ssLionHtml) h += window.ssLionHtml(p);
     else if (tab==='ideas' && !COACH && (em === ME_ID || EDIT)) h += ideasHtml(p, locked, em);
-    else h += hrHtml(p, locked, em);
+    else if (tab==='hr') h += hrHtml(p, locked, em);
+    else h += todayHtml(p, locked, em);
     $('meView').innerHTML = h;
   };
 
