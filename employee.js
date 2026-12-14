@@ -290,7 +290,7 @@
     return PWEEKS.map(w => ({s:w[0], e:w[1], n: Math.round((w[0]-k1)/(7*DAY)) + 1})).filter(w => w.e >= a && w.s <= b); }
   function weekHtml(p, locked){
     const q = planQ(), ts = pTasks(p, q), wks = qWeeks(q), t0 = today0(), [qa] = QR[q-1], canTick = EDIT || (locked && p===myPerson);
-    let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>`;
+    let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>` + (window.ssGoalPctHtml ? window.ssGoalPctHtml(p) : '');
     const late = ts.filter(x => tDue(x) < qa);
     if (late.length) h += `<div class="wk"><h3>Still open from earlier</h3>${late.map(x => taskRow(x, canTick)).join('')}</div>`;
     const curIdx = wks.findIndex(w => t0 >= w.s && t0 <= w.e);
@@ -563,6 +563,7 @@
   const IKIND = {issue: ['Issue', 'Something in the way that needs solving'], opp: ['Opportunity', 'Something we could do better, or a chance to win'], init: ['Initiative', 'An idea you want to add to your growth plan']};
   const ISTAT = [['open','Open'],['working','Working on it'],['done','Solved / done'],['plan','Added to growth plan'],['drop','Dropped']];
   const iLive = i => !['done','plan','drop'].includes(i.status || 'open');
+  window.ssRepOn = repOn; window.ssIdeasAll = () => IDEAS;
   const ideasOf = em => ((em && IDEAS[em]) || {}).items || [];
   let ideaDraft = {kind: 'issue', text: '', note: ''}, ideaMsg = '', ideaOpen = '';
   function ideaRow(i, own){

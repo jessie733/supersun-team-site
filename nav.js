@@ -89,7 +89,7 @@
   const SUBS = {
     plan: [['week','Week by week'],['quarter','Quarter view']],
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
-    lead: [['all',"Everyone"],['person','One person'],['cash','Cash plan']]
+    lead: [['all',"Everyone"],['lion','Lion Meeting'],['person','One person'],['cash','Cash plan']]
   };
   const TITLES = {today:'', plan:'My plan', ideas:'Idea log', msgs:'Messages', team:'Team', me:'', lead:'Leaders'};
 
@@ -106,7 +106,7 @@
     const v = V.view || 'me';
     if (v === 'chat') return 'msgs';
     if (v === 'team' || v === 'goals' || v === 'org') return 'team';
-    if (v === 'all' || v === 'cash') return SEE ? 'lead' : 'today';
+    if (v === 'all' || v === 'cash' || v === 'lion') return SEE ? 'lead' : 'today';
     if (SEE && !own()) return 'lead';
     if (COACH) return v === 'me' && V.mt === 'hr' ? 'me' : 'lead';
     const m = V.mt || 'today';
@@ -115,7 +115,7 @@
   function curSub(t){
     if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : 'week';
     if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
-    if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : 'person';
+    if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : V.view === 'lion' ? 'lion' : 'person';
     return '';
   }
   function go(t, s){
@@ -167,11 +167,15 @@
 
   const baseRenderMe = renderMe;
   renderMe = function(){
-    if (!V.view || (!SEE && (V.view === 'all' || V.view === 'cash'))) V.view = 'me';
+    if (!V.view || (!SEE && (V.view === 'all' || V.view === 'cash' || V.view === 'lion'))) V.view = 'me';
     if (COACH && V.view === 'me' && V.mt !== 'hr' && (!V.me || V.me === myPerson)) V.view = 'all';
     if (V.view === 'me' && !V.mt) V.mt = 'today';
     if (EDIT && V.view === 'me' && !V.me && myPerson) V.me = myPerson;
-    const r = baseRenderMe();
+    const lv = $('lionView'), isL = V.view === 'lion' && SEE;
+    if (lv) lv.hidden = !isL;
+    let r;
+    if (isL){ ['meWrap','teamView','goalsView','meView','orgView','cashView','allView','chatView'].forEach(id => { const x = $(id); if (x) x.hidden = true; }); if (window.renderLion) window.renderLion(lv); }
+    else r = baseRenderMe();
     const t = curTab(), s = curSub(t);
     const hr = new Date().getHours(), hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (myPerson ? ', ' + myPerson : '');
     const tt = t === 'today' ? hi : t === 'me' ? '' : TITLES[t];
