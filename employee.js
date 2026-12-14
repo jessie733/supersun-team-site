@@ -312,7 +312,7 @@
       if (task && (EDIT || task.by===ME_ID || task.toEmail===ME_ID)) { try { await DB.collection('tasks').doc(id).update({done: t.checked}); } catch(err){} } }
   });
   const openCk = new Set();
-  document.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.ckgrp) return; d.open ? openCk.add(d.dataset.ckgrp) : openCk.delete(d.dataset.ckgrp); }, true);
+  document.addEventListener('click', e => { const sm = e.target.closest('details[data-ckgrp] > summary'); if (!sm) return; const d = sm.parentElement, k = d.dataset.ckgrp; d.open ? openCk.delete(k) : openCk.add(k); });
   function ckRow(id, text, sub, on, canTick, extra){
     return `<div class="ck${on?' isdone':''}">${canTick ? `<input type="checkbox" data-dtick="${esc(id)}" ${on?'checked':''} aria-label="Done: ${esc(text)}">` : `<span aria-hidden="true">${on?'&#10003;':'&#9675;'}</span>`}
       <div class="tx"><b>${esc(text)}</b>${sub?`<div class="note">${esc(sub)}</div>`:''}</div>${extra||''}</div>`;
