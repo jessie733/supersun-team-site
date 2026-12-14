@@ -116,6 +116,15 @@ input[type=number]{width:120px;text-align:right}
 button.act,button.ghost,button.danger{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 10px;border-radius:8px;cursor:pointer}
 button.act{background:var(--navy);color:var(--panel);border-color:var(--navy);font-weight:600}
 button.danger{border-color:var(--bad);color:var(--bad)}
+.ckgrp{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--panel)}
+.ckgrp>summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none}
+.ckgrp>summary::-webkit-details-marker{display:none}
+.ckgrp .ckbox{width:20px;height:20px;border:2px solid var(--navy);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.ckgrp.isdone .ckbox{background:var(--navy);color:var(--panel)}
+.ckgrp .tx{flex:1;display:flex;flex-direction:column}
+.ckgrp .chev{transition:transform .15s}
+.ckgrp[open] .chev{transform:rotate(180deg)}
+.ckgrp .ckin{padding:0 12px 8px 22px;border-top:1px solid var(--line)}
 button.link{font:inherit;font-size:12px;border:0;background:none;color:var(--navy);cursor:pointer;padding:0 2px;text-decoration:underline}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -1797,7 +1806,7 @@ return { show };
 }
 </script>
 
-<script src="employee.js?v=04c4a7ba"></script>
+<script src="employee.js?v=715afe4d"></script>
 <script src="onboard.js?v=afa1355d"></script>
 <script src="chat.js?v=9c4716ca"></script>
 <script src="library.js?v=6ff79c12"></script>

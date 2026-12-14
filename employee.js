@@ -150,9 +150,18 @@
     // One-day onboarding items (onboard.js) sit on the checklist for their day, and stay until they're done.
     if (onbT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding'}</div>` + onbT.map(x => taskRow(x, EDIT || own)).join('');
     if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
-    WHENS.forEach(([w, wl]) => { const its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
-      h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
-        EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '')).join(''); });
+    // Start of day and End of day are each one line on the checklist that opens into its own checklist:
+    // the person's own steps first, then the steps everyone has (clock in / win + lesson / clock out).
+    const ckOne = i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
+        EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '');
+    WHENS.forEach(([w, wl]) => { let its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
+      if (w==='day'){ h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(ckOne).join(''); return; }
+      its = its.filter(i => !i.team).concat(its.filter(i => i.team));
+      const n = its.filter(i => ticks[i.id]).length, all = n===its.length, k = key + w;
+      h += `<details class="ckgrp${all ? ' isdone' : ''}" data-ckgrp="${k}"${openCk.has(k) ? ' open' : ''}><summary>
+        <span class="ckbox" aria-hidden="true">${all ? '&#10003;' : ''}</span><span class="tx"><b>${own ? 'Review my ' : ''}${wl.toLowerCase().replace(/^./, c => own ? c : c.toUpperCase())} checklist</b>
+        <span class="note">${n} of ${its.length} done</span></span><span class="chev" aria-hidden="true">&#9662;</span></summary>
+        <div class="ckin">${its.map(ckOne).join('')}</div></details>`; });
     if (EDIT) h += `<div class="addrow"><input type="text" id="dlText" value="${esc(dlDraft.text)}" placeholder="Add a checklist item, e.g. Check van stock before leaving" aria-label="New daily checklist item">
         <select id="dlWhen" aria-label="When in the day">${WHENS.map(([k,l]) => `<option value="${k}"${k===dlDraft.when?' selected':''}>${l}</option>`).join('')}</select>
         <select id="dlDays" aria-label="Which days">${Object.keys(DAYLBL).map(k => `<option value="${k}"${k===dlDraft.days?' selected':''}>${DAYLBL[k]}</option>`).join('')}</select>
@@ -302,6 +311,8 @@
     if (t.dataset && t.dataset.pdone && t.dataset.pdone.startsWith('tasks/')){ const id = t.dataset.pdone.slice(6), task = TASKS.find(x => x.id===id);
       if (task && (EDIT || task.by===ME_ID || task.toEmail===ME_ID)) { try { await DB.collection('tasks').doc(id).update({done: t.checked}); } catch(err){} } }
   });
+  const openCk = new Set();
+  document.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.ckgrp) return; d.open ? openCk.add(d.dataset.ckgrp) : openCk.delete(d.dataset.ckgrp); }, true);
   function ckRow(id, text, sub, on, canTick, extra){
     return `<div class="ck${on?' isdone':''}">${canTick ? `<input type="checkbox" data-dtick="${esc(id)}" ${on?'checked':''} aria-label="Done: ${esc(text)}">` : `<span aria-hidden="true">${on?'&#10003;':'&#9675;'}</span>`}
       <div class="tx"><b>${esc(text)}</b>${sub?`<div class="note">${esc(sub)}</div>`:''}</div>${extra||''}</div>`;
