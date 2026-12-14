@@ -604,6 +604,41 @@
     return h;
   }
   async function saveIdeas(items){ const next = {person: myPerson, items}; IDEAS[ME_ID] = next; await DB.collection('ideas').doc(ME_ID).set(next); }
+  // Quick add from anywhere: a lightbulb button on every screen opens a small form that saves to your own log.
+  (function quickIdea(){
+    const st = document.createElement('style');
+    st.textContent = `#ideaFab{position:fixed;right:16px;bottom:24px;z-index:70;display:flex;align-items:center;gap:6px;border:0;border-radius:24px;padding:11px 16px;background:var(--sun);color:var(--navy);font:inherit;font-weight:700;font-size:14px;box-shadow:0 3px 12px rgba(0,0,0,.18);cursor:pointer}
+      #ideaFab svg{width:18px;height:18px}
+      @media (max-width:899px){#ideaFab{bottom:calc(72px + env(safe-area-inset-bottom,0px));right:12px;padding:10px 14px}}
+      #ideaDlg{border:1px solid var(--line);border-radius:14px;padding:18px;width:min(440px,calc(100vw - 32px));background:var(--panel);color:var(--ink)}
+      #ideaDlg::backdrop{background:rgba(10,20,40,.35)}
+      #ideaDlg h3{margin:0 0 10px}#ideaDlg label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+      #ideaDlg select,#ideaDlg input,#ideaDlg textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit}
+      #ideaDlg .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center}`;
+    document.head.appendChild(st);
+    const fab = document.createElement('button'); fab.id = 'ideaFab'; fab.type = 'button'; fab.hidden = true;
+    fab.setAttribute('aria-label', 'Add to my Idea log');
+    fab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Idea';
+    const dlg = document.createElement('dialog'); dlg.id = 'ideaDlg';
+    dlg.innerHTML = `<form method="dialog" id="qiForm"><h3>Add to my Idea log</h3>
+      <label for="qiKind">Type</label><select id="qiKind">${Object.entries(IKIND).map(([v,[l,d]]) => `<option value="${v}">${l}: ${d.toLowerCase()}</option>`).join('')}</select>
+      <label for="qiText">What is it?</label><input id="qiText" maxlength="300" autocomplete="off">
+      <label for="qiNote">Notes (optional)</label><textarea id="qiNote" rows="2"></textarea>
+      <label class="note" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="qiLion" style="width:auto"> Bring to this week's Lion Meeting</label>
+      <div class="row"><span class="status" id="qiSt"></span><button type="button" class="ghost" id="qiCancel">Cancel</button><button type="submit" class="act" id="qiSave">Add</button></div></form>`;
+    document.body.append(fab, dlg);
+    const show = () => { fab.hidden = !ME_ID || COACH || V.view === 'chat' || V.mt === 'ideas' && V.view === 'me' && (!V.me || V.me === myPerson); };
+    setInterval(show, 800);
+    fab.onclick = () => { $('qiSt').textContent = ''; dlg.showModal(); $('qiText').focus(); };
+    $('qiCancel').onclick = () => dlg.close();
+    $('qiForm').onsubmit = async e => { e.preventDefault();
+      const text = $('qiText').value.trim(); if (!text){ $('qiSt').textContent = 'Write what it is first.'; return; }
+      const now = new Date().toISOString(), b = $('qiSave'); b.disabled = true;
+      try { await saveIdeas(ideasOf(ME_ID).concat({id: 'i' + Date.now().toString(36), kind: $('qiKind').value, text, note: $('qiNote').value.trim(), status: 'open', lion: $('qiLion').checked, plan: false, at: now, upd: now}));
+        $('qiText').value = ''; $('qiNote').value = ''; $('qiLion').checked = false; dlg.close(); if (typeof renderMe === 'function' && V.view === 'me') renderMe(); }
+      catch(err){ $('qiSt').textContent = 'That did not save. Try again.'; }
+      b.disabled = false; };
+  })();
   async function editIdea(id, patch){ const items = ideasOf(ME_ID).map(i => i.id === id ? {...i, ...patch, upd: new Date().toISOString()} : i); await saveIdeas(items); }
   document.addEventListener('click', async e => {
     const b = e.target.closest('#ideaAdd,[data-idea]'); if (!b || !ME_ID) return;
@@ -708,6 +743,11 @@
       <label>Done by<input type="date" id="gpEnd" value="${esc(gDraft.end || ymd(db))}"></label>
       <label>Number it moves (optional)<select id="gpKpi"><option value="">None</option>${((BOARD && BOARD.kpis) || []).map(k => `<option${k.label===gDraft.kpi?' selected':''}>${esc(k.label)}</option>`).join('')}</select></label>
       <div class="btns"><button class="act" type="button" id="gpGo">Assign goal</button></div></div><p class="status" id="gpSt">${esc(gpMsg)}</p>` : '';
+    if (EDIT){ const logs = people.map(x => { const em = idOf(x); if (!em) return '';
+        const l = ideasOf(em).filter(iLive), lion = l.filter(i => i.lion).length, plan = l.filter(i => i.kind === 'init' && i.plan).length;
+        return `<div class="prow"><div class="tx"><b>${esc(x)}</b><div class="note">${l.length ? `${l.length} open${lion ? ` &middot; ${lion} for the Lion Meeting` : ''}${plan ? ` &middot; ${plan} for 90-day planning` : ''}` : 'Nothing in the log yet'}</div></div>
+          <button class="link" type="button" data-ideaopen="${esc(x)}">Open log</button></div>`; }).join('');
+      h += `<div class="wk"><h3>Idea logs</h3><div class="note">Everyone's log, leaders included. Only that person and leadership can see it.</div>${logs}</div>`; }
     if (EDIT){ const rows = people.map(x => { const em = idOf(x), l = ideasOf(em).filter(i => iLive(i) && i.kind === 'init' && i.plan);
         return l.length ? `<div class="prow"><div class="tx"><b>${esc(x)}</b>${l.map(i => `<div class="note">&bull; ${esc(i.text)}${i.note ? ' - ' + esc(i.note) : ''} <button class="link" type="button" data-ideagoal="${esc(i.id)}" data-ideaem="${esc(em)}" data-ideap="${esc(x)}">Make it a goal</button></div>`).join('')}</div></div>` : ''; }).join('');
       h += `<div class="wk"><h3>Initiatives brought to 90-day planning</h3>${rows || '<div class="note">No one has flagged an initiative yet. People flag them in their Idea log.</div>'}</div>`; }
@@ -722,6 +762,8 @@
     if (t.id==='gpStart') gDraft.start = t.value; if (t.id==='gpEnd') gDraft.end = t.value;
     if (t.id==='gpQ'){ gDraft.q = t.value; gDraft.start = ''; gDraft.end = ''; t.blur(); renderAll(); } });
   document.addEventListener('click', async e => {
+    const io = e.target.closest('[data-ideaopen]');
+    if (io && EDIT){ const p = io.dataset.ideaopen; V.view = 'me'; V.me = p; V.mt = 'ideas'; if (p !== myPerson) V.leadMe = p; saveV(); renderMe(); window.scrollTo(0, 0); return; }
     const b = e.target.closest('#gpGo,[data-gpdel],[data-gpfor],[data-ideagoal]'); if (!b || !EDIT) return;
     gpMsg = ''; if (b.dataset.gpfor){ gDraft.to = b.dataset.gpfor; gDraft.idea = null; renderAll(); $('gpText').focus(); return; }
     if (b.dataset.ideagoal){ const i = ideasOf(b.dataset.ideaem).find(x => x.id === b.dataset.ideagoal); if (!i) return;
