@@ -208,6 +208,15 @@
     #orgView.seatpage .seatd h3{font-size:22px}
   }
   #seatBar{display:none}
+  /* Desktop: the seat opens in a panel on the right, next to the chart. */
+  @media (min-width:900px){
+    #orgView.seatside{padding-right:min(560px,44vw)}
+    #orgView.seatside > .seatd, #orgView.seatside > .editor{position:fixed;top:0;right:0;bottom:0;width:min(540px,42vw);margin:0;z-index:40;overflow:auto;
+      display:block;border-radius:0;border:0;border-left:3px solid var(--sun);box-shadow:-8px 0 24px rgba(0,0,0,.18);padding:18px 22px 40px;background:var(--panel)}
+    #orgView.seatside > .seatd > div{margin-top:14px}
+    #orgView.seatside > .seatd h3{font-size:22px;padding-right:40px}
+    #seatX{position:fixed;top:12px;right:16px;z-index:41;font:inherit;font-size:22px;line-height:1;border:1px solid var(--line);background:var(--panel);color:var(--navy);border-radius:8px;width:36px;height:36px;cursor:pointer}
+  }
   @media (max-width:899px){ #orgView.seatpage #seatBar{display:block;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px}
     #seatBar button{font:inherit;font-weight:700;font-size:16px;border:0;background:transparent;color:var(--navy);padding:8px 4px;cursor:pointer} }`;
   document.head.appendChild(seatCss);
@@ -220,11 +229,16 @@
     baseOrg();
     const ov = $('orgView'), page = !!(phone() && selSeat && ov.querySelector('.seatd, .editor'));
     ov.classList.toggle('seatpage', page); document.body.classList.toggle('ssseat', page && !ov.hidden);
+    const side = !phone() && !!selSeat && !!ov.querySelector('.seatd, .editor');
+    ov.classList.toggle('seatside', side);
+    if (side) ov.insertAdjacentHTML('beforeend', '<button type="button" id="seatX" aria-label="Close">&times;</button>');
     if (page) ov.insertAdjacentHTML('afterbegin', '<div id="seatBar"><button type="button" id="seatBack">&larr; Org chart</button></div>');
     if (page && selSeat !== before){ if (!fromPop) history.pushState({ssSeat: selSeat}, ''); window.scrollTo(0, 0); }
     if (!selSeat && before && phone()){ const el = ov.querySelector(`[data-seat="${CSS.escape(before)}"]`); setTimeout(() => { if (chartY) window.scrollTo(0, chartY); else if (el) el.scrollIntoView({block:'center'}); }, 0); }
     shownSeat = selSeat; fromPop = false;
   };
+  document.addEventListener('click', e => { if (e.target.closest('#seatX')){ selSeat = null; editSeat = false; renderOrg(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.view === 'org' && selSeat && !phone()){ selSeat = null; editSeat = false; renderOrg(); } });
   document.addEventListener('click', e => { if (e.target.closest('#seatBack')){ if (history.state && history.state.ssSeat) history.back(); else { selSeat = null; editSeat = false; renderOrg(); } } });
   window.addEventListener('popstate', e => {
     if (V.view !== 'org') return;
