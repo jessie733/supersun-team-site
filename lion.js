@@ -29,6 +29,9 @@
   .lion .st.p{background:var(--bg);color:var(--muted)}
   .lion .why{color:var(--ink)} .lion .why.none{color:var(--muted);font-style:italic}
   .lion .why input{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+  .lion .qz{padding:10px 0;border-bottom:1px solid var(--line)} .lion .qz:last-child{border-bottom:0}
+  .lion .qq{font-weight:700;font-size:15px;margin:6px 0 0;padding:8px 12px;border-left:3px solid var(--sun);background:var(--bg);border-radius:0 8px 8px 0}
+  .lion .qa{margin-top:6px;font-size:14px}
   .lion .grp td{background:var(--bg);font-weight:700;font-size:13px}
   .lion .notes h4{margin:12px 0 4px;font-size:14px}
   .lion .notes h4:first-child{margin-top:0}
@@ -136,8 +139,14 @@
     if (w.older.length) dk += `<tr class="grp"><td colspan="4">Still open from earlier weeks</td></tr>` + w.older.map(rowT).join('');
     h += `<div class="lcard"><h3>On the docket: did it get done?</h3>${dk ? `<div class="scroll"><table class="dk"><thead><tr><th>Status</th><th>Task</th><th class="due">Due</th><th>Why not</th></tr></thead><tbody>${dk}</tbody></table></div>` : '<div class="note">Nothing was on the docket this week.</div>'}</div>`;
 
+    // This week's quiz: each "Learn" task with a quiz prompt, asked at the Lion Meeting.
+    const qz = w.one.filter(t => t.quiz).concat(w.older.filter(t => t.quiz)), qres = n.quiz || {};
+    if (qz.length) h += `<div class="lcard"><h3>This week's quiz</h3><p class="note" style="margin:0 0 8px">${esc(p)} checked off learning these. Ask the question at the Lion Meeting.</p>${qz.map(t => `<div class="qz">
+      <div>${isDone(t) ? '<span class="st y">Learned</span>' : '<span class="st n">Not checked off</span>'} <span class="note">${esc(t.text)}</span></div>
+      <div class="qq">${esc(t.quiz)}</div>${qres[t.id] ? `<div class="qa"><b>How it went:</b> ${esc(qres[t.id])}</div>` : ''}</div>`).join('')}</div>`;
+
     // Meeting record
-    const has = NQ.some(([k]) => lines(n[k]).length) || Object.keys(why).length;
+    const has = NQ.some(([k]) => lines(n[k]).length) || Object.keys(why).length || Object.keys(n.quiz || {}).length;
     h += `<div class="lcard notes"><h3>Meeting notes${canEd ? `<button class="link" type="button" data-ledit style="margin-left:auto">${ed ? 'Done editing' : 'Edit'}</button>` : ''}</h3>`;
     h += n.wave ? `<div class="wave">&#127908; From the Wave recording${n.upd ? ' &middot; updated ' + md(D(n.upd.slice(0, 10))) : ''}${/^https:\/\//.test(n.wave) ? ` &middot; <a href="${esc(n.wave)}" target="_blank" rel="noopener">Open recording</a>` : ''}</div>`
       : !has && !ed ? `<div class="wave">&#127908; Record the Lion Meeting in Wave. Afterwards, ask Claude to "update ${esc(p)}'s Lion Meeting from Wave" and the notes fill in here.</div>` : '';
