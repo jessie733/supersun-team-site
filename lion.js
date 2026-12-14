@@ -140,9 +140,11 @@
     h += `<div class="lcard"><h3>On the docket: did it get done?</h3>${dk ? `<div class="scroll"><table class="dk"><thead><tr><th>Status</th><th>Task</th><th class="due">Due</th><th>Why not</th></tr></thead><tbody>${dk}</tbody></table></div>` : '<div class="note">Nothing was on the docket this week.</div>'}</div>`;
 
     // This week's quiz: each "Learn" task with a quiz prompt, asked at the Lion Meeting.
-    const qz = w.one.filter(t => t.quiz).concat(w.older.filter(t => t.quiz)), qres = n.quiz || {};
-    if (qz.length) h += `<div class="lcard"><h3>This week's quiz</h3><p class="note" style="margin:0 0 8px">${esc(p)} checked off learning these. Ask the question at the Lion Meeting.</p>${qz.map(t => `<div class="qz">
-      <div>${isDone(t) ? '<span class="st y">Learned</span>' : '<span class="st n">Not checked off</span>'} <span class="note">${esc(t.text)}</span></div>
+    const qz = w.one.filter(t => t.quiz).map(t => ({t, st: isDone(t) ? '<span class="st y">Done</span>' : '<span class="st n">Not checked off</span>'}))
+      .concat(w.reps.filter(r => r.t.quiz).map(r => ({t: r.t, st: `<span class="st ${r.d === r.n ? 'y' : r.d ? 'p' : 'n'}">Reviewed ${r.d} of ${r.n} days</span>`})))
+      .concat(w.older.filter(t => t.quiz).map(t => ({t, st: '<span class="st n">Not checked off</span>'}))), qres = n.quiz || {};
+    if (qz.length) h += `<div class="lcard"><h3>This week's quiz</h3><p class="note" style="margin:0 0 8px">What ${esc(p)} was learning this week. Ask the question at the Lion Meeting.</p>${qz.map(({t, st}) => `<div class="qz">
+      <div>${st} <span class="note">${esc(t.text)}</span> ${window.ssOpenBtn ? window.ssOpenBtn(t) : ''}</div>
       <div class="qq">${esc(t.quiz)}</div>${qres[t.id] ? `<div class="qa"><b>How it went:</b> ${esc(qres[t.id])}</div>` : ''}</div>`).join('')}</div>`;
 
     // Meeting record

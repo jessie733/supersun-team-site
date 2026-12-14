@@ -146,7 +146,7 @@
       ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
     h += `<div class="wk"><h3>Daily checklist</h3>`;
     if (given.length || repT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Assigned to me' : 'Assigned to ' + esc(p)}</div>` + given.map(x => taskRow(x, EDIT || own)).join('')
-      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)) + (x.until ? ' until ' + md(D(x.until)) : ''), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, '')).join('');
+      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)) + (x.until ? ' until ' + md(D(x.until)) : ''), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, window.ssOpenBtn ? window.ssOpenBtn(x) : '')).join('');
     // One-day onboarding items (onboard.js) sit on the checklist for their day, and stay until they're done.
     if (onbT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding'}</div>` + onbT.map(x => taskRow(x, EDIT || own)).join('');
     if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
@@ -232,6 +232,7 @@
     let h = baseTaskRow(t, canTick); const n = t.by ? fromName(t) : '';
     if (n && t.by!==ME_ID) h = h.replace('</b>', `</b><div class="note">From ${esc(n)}</div>`);
     if (t.repeat) h = h.replace('</b>', `</b><div class="note">${esc(repLabel(t.repeat, tDue(t)) + (t.until ? ' until ' + md(D(t.until)) : ''))} (check it off on Today)</div>`);
+    if (t.open && window.ssOpenBtn) h = h.replace('</b>', `</b><div style="margin-top:4px">${window.ssOpenBtn(t)}</div>`);
     return h; };
   function updateBadge(){
     const n = newForMe().length;
