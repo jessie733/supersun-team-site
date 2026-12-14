@@ -376,7 +376,7 @@
   // ---------------------------------------------------------------- HR files
   // ---------------------------------------------------------------- position agreement + training roadmap (Me tab)
   // A person's seats: where they're listed as the holder, or (for a position like "New Business Development Rep") the seat it names.
-  const seatsOf = p => (typeof SEATS !== 'undefined' ? SEATS : []).filter(s => s.y27 && s.y27.exists && ((s.y27.holders || []).some(h => h.name === p) || (p && String(s.title || '').toLowerCase().startsWith(String(p).toLowerCase()))));
+  const seatsOf = p => (typeof SEATS !== 'undefined' ? SEATS : []).filter(s => s.y27 && s.y27.exists && ((s.y27.holders || []).some(h => h.name === p) || (s.pending || []).includes(p) || (p && String(s.title || '').toLowerCase().startsWith(String(p).toLowerCase()))));
   const seatById = id => (typeof SEATS !== 'undefined' ? SEATS : []).find(s => s.id === id);
   const roadGoal = (p, sid, ci) => allGoals().find(g => g.owner === p && g.road && g.road.seat === sid && +g.road.chunk === ci);
   let roadStart = {}, roadMsg = '';
