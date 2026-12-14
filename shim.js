@@ -74,10 +74,16 @@
       const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
       b.disabled = false;
       if (error || !data || !data.session) { msg.textContent = 'That code did not work. Check it, or go back and get a new one.'; return; }
-      await afterSignIn(data.session);
+      await afterSignIn(data.session, true);
     };
   }
-  async function afterSignIn(session) {
+  // A signed-in phone stays signed in for 30 days, then asks for a new email code (a lost phone doesn't keep access forever).
+  const MAXAGE = 30 * 86400000;
+  async function afterSignIn(session, fresh) {
+    if (fresh) localStorage.setItem('ssSignedAt', String(Date.now()));
+    const at = +localStorage.getItem('ssSignedAt') || 0;
+    if (!at) localStorage.setItem('ssSignedAt', String(Date.now()));
+    else if (Date.now() - at > MAXAGE) { await sb.auth.signOut(); localStorage.removeItem('ssSignedAt'); showLogin('For security, sign in again with a new code every 30 days.'); return; }
     const email = String((session.user && session.user.email) || '').toLowerCase();
     const { data, error } = await sb.from('members').select('email,person,role,active').eq('email', email).maybeSingle();
     if (error || !data || !data.active) {
@@ -94,7 +100,7 @@
     const w = document.createElement('span'); w.className = 'ss-who';
     w.innerHTML = `<span></span><button class="ghost" type="button">Sign out</button>`;
     w.firstChild.textContent = ME.person + (ME.role === 'leader' ? ' (leader)' : ME.role === 'coach' ? ' (view only)' : '');
-    w.lastChild.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    w.lastChild.onclick = async () => { await sb.auth.signOut(); localStorage.removeItem('ssSignedAt'); location.reload(); };
     bar.appendChild(w);
   }
 
@@ -104,7 +110,8 @@
   const docSnap = (id, data) => ({ id, exists: !!data, data: () => (data ? clone(data) : undefined) });
   const watchers = {};               // collection -> Set of refresh functions
   const chans = {};                  // collection -> live channel
-  const fire = c => (watchers[c] || []).forEach(f => f());
+  const inflight = {};              // collection -> the load in progress, shared by every screen watching it
+  const fire = c => { delete inflight[c]; (watchers[c] || []).forEach(f => f()); };
   // One live channel per collection. Phones drop it when the app goes to the background; if it closes or errors
   // while the app is open, open a fresh one and reload that collection, so nothing sent meanwhile is missed.
   function openChan(c) {
@@ -131,20 +138,34 @@
   }
   // Coming back to the app (or back online): make sure the sign-in is fresh, reconnect any channel that dropped,
   // and reload everything once, so messages sent while the phone was asleep show up without closing the app.
+  // After a longer sleep a phone's live connection can look "joined" but be dead, so it is rebuilt from scratch.
   let hiddenAt = 0, resuming = false;
-  async function resume() {
+  async function resume(hard) {
     if (resuming || !ME.email) return; resuming = true;
-    try { await sb.auth.getSession(); } catch (e) {}
-    Object.keys(watchers).forEach(c => { const ch = chans[c]; if (!ch || ch.state !== 'joined') openChan(c); fire(c); });
+    try { const { data } = await sb.auth.getSession(); if (data && data.session) sb.realtime.setAuth(data.session.access_token); } catch (e) {}
+    if (hard || !sb.realtime.isConnected()) { try { sb.realtime.disconnect(); } catch (e) {} }
+    Object.keys(watchers).forEach(c => { const ch = chans[c]; if (hard || !ch || ch.state !== 'joined') openChan(c); fire(c); });
     resuming = false;
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (Date.now() - hiddenAt > 2000) resume();
+    const away = Date.now() - hiddenAt;
+    if (away > 2000) resume(away > 60000);
+  });
+  // Safety net: while the app is open, messages are re-checked every 20 seconds even if the live connection
+  // silently stopped (it only costs a few KB), and a dead connection is rebuilt.
+  setInterval(() => {
+    if (document.hidden || !ME.email) return;
+    ['chat', 'dm'].forEach(c => { if (watchers[c]) fire(c); });
+    if (!sb.realtime.isConnected()) resume(true);
+  }, 20000);
+  // A phone alert for a new message also tells the open app to load it straight away.
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
+    const c = e.data && e.data.ssRefresh; if (c && watchers[c]) fire(c);
   });
   window.addEventListener('online', resume);
   window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
-  const refreshNow = c => (watchers[c] || []).forEach(f => f());   // our own writes show at once
+  const refreshNow = c => fire(c);   // our own writes show at once
   async function getDoc(c, id) {
     const { data, error } = await sb.from('docs').select('id,data').eq('collection', c).eq('id', id).maybeSingle();
     if (error) throw err(error, 'read_failed');
@@ -182,7 +203,8 @@
       onSnapshot(next, onErr) {
         // A failed load (weak signal, an expired sign-in) is tried again a few times before it counts as an error.
         const run = async (tries = 0) => {
-          let res; try { res = await sb.from('docs').select('id,data').eq('collection', c); } catch (e) { res = { error: e }; }
+          if (!inflight[c]) { const p = sb.from('docs').select('id,data').eq('collection', c).then(r => r, e => ({ error: e })); inflight[c] = p; p.then(() => { if (inflight[c] === p) delete inflight[c]; }); }
+          const res = await inflight[c];
           if (res.error) {
             if (tries < 4) { if (tries === 1) { try { await sb.auth.refreshSession(); } catch (e) {} } setTimeout(() => run(tries + 1), [1000, 2500, 5000, 10000][tries]); return; }
             onErr && onErr(err(res.error, 'read_failed')); return;

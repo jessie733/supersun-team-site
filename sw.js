@@ -21,10 +21,15 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch(err){ d = {body: e.data ? e.data.text() : ''}; }
   e.waitUntil((async () => {
+    // If the app is open, have it load the new item right away instead of waiting on its live connection.
+    const coll = String(d.tag || '').split('-')[0];
+    if (coll) { try { (await self.clients.matchAll({type: 'window', includeUncontrolled: true})).forEach(w => w.postMessage({ssRefresh: coll})); } catch(err){} }
     const n = (await getCount()) + 1; await setCount(n);
     try { if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n); } catch(err){}
+    // Message alerts show who wrote, never what they wrote, so the text can't be read off a locked phone.
+    const isMsg = coll === 'chat' || coll === 'dm';
     await self.registration.showNotification(d.title || 'Supersun Team', {
-      body: d.body || '', icon: 'icon-192.png', tag: d.tag || undefined, data: {view: d.view || ''}
+      body: isMsg ? 'New message. Open the app to read it.' : (d.body || ''), icon: 'icon-192.png', tag: d.tag || undefined, data: {view: d.view || ''}
     });
   })());
 });

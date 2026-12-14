@@ -93,8 +93,8 @@
   async function signUrls(paths){
     const need = [...new Set(paths)].filter(p => p && !hasUrl(p)); if (!need.length) return false;
     try {
-      const { data } = await SS.client.storage.from(BUCKET).createSignedUrls(need, 3600);
-      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) URLS[r.path] = {url: r.signedUrl, until: Date.now() + 50 * 60000}; });
+      const { data } = await SS.client.storage.from(BUCKET).createSignedUrls(need, 900);
+      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) URLS[r.path] = {url: r.signedUrl, until: Date.now() + 12 * 60000}; });
       return true;
     } catch(e){ return false; }
   }
@@ -382,7 +382,7 @@
   const byTime = (a, b) => (a.at || '').localeCompare(b.at || '');
   (async () => {
     const db = await claude.use('db'); if (!db) return;
-    try { const r = await SS.client.rpc('team_people'); PEOPLE = (r && r.data) || []; } catch(e){}
+    SS.client.rpc('team_people').then(r => { PEOPLE = (r && r.data) || []; if (isChat()) draw(false); }, () => {});
     db.collection('chat').onSnapshot(s => {
       TEAMMSG = s.docs.map(d => ({id: d.id, uid: 'c:' + d.id, key: TEAMKEY, ...d.data()})).filter(m => m.text || m.file).sort(byTime);
       gotTeam = true; changed();

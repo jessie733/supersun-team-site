@@ -78,19 +78,20 @@
   const ic = {
     today: '<path d="M4 12.5l5 5L20 6.5"/>',
     plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    ideas: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     msgs: '<path d="M4 5h16v11H9l-5 4z"/>',
     team: '<circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3.5 19c.6-3 2.9-5 5.5-5s4.9 2 5.5 5M14.5 15.2c.8-.7 1.6-1 2.5-1 2 0 3.5 1.6 4 4"/>',
     me: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-6 7-6s6.2 2.4 7 6"/>',
     lead: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'
   };
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
-  const TABS = [['today','Today'],['plan','My plan'],['msgs','Messages'],['team','Team'],['me','Me'],['lead','Leaders']];
+  const TABS = [['today','Today'],['plan','My plan'],['ideas','Idea log'],['msgs','Messages'],['team','Team'],['me','Me'],['lead','Leaders']];
   const SUBS = {
-    plan: [['week','Week by week'],['quarter','Quarter view'],['ideas','Idea log']],
+    plan: [['week','Week by week'],['quarter','Quarter view']],
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
     lead: [['all',"Everyone"],['person','One person'],['cash','Cash plan']]
   };
-  const TITLES = {today:'', plan:'My plan', msgs:'Messages', team:'Team', me:'', lead:'Leaders'};
+  const TITLES = {today:'', plan:'My plan', ideas:'Idea log', msgs:'Messages', team:'Team', me:'', lead:'Leaders'};
 
   const nav = document.createElement('nav'); nav.id = 'ssTabs'; nav.setAttribute('aria-label', 'Main');
   document.body.appendChild(nav);
@@ -109,17 +110,18 @@
     if (SEE && !own()) return 'lead';
     if (COACH) return v === 'me' && V.mt === 'hr' ? 'me' : 'lead';
     const m = V.mt || 'today';
-    return m === 'hr' ? 'me' : (m === 'week' || m === 'quarter' || m === 'ideas') ? 'plan' : 'today';
+    return m === 'hr' ? 'me' : m === 'ideas' ? 'ideas' : (m === 'week' || m === 'quarter') ? 'plan' : 'today';
   }
   function curSub(t){
-    if (t === 'plan') return V.mt === 'quarter' || V.mt === 'ideas' ? V.mt : 'week';
+    if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : 'week';
     if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
     if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : 'person';
     return '';
   }
   function go(t, s){
     if (t === 'today'){ V.view = 'me'; V.me = myPerson; V.mt = 'today'; V.day = ''; }
-    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' || V.mt === 'ideas' ? V.mt : 'week'); }
+    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' ? 'quarter' : 'week'); }
+    else if (t === 'ideas'){ V.view = 'me'; V.me = myPerson; V.mt = 'ideas'; }
     else if (t === 'msgs') V.view = 'chat';
     else if (t === 'team'){ V.view = {score:'team', goals:'goals', org:'org'}[s || 'score']; if (V.view === 'org') selSeat = null; }
     else if (t === 'me'){ V.view = 'me'; V.me = myPerson; V.mt = 'hr'; }
