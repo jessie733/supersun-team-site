@@ -36,6 +36,7 @@
   .lion .notes .empty{margin:0}
   .lion .notes textarea{width:100%;box-sizing:border-box;min-height:64px;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
   .lion .wave{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-size:14px;margin-bottom:10px}
+  .lion table.dk .due{white-space:nowrap}
   @media (max-width:640px){ .lion table.dk .due{display:none} }
   .gpct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
   .gpct:last-child{border-bottom:0}
@@ -110,13 +111,13 @@
       return `<button type="button" data-lperson="${esc(x)}" aria-pressed="${x === p}">${esc(x)}<span class="pc">${w.pct == null ? '-' : w.pct + '%'}</span></button>`; }).join('')}</div>`;
     if (!p) return h + '<div class="empty">No one is on the team list yet.</div></div>';
     const w = weekFor(p, s), id = docId(wk, p), n = LION[id] || {}, why = n.why || {}, canEd = EDIT && !COACH, ed = canEd && editing;
-    const notDone = w.one.filter(t => !isDone(t)).length;
+    const notDone = w.one.filter(t => !isDone(t) && tDue(t) < today0()).length, openN = w.one.filter(t => !isDone(t) && tDue(t) >= today0()).length;
 
     // 1. Scorecard
     h += `<div class="lcard"><h3><span class="step">1</span>Last week at a glance${lead ? ': ' + esc(p) : ''}</h3><div class="stats">
       <div class="stat ${tone(w.pct)}"><b>${w.pct == null ? '-' : w.pct + '%'}</b><span>of this week's docket done</span></div>
       <div class="stat"><b>${w.done} / ${w.total}</b><span>items checked off</span></div>
-      <div class="stat ${notDone ? 'bad' : 'good'}"><b>${notDone}</b><span>tasks not done</span></div>
+      <div class="stat ${notDone ? 'bad' : 'good'}"><b>${notDone}</b><span>past due, not done${openN ? ` &middot; ${openN} still coming up` : ''}</span></div>
       <div class="stat ${w.older.length ? 'bad' : 'good'}"><b>${w.older.length}</b><span>overdue from earlier weeks</span></div></div></div>`;
 
     // % to goal
