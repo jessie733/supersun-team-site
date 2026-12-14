@@ -131,7 +131,7 @@
     const own = !!em && em===ME_ID, canTick = own;
     const ticks = (prog(em).daily || {})[key] || {};
     const onDay = i => (i.days || DAYSETS.wk).includes(wd);
-    const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).map(i => ({...i, team: true}));
+    const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).filter(i => !(i.skip || []).includes(em)).map(i => ({...i, team: true}));  // skip: emails an everyone item leaves out
     const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
     const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t, i.until) : i.date===key);
     const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
@@ -152,7 +152,7 @@
     if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     // Start of day and End of day are each one line on the checklist that opens into its own checklist:
     // Start: everyone's steps (Clock in) first, then the person's own. End: the person's own, then win + lesson and Clock out.
-    const ckOne = i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
+    const ckOne = i => ckRow(i.id, i.text, (i.team ? (i.skip && i.skip.length ? 'Crew · ' : 'Everyone · ') : '') + daysLabel(i.days), !!ticks[i.id], canTick,
         EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '');
     WHENS.forEach(([w, wl]) => { let its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
       if (w==='day'){ h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(ckOne).join(''); return; }
