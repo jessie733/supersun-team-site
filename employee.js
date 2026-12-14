@@ -151,12 +151,12 @@
     if (onbT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding'}</div>` + onbT.map(x => taskRow(x, EDIT || own)).join('');
     if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     // Start of day and End of day are each one line on the checklist that opens into its own checklist:
-    // the person's own steps first, then the steps everyone has (clock in / win + lesson / clock out).
+    // Start: everyone's steps (Clock in) first, then the person's own. End: the person's own, then win + lesson and Clock out.
     const ckOne = i => ckRow(i.id, i.text, (i.team ? 'Everyone · ' : '') + daysLabel(i.days), !!ticks[i.id], canTick,
         EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '');
     WHENS.forEach(([w, wl]) => { let its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
       if (w==='day'){ h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(ckOne).join(''); return; }
-      its = its.filter(i => !i.team).concat(its.filter(i => i.team));
+      its = w==='start' ? its.filter(i => i.team).concat(its.filter(i => !i.team)) : its.filter(i => !i.team).concat(its.filter(i => i.team));
       const n = its.filter(i => ticks[i.id]).length, all = n===its.length, k = key + w;
       h += `<details class="ckgrp${all ? ' isdone' : ''}" data-ckgrp="${k}"${openCk.has(k) ? ' open' : ''}><summary>
         <span class="ckbox" aria-hidden="true">${all ? '&#10003;' : ''}</span><span class="tx"><b>${own ? 'Review my ' : ''}${wl.toLowerCase().replace(/^./, c => own ? c : c.toUpperCase())} checklist</b>
