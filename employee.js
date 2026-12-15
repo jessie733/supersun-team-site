@@ -48,6 +48,9 @@
   .tkok:not(:empty){background:#e8f6ec;border:1px solid #9fd5ae;border-radius:8px;padding:10px 12px;margin-top:8px}
   #tkGo[disabled]{opacity:.6;cursor:default}
   .flash{animation:ssfl 2.5s ease-out;border-radius:8px}
+  .nfrow{border-left:3px solid var(--sun);padding-left:8px;margin:6px 0;border-radius:4px}
+  .nfgot{display:flex;gap:8px;align-items:center;margin:2px 0 6px}
+  .nfgot .pill{color:var(--sun);border-color:var(--sun)}
   @keyframes ssfl{from{background:rgba(255,196,0,.35)}to{background:transparent}}
   #ntBar{position:fixed;right:14px;bottom:14px;z-index:50;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-weight:700;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
   #ntToast{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:51;max-width:92vw;border-radius:10px;padding:10px 14px;background:var(--navy);color:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -135,9 +138,10 @@
     const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
     const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t, i.until) : i.date===key);
     const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
-    // Tasks a teammate assigned: once "Got it" is tapped (or when a leader views someone's plan), they sit at the top of the checklist.
-    const fromMate = x => x.by && x.by!==em && (!own || seen()[x.id] || isDone(x));
-    const given = dueAll.filter(fromMate), onbT = dueAll.filter(x => x.onbDay && !fromMate(x)), due = dueAll.filter(x => !fromMate(x) && !x.onbDay);
+    // Tasks a teammate assigned sit on the checklist between Start of day and End of day, marked New until "Got it" is tapped.
+    const fromMate = x => x.by && x.by!==em;
+    const noDue = isToday ? allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)==null && fromMate(x) && !isDone(x)) : [];
+    const given = dueAll.filter(fromMate).concat(noDue), onbT = dueAll.filter(x => x.onbDay && !fromMate(x)), due = dueAll.filter(x => !fromMate(x) && !x.onbDay);
     const repT = allTasks().filter(x => x.owner===p && x.repeat && !x.done && repOn(x.repeat, tDue(x), t, x.until) && (!x.by || x.by===em || fromMate(x)));
     const all = items.length + mine.length + given.length + repT.length + onbT.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length + repT.filter(x => ticks[x.id]).length + onbT.filter(x => isDone(x)).length;
     const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
@@ -145,16 +149,25 @@
       ${isToday ? '' : '<button class="link" type="button" data-day="0">Back to today</button>'}
       ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
     h += `<div class="wk"><h3>Daily checklist</h3>`;
-    if (given.length || repT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Assigned to me' : 'Assigned to ' + esc(p)}</div>` + given.map(x => taskRow(x, EDIT || own)).join('')
-      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)) + (x.until ? ' until ' + md(D(x.until)) : ''), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, window.ssOpenBtn ? window.ssOpenBtn(x) : '')).join('');
-    // One-day onboarding items (onboard.js) sit on the checklist for their day, and stay until they're done.
-    if (onbT.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding'}</div>` + onbT.map(x => taskRow(x, EDIT || own)).join('');
     if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     // Start of day and End of day are each one line on the checklist that opens into its own checklist:
     // Start: everyone's steps (Clock in) first, then the person's own. End: the person's own, then win + lesson and Clock out.
     const ckOne = i => ckRow(i.id, i.text, (i.team ? (i.skip && i.skip.length ? 'Crew · ' : 'Everyone · ') : '') + daysLabel(i.days), !!ticks[i.id], canTick,
         EDIT ? `<button class="link" type="button" data-dldel="${esc(i.id)}" data-dlteam="${i.team?1:''}">${i.team ? 'Remove for everyone' : 'Remove'}</button>` : '');
-    WHENS.forEach(([w, wl]) => { let its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
+    const gRow = x => { const r = taskRow(x, EDIT || own); if (!(own && !seen()[x.id] && !isDone(x))) return r;
+      return `<div class="nfrow">${r}<div class="nfgot"><span class="pill">New</span><button class="act" type="button" data-tkseen="${esc(x.id)}">Got it</button></div></div>`; };
+    const sec = t => `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${t}</div>`;
+    const assignedHtml = () => (given.length || repT.length ? `<div id="${own ? 'newFor' : 'givenSec'}">` + sec(own ? 'Assigned to me' : 'Assigned to ' + esc(p)) + given.map(gRow).join('')
+      + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)) + (x.until ? ' until ' + md(D(x.until)) : ''), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, window.ssOpenBtn ? window.ssOpenBtn(x) : '')).join('') + '</div>' : '')
+      // One-day onboarding items (onboard.js) sit on the checklist for their day, and stay until they're done.
+      + (onbT.length ? sec(p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding') + onbT.map(x => taskRow(x, EDIT || own)).join('') : '');
+    const mineHtml = () => mine.length ? sec(own ? 'Added by me' : 'Added by ' + esc(p)) + mine.map(i => { const r = ckRow(i.id, i.text, i.rep ? repLabel(i.rep, D(i.date)) : '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
+      return i.id===justAdded ? `<div class="flash">${r}</div>` : r; }).join('') : '';
+    // Order of the day: Start of day, what others assigned, during the day, what I added, End of day.
+    let midDone = false; const mid = () => { if (midDone) return ''; midDone = true; return assignedHtml(); };
+    let mineDone = false; const mineOnce = () => { if (mineDone) return ''; mineDone = true; return mineHtml(); };
+    WHENS.forEach(([w, wl]) => { if (w==='day') h += mid(); if (w==='end'){ h += mid(); h += mineOnce(); }
+      let its = items.filter(i => (i.when || 'day')===w); if (!its.length) return;
       if (w==='day'){ h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${wl}</div>` + its.map(ckOne).join(''); return; }
       its = w==='start' ? its.filter(i => i.team).concat(its.filter(i => !i.team)) : its.filter(i => !i.team).concat(its.filter(i => i.team));
       const n = its.filter(i => ticks[i.id]).length, all = n===its.length, k = key + w;
@@ -162,13 +175,12 @@
         <span class="ckbox" aria-hidden="true">${all ? '&#10003;' : ''}</span><span class="tx"><b>${own ? 'Review my ' : ''}${wl.toLowerCase().replace(/^./, c => own ? c : c.toUpperCase())} checklist</b>
         <span class="note">${n} of ${its.length} done</span></span><span class="chev" aria-hidden="true">&#9662;</span></summary>
         <div class="ckin">${its.map(ckOne).join('')}</div></details>`; });
+    h += mid() + mineOnce();
     if (EDIT) h += `<div class="addrow"><input type="text" id="dlText" value="${esc(dlDraft.text)}" placeholder="Add a checklist item, e.g. Check van stock before leaving" aria-label="New daily checklist item">
         <select id="dlWhen" aria-label="When in the day">${WHENS.map(([k,l]) => `<option value="${k}"${k===dlDraft.when?' selected':''}>${l}</option>`).join('')}</select>
         <select id="dlDays" aria-label="Which days">${Object.keys(DAYLBL).map(k => `<option value="${k}"${k===dlDraft.days?' selected':''}>${DAYLBL[k]}</option>`).join('')}</select>
         <select id="dlFor" aria-label="Whose checklist">${em ? `<option value="me"${dlDraft.for==='me'?' selected':''}>Just ${esc(p)}</option>` : ''}<option value="everyone"${dlDraft.for==='everyone'||!em?' selected':''}>Everyone</option></select>
         <button class="act" type="button" id="dlAdd">Add</button></div>`;
-    if (mine.length) h += `<div class="note" style="margin:8px 0 0;font-weight:700;color:var(--ink)">${own ? 'Added by me' : 'Added by ' + esc(p)}</div>` + mine.map(i => { const r = ckRow(i.id, i.text, i.rep ? repLabel(i.rep, D(i.date)) : '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
-      return i.id===justAdded ? `<div class="flash">${r}</div>` : r; }).join('');
     h += `</div>`;
     if (!em){ h += `<p class="note">${esc(p)} isn't on the team list yet, so only the everyone items show.</p>`; return h; }
     if (own) h += addTaskHtml(key);
@@ -188,7 +200,8 @@
   function newForHtml(){
     const ts = newForMe().sort((a,b) => String(a.due).localeCompare(String(b.due)));
     const canAsk = 'Notification' in window && Notification.permission==='default';
-    if (!ts.length) return canAsk ? `<p class="note"><button class="link" type="button" id="ntAsk">Turn on alerts on this device</button> to get a pop-up when someone gives you a task.</p>` : '';
+    // New tasks now sit on the checklist itself (marked New, with Got it), so this only offers alerts.
+    if (true || !ts.length) return canAsk ? `<p class="note"><button class="link" type="button" id="ntAsk">Turn on alerts on this device</button> to get a pop-up when someone gives you a task.</p>` : '';
     return `<div class="wk newfor" id="newFor"><h3>New for you</h3>${ts.map(t => `<div class="prow"><div class="tx"><b>${esc(t.text)}</b>
         <div class="note">From ${esc(fromName(t) || 'a teammate')}${t.due ? ' &middot; due ' + md(D(t.due)) : ''}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
         <button class="act" type="button" data-tkseen="${esc(t.id)}">Got it</button></div>`).join('')}
