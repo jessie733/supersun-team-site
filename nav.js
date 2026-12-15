@@ -45,6 +45,13 @@
   .ssav{width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--panel);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none}
   body.ssnav main.wrap > h1{display:flex;align-items:center;gap:8px}
   #ssTabs .whoami{display:none}
+  .ssref{font:inherit;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--navy);border-radius:99px;cursor:pointer;font-size:13px;font-weight:600;padding:0 12px;min-height:36px}
+  .ssref svg{width:18px;height:18px;flex:none}
+  .ssref.spin svg{animation:ssspin .7s linear infinite}
+  @keyframes ssspin{to{transform:rotate(360deg)}}
+  #ssTabs .ssref{display:none}
+  #ssRefTop{width:40px;height:40px;padding:0;justify-content:center;flex:none}
+  #ssRefTop span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   @media (max-width:899px){
     body.ssnav{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
     #ssTabs{left:0;right:0;bottom:0;border-top:1px solid var(--line);padding:4px 2px calc(4px + env(safe-area-inset-bottom,0px));justify-content:space-around;box-shadow:0 -2px 10px rgba(0,0,0,.06)}
@@ -61,6 +68,8 @@
     #ssTabs button:hover{background:var(--bg)}
     #ssTabs button[aria-current="page"]{background:var(--bg)}
     #ssTabs .bdg{position:static;margin-left:auto}
+    #ssTabs .ssref{display:flex;margin-top:auto;border-radius:10px;justify-content:flex-start;gap:12px;font-size:15px;padding:10px 12px;color:var(--muted)}
+    #ssTabs .ssref:hover{background:var(--bg);color:var(--navy)}
     body.ssnav main.wrap > h1{display:none}
   }
   #ssSub{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
@@ -131,11 +140,18 @@
     saveV(); renderMe(); window.scrollTo(0, 0);
   }
 
+  // Refresh: reloads the app on the same page, with the newest version and data (an installed app has no reload button).
+  const REF = `<button type="button" class="ssref" data-ssref aria-label="Refresh the app"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Refresh</span></button>`;
+  document.addEventListener('click', async e => { const b = e.target.closest('[data-ssref]'); if (!b) return;
+    document.querySelectorAll('[data-ssref]').forEach(x => { x.classList.add('spin'); x.disabled = true; });
+    try { saveV(); } catch(err){}
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await Promise.race([reg.update(), new Promise(r => setTimeout(r, 1500))]); } catch(err){}
+    location.reload(); });
   function drawTabs(){
     const t = curTab(), b = window.ssBadges || {};
     const n = {today: b.tasks || 0, msgs: b.chat || 0};
     nav.innerHTML = `<div class="brand"><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M8 0 0 13h5l-2 9 11-14H8z" fill="var(--sun)"/></svg>Supersun</div>` + (myPerson ? `<div class="whoami"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span><span>${esc(myPerson)}</span></div>` : '') +
-      TABS.filter(([k]) => COACH ? ['team','lead','me'].includes(k) : (k !== 'lead' || EDIT)).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('');
+      TABS.filter(([k]) => COACH ? ['team','lead','me'].includes(k) : (k !== 'lead' || EDIT)).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('') + REF;
   }
   nav.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   sub.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(curTab(), b.dataset.sub); });
@@ -180,7 +196,8 @@
     const hr = new Date().getHours(), hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (myPerson ? ', ' + myPerson : '');
     const tt = t === 'today' ? hi : t === 'me' ? '' : TITLES[t];
     title.textContent = tt || ''; title.hidden = !tt;
-    const who = $('ssWho'); if (h1){ if (!who && myPerson) h1.insertAdjacentHTML('beforeend', `<span id="ssWho"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span>${esc(myPerson)}</span>`); }
+    const who = $('ssWho'); if (h1){ if (!who && myPerson) h1.insertAdjacentHTML('beforeend', `<span id="ssWho"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span>${esc(myPerson)}</span>`);
+      if (!$('ssRefTop')) h1.insertAdjacentHTML('beforeend', REF.replace('class="ssref"', 'class="ssref" id="ssRefTop"')); }
     const subs = SUBS[t];
     sub.innerHTML = subs ? `<div class="seg" role="group" aria-label="${esc(TITLES[t] || 'Section')}">${subs.map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === s}">${l}</button>`).join('')}</div>` : '';
     sub.hidden = !subs;
