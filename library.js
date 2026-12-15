@@ -49,6 +49,7 @@
   }
   window.ssOpenDoc = (doc, sec) => { load(); cur = {doc, sec: sec || ''}; draw(); if (!dlg.open) dlg.showModal(); };
   window.ssOpenBtn = t => { if (!t || !t.open) return ''; const [doc, sec] = String(t.open).split('#');
+    if (/^https:\/\//.test(t.open)) return `<a class="opendoc" href="${esc(t.open)}" target="_blank" rel="noopener">${/loom\.com/.test(t.open) ? 'Watch the video' : 'Open link'} &rarr;</a>`;
     return `<button class="opendoc" type="button" data-opendoc="${esc(t.open)}" aria-label="Open ${esc(doc)} section ${esc(sec || '')}">Open ${sec ? 'section ' + esc(sec) : ''} &rarr;</button>`; };
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-opendoc]'); if (o){ e.preventDefault(); const [doc, sec] = o.dataset.opendoc.split('#'); window.ssOpenDoc(doc, sec); return; }

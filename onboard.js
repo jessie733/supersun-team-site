@@ -10,6 +10,7 @@
 //         'rep'   = a repeating daily-checklist item: extra = {every: 'weekdays'|'weekly', until: [week, day]}
 (() => {
   const KEY = 'bd', REP = 'New Business Development Rep', NOTE = 'New Business Development onboarding';
+  const APP_VIDEO = 'https://www.loom.com/share/24d933ce3f9449c6b5f93b2380caf5dc';   // day 1 for every new hire
   const EVENTS = 'PT50, NARI, Women’s Council of Realtors (WCR) and WBRE';
   const T = [
     // ---------------- the rep: week by week (My Plan)
@@ -36,6 +37,7 @@
     ['rep', [13,5], 'plan', 'Day 90 review; final playbook; suggest changes to this plan for the next hire'],
     // ---------------- the rep: day by day, Weeks 1-2
     ['rep', [1,1], 'day', 'Paperwork and I-9'],
+    ['rep', [1,1], 'day', 'Watch the Supersun Team app walkthrough video', {open: APP_VIDEO}],
     ['rep', [1,2], 'day', 'Read the Supersun playbook: who we are, what we do, how we do it and why'],
     ['rep', [1,3], 'day', 'First outreach on your own: one person new to Supersun (business you generate yourself earns commission from day one)'],
     ['rep', [1,1], 'day', 'Log in to Google, GoHighLevel and the phone; turn on 2-step verification'],
@@ -167,9 +169,10 @@
         const doc = {goal: `onb-${KEY}-${who.toLowerCase()}`, text, owner, toEmail: emailOf(owner), due, week: ymd(monday(D(due))), note: NOTE, done: false,
           by: '', byName: 'Onboarding plan', onb: {key: KEY, item: ids[i], kind}, onbDay: kind === 'day'};
         if (kind === 'rep'){ doc.repeat = x.every; doc.until = ymd(s0 + off(x.until) * DAY); }
+        if (x && x.open) doc.open = x.open;
         if (!ex){ jobs.push(() => DB.collection('tasks').doc(id).set({...doc, assigned: today, created: now})); return; }
-        if (ex.due !== doc.due || ex.text !== doc.text || ex.owner !== doc.owner || (ex.until || '') !== (doc.until || '') || (ex.repeat || '') !== (doc.repeat || '') || (!ex.toEmail && doc.toEmail))
-          jobs.push(() => DB.collection('tasks').doc(id).update({due: doc.due, week: doc.week, text: doc.text, owner: doc.owner, toEmail: doc.toEmail || ex.toEmail || '', until: doc.until || null, repeat: doc.repeat || null}));
+        if (ex.due !== doc.due || ex.text !== doc.text || ex.owner !== doc.owner || (ex.until || '') !== (doc.until || '') || (ex.repeat || '') !== (doc.repeat || '') || (!ex.toEmail && doc.toEmail) || (ex.open || '') !== (doc.open || ''))
+          jobs.push(() => DB.collection('tasks').doc(id).update({due: doc.due, week: doc.week, text: doc.text, owner: doc.owner, toEmail: doc.toEmail || ex.toEmail || '', until: doc.until || null, repeat: doc.repeat || null, open: doc.open || null}));
       });
       Object.values(have).forEach(t => { if (!t.done && !isDone(t)) jobs.push(() => DB.collection('tasks').doc(t.id).delete()); });   // items taken out of the plan
       for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(j => j().catch(() => {})));
