@@ -137,19 +137,21 @@
     const teamItems = ((DAILY.everyone || {}).items || []).filter(onDay).filter(i => !(i.skip || []).includes(em)).map(i => ({...i, team: true}));  // skip: emails an everyone item leaves out
     const items = teamItems.concat(((em && DAILY[em]) || {}).items || []).filter(onDay);
     const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t, i.until) : i.date===key);
-    const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
+    // This week's plan tasks (Mon-Sun around the day shown), plus anything still open from before.
+    const ws = t - ((wd + 6) % 7) * 86400000, we = ws + 6 * 86400000;
+    const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && ((tDue(x) >= ws && tDue(x) <= we) || (isToday && tDue(x) < ws && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
     // Tasks a teammate assigned sit on the checklist between Start of day and End of day, marked New until "Got it" is tapped.
     const fromMate = x => x.by && x.by!==em;
     const noDue = isToday ? allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)==null && fromMate(x) && !isDone(x)) : [];
-    const given = dueAll.filter(fromMate).concat(noDue), onbT = dueAll.filter(x => x.onbDay && !fromMate(x)), due = dueAll.filter(x => !fromMate(x) && !x.onbDay);
+    const given = dueAll.filter(fromMate).concat(noDue), onbT = dueAll.filter(x => x.onbDay && !fromMate(x) && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x)))), due = dueAll.filter(x => !fromMate(x) && !x.onbDay);
     const repT = allTasks().filter(x => x.owner===p && x.repeat && !x.done && repOn(x.repeat, tDue(x), t, x.until) && (!x.by || x.by===em || fromMate(x)));
-    const all = items.length + mine.length + given.length + repT.length + onbT.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length + repT.filter(x => ticks[x.id]).length + onbT.filter(x => isDone(x)).length;
+    const all = items.length + mine.length + given.length + repT.length + onbT.length + due.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length + repT.filter(x => ticks[x.id]).length + onbT.filter(x => isDone(x)).length + due.filter(x => isDone(x)).length;
     const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});
     let h = `<div class="dnav"><button class="link" type="button" data-day="-1" aria-label="Previous day">&larr;</button><h3>${isToday ? 'Today, ' : ''}${esc(label)}</h3><button class="link" type="button" data-day="1" aria-label="Next day">&rarr;</button>
       ${isToday ? '' : '<button class="link" type="button" data-day="0">Back to today</button>'}
       ${all ? `<span class="sumbar"><span class="meter"><i style="width:${Math.round(done/all*100)}%"></i></span>${done} of ${all} done</span>` : ''}</div>`;
     h += `<div class="wk"><h3>Daily checklist</h3>`;
-    if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
+    if (!items.length && !mine.length && !given.length && !repT.length && !onbT.length && !due.length) h += `<div class="note">${EDIT ? 'No checklist items for this day yet. Add them below.' : 'Nothing on your checklist for this day.'}</div>`;
     // Start of day and End of day are each one line on the checklist that opens into its own checklist:
     // Start: everyone's steps (Clock in) first, then the person's own. End: the person's own, then win + lesson and Clock out.
     const ckOne = i => ckRow(i.id, i.text, (i.team ? (i.skip && i.skip.length ? 'Crew · ' : 'Everyone · ') : '') + daysLabel(i.days), !!ticks[i.id], canTick,
@@ -160,6 +162,7 @@
     const assignedHtml = () => (given.length || repT.length ? `<div id="${own ? 'newFor' : 'givenSec'}">` + sec(own ? 'Assigned to me' : 'Assigned to ' + esc(p)) + given.map(gRow).join('')
       + repT.map(x => ckRow(x.id, x.text, [fromName(x) && x.by!==em ? 'From ' + fromName(x) : '', repLabel(x.repeat, tDue(x)) + (x.until ? ' until ' + md(D(x.until)) : ''), x.note || ''].filter(Boolean).join(' \u00b7 '), !!ticks[x.id], canTick, window.ssOpenBtn ? window.ssOpenBtn(x) : '')).join('') + '</div>' : '')
       // One-day onboarding items (onboard.js) sit on the checklist for their day, and stay until they're done.
+      + (due.length ? sec((own ? 'My' : esc(p) + "'s") + ' tasks this week') + due.map(x => taskRow(x, EDIT || own)).join('') : '')
       + (onbT.length ? sec(p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding') + onbT.map(x => taskRow(x, EDIT || own)).join('') : '');
     const mineHtml = () => mine.length ? sec(own ? 'Added by me' : 'Added by ' + esc(p)) + mine.map(i => { const r = ckRow(i.id, i.text, i.rep ? repLabel(i.rep, D(i.date)) : '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
       return i.id===justAdded ? `<div class="flash">${r}</div>` : r; }).join('') : '';
@@ -184,9 +187,6 @@
     h += `</div>`;
     if (!em){ h += `<p class="note">${esc(p)} isn't on the team list yet, so only the everyone items show.</p>`; return h; }
     if (own) h += addTaskHtml(key);
-    h += `<div class="wk"><h3>Plan tasks due${isToday ? ' today or overdue' : ' this day'}</h3>`;
-    h += due.length ? due.map(x => taskRow(x, EDIT || own)).join('') : `<div class="note">No plan tasks due${isToday ? ' today' : ''}.</div>`;
-    h += `</div>`;
     if (own) h = waitingHtml() + newForHtml() + h + sentHtml();
     return h;
   }
