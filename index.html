@@ -252,7 +252,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView table.rep th.grp{text-align:center;border-left:2px solid var(--line)} #cashView table.rep .gl{border-left:2px solid var(--line)}
 #cashView table.rep tr.sum td{font-weight:700;border-top:2px solid var(--line)}
 .viewonly .vobar{display:block} .vobar{display:none;background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:13.5px}
-.viewonly #cashView .av,.viewonly #cashView [data-close],.viewonly #c_projT input,.viewonly #c_projT select,.viewonly #c_projT button,.viewonly #c_projOn,.viewonly #allList input[type=checkbox],.viewonly #meView input[type=checkbox],.viewonly #gantt input,.viewonly #gantt select{pointer-events:none}
+.viewonly #cashView .av,.viewonly #cashView [data-close],.viewonly #c_projT input,.viewonly #c_projT select,.viewonly #c_projT button,.viewonly #c_projOn,.viewonly #c_billsT input,.viewonly #c_billsT button,.viewonly #allList input[type=checkbox],.viewonly #meView input[type=checkbox],.viewonly #gantt input,.viewonly #gantt select{pointer-events:none}
 .viewonly [data-mt="hr"],.viewonly #c_addProj,.viewonly #assignBox,.viewonly #aStatus2,.viewonly #loginList,.viewonly [data-asfor]{display:none!important}
 #cashView .cf td:first-child,#cashView .cf th:first-child{position:sticky;left:0;z-index:2;background:inherit;text-align:left;max-width:360px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
 #cashView .cf th:first-child{z-index:3;background:var(--panel)}
@@ -322,6 +322,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .editor .wide input{width:100%}
 #cashView .editor .btns{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
 #cashView .status{font-size:12.5px;color:var(--muted);margin:4px 0}
+#cashView .bch{display:block;font-size:12.5px;white-space:nowrap}
+#cashView .badd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:12px}
+#cashView .badd label{display:inline-flex;gap:4px;align-items:center}
+#cashView .badd input[type=number]{width:90px}
 #cashView .ctrls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0 4px}
 #cashView nav.tabs{border-top:0;border-bottom:1px solid var(--line);margin-bottom:6px}
 #cashView nav.tabs button{font-family:var(--f-display);font-weight:600;font-size:16px;letter-spacing:.3px;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;cursor:pointer;white-space:nowrap}
@@ -471,8 +475,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <h3>Other what-ifs</h3>
     <p class="note">Try a number and watch the Overview. These don't change your Excel file. Reset to plan puts everything back.</p>
     <div class="panel"><div class="form" id="c_wform"></div></div>
-    <h3>Monthly bills (base amount from Jan 1)</h3>
+    <h3>Monthly bills</h3>
+    <p class="note">Change what a bill costs from Jan 1, or add a change on a date (for example, from Mar 1 it goes from $300 to $450). Every change goes into the plan right away and saves for Jessie and Gabe.</p>
     <div class="scroll"><table id="c_billsT"></table></div>
+    <p class="status" id="c_billMsg" role="status"></p>
   </section>
 
   <div hidden><div id="c_zoom"></div><select id="c_ownerF"></select><button id="c_addGoal"></button><button id="c_managePos"></button><div id="c_areaF"></div><p id="c_gStatus"></p><div id="c_editor"></div><div id="c_gantt"></div></div>
@@ -1080,7 +1086,7 @@ const BASE = JSON.parse(JSON.stringify(MODEL));
 let S;
 function freshState(){
   return { inputs: JSON.parse(JSON.stringify(BASE.inputs)),
-           people: JSON.parse(JSON.stringify(BASE.people)), bills: BASE.bills.map(b=>({key:b.key, base:b.base})),
+           people: JSON.parse(JSON.stringify(BASE.people)), bills: BASE.bills.map(b=>({key:b.key, base:b.base, ch: JSON.parse(JSON.stringify(b.changes||[]))})),
            period: 'W', steps: 3, profitGoal: BASE.goals.prof_lo, zoom: 0, areas: {}, ownerF: '' };
 }
 function load(){ try { const s = JSON.parse(localStorage.getItem('ss27') || 'null'); if (s && s.v===5) return s.state; } catch(e){} return null; }
@@ -1090,6 +1096,8 @@ function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S
   if (typeof EDIT !== 'undefined' && EDIT && !window.ssCoach && planSynced){ clearTimeout(shareT); shareT = setTimeout(() => { const j = JSON.stringify(S);
     if (j===shared || !DB) return; shared = j; DB.doc('exec/plan').set({json: j, at: new Date().toISOString()}).catch(() => { shared = ''; }); }, 2000); } }
 S = load() || freshState();
+// A bill's dated changes: the ones set in the app, else the ones from the Excel model.
+const billCh = i => (S.bills[i] && Array.isArray(S.bills[i].ch)) ? S.bills[i].ch : (BASE.bills[i].changes || []);
 // Dec 2026: the BD seat is final as the New Business Development Representative, $50K base (per-job pay is estimated in 6107).
 (() => { const fix = list => (list || []).forEach(p => { if (/business development/i.test(p.name || '') && !p._bd2){ p.name = 'New Business Development Representative'; p.rate = 50000; p._bd2 = 1;
   p.note = 'Start tied to a trigger (large project signed, or cash $30K above the floor). $50K base, reviewed at Day 90. Pay per result estimated on line 6107. Fleet card for gas.'; } });
@@ -1108,7 +1116,7 @@ function compute(over, act){
   const proj = PROJECTS.map(p => ({...p, include: num(p.include), contract: num(p.contract), months: num(p.months)||1, start: p.start? D(p.start):0}));
   proj.forEach(p => { p.end = (p.start && p.include) ? p.start + (Math.round(p.months*365/12)-1)*DAY : 0; p.mid = p.start + Math.round(p.months*365/24)*DAY; });
   const veh = BASE.vehicles.map((v,i) => ({...v, start: i===0 ? startJ2 : (v.start? D(v.start):0)}));
-  const bills = BASE.bills.map((b,i) => ({...b, base: num(S.bills[i].base), ch: b.changes.map(([d,a]) => [D(d), a]).sort((x,y)=>x[0]-y[0])}));
+  const bills = BASE.bills.map((b,i) => ({...b, base: num(S.bills[i].base), ch: billCh(i).map(([d,a]) => [D(d), num(a)]).sort((x,y)=>x[0]-y[0])}));
   const billAmt = (b,t) => { let a = b.base; for (const [d,v] of b.ch) if (d<=t) a = v; return a; };
   const hol = BASE.holidays.map(([d,f]) => [D(d), f]);
   const pullIn = (dd, w) => { const pA = mkDate(Y(w.ws), M(w.ws), Math.min(dd, dim(w.ws))); if (pA>=w.ws && pA<=w.we) return pA;
@@ -1627,8 +1635,13 @@ const WF = [
 ];
 function renderWhatIf(){
   $('wform').innerHTML = WF.map(([l,k,st,isPct]) => `<label for="c_wf_${k}"><span>${l}</span><input type="number" id="c_wf_${k}" data-k="${k}" data-p="${isPct?1:0}" step="${isPct?st:st}" value="${isPct ? +(S.inputs[k]*100).toFixed(2) : S.inputs[k]}"></label>`).join('');
-  $('billsT').innerHTML = '<tr><th class="l">Bill</th><th>Pulls on</th><th>Base $/mo</th><th>In the plan</th><th class="l">Note</th></tr>' + BASE.bills.map((b,i) =>
-    `<tr><td class="l">${esc(b.label)}</td><td>${b.day?('day '+b.day):'spread'}</td><td><input type="number" id="c_bill${i}" data-b="${i}" step="1" value="${S.bills[i].base}"></td><td>${fmt$(b.base)}</td><td class="l note">${esc(b.note)}</td></tr>`).join('');
+  const nx = new Date(); const firstNext = ymd(Date.UTC(nx.getUTCFullYear(), nx.getUTCMonth()+1, 1));
+  $('billsT').innerHTML = '<tr><th class="l">Bill</th><th>Pulls on</th><th>From Jan 1 $/mo</th><th class="l">Changes on a date</th><th class="l">Note</th></tr>' + BASE.bills.map((b,i) => {
+    const chs = billCh(i).map(([d,a],k) => `<span class="bch">From ${md(D(d))}: <b>${fmt$(num(a))}</b>/mo <button class="link" type="button" data-bdel="${i}:${k}" aria-label="Remove the ${md(D(d))} change to ${esc(b.label)}">remove</button></span>`).join('');
+    return `<tr><td class="l">${esc(b.label)}</td><td>${b.day?('day '+b.day):'spread'}</td><td><input type="number" id="c_bill${i}" data-b="${i}" step="1" value="${S.bills[i].base}" aria-label="${esc(b.label)} from Jan 1"></td>
+      <td class="l">${chs}<button class="link" type="button" data-badd="${i}">+ Change from a date</button>
+      <span class="badd" id="c_badd${i}" hidden><label>Starting <input type="date" id="c_bd${i}" value="${firstNext}"></label> <label>New $/mo <input type="number" id="c_ba${i}" step="1" value="${S.bills[i].base}"></label> <button class="act" type="button" data-bgo="${i}">Push to plan</button></span></td>
+      <td class="l note">${esc(b.note)}</td></tr>`; }).join('');
   $('solveGoal').value = S.profitGoal;
   $('stp3').setAttribute('aria-pressed', S.steps===3); $('stp1').setAttribute('aria-pressed', S.steps===1);
 }
@@ -1739,7 +1752,18 @@ $('gantt').addEventListener('change', async e => {
 });
 // what-ifs + solver
 $('wform').addEventListener('change', e => { const t = e.target, k = t.dataset.k; if (!k) return; S.inputs[k] = t.value==='' ? 0 : (+t.dataset.p ? +t.value/100 : +t.value); renderAll(); });
-$('billsT').addEventListener('change', e => { const i = e.target.dataset.b; if (i==null) return; S.bills[+i].base = +e.target.value || 0; renderAll(); });
+const billMsg = t => { $('billMsg').textContent = t; };
+$('billsT').addEventListener('change', e => { const i = e.target.dataset.b; if (i==null) return; S.bills[+i].base = +e.target.value || 0; renderAll();
+  billMsg(`In the plan: ${BASE.bills[+i].label} is ${fmt$(S.bills[+i].base)}/mo from Jan 1.`); });
+$('billsT').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.badd != null){ const f = $('badd'+t.dataset.badd); f.hidden = !f.hidden; if (!f.hidden) $('ba'+t.dataset.badd).focus(); return; }
+  if (t.dataset.bgo != null){ const i = +t.dataset.bgo, d = $('bd'+i).value, a = $('ba'+i).value;
+    if (!d || a===''){ billMsg('Pick a start date and a new amount.'); return; }
+    const ch = billCh(i).filter(x => x[0] !== d).concat([[d, +a || 0]]).sort((x,y) => x[0] < y[0] ? -1 : 1);
+    S.bills[i].ch = ch; renderWhatIf(); renderAll(); billMsg(`In the plan: ${BASE.bills[i].label} changes to ${fmt$(+a||0)}/mo starting ${md(D(d))}.`); return; }
+  if (t.dataset.bdel){ const [i,k] = t.dataset.bdel.split(':').map(Number); const ch = billCh(i).slice(); const [gone] = ch.splice(k,1);
+    S.bills[i].ch = ch; renderWhatIf(); renderAll(); billMsg(`Removed the ${md(D(gone[0]))} change to ${BASE.bills[i].label}.`); }
+});
 $('solveGoal').addEventListener('change', e => { S.profitGoal = +e.target.value || 0; renderAll(); });
 $('stp3').onclick = () => { S.steps = 3; renderWhatIf(); save(); };
 $('stp1').onclick = () => { S.steps = 1; renderWhatIf(); save(); };
