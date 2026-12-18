@@ -57,7 +57,7 @@
   `;
   document.head.appendChild(css);
 
-  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:'', rep:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null, tkBusy = false, tkLast = null;
+  let TEAM = [], tkDraft = {to:'', text:'', due:'', note:'', rep:'', rem:''}, tkMsg = '', tkBad = false, justAdded = '', knownTasks = null, tkBusy = false, tkLast = null;
   let HR = [], DAILY = {}, hrDraft = {title:'', url:'', kind:'How we work', for:'all'}, dlDraft = {text:'', days:'wk', when:'day', for:'me'}, myDraft = '';
   const WHENS = [['start','Start of day'],['day','During the day'],['end','End of day']];
   const KINDS = ['How we work', 'My position', 'Pay & benefits', 'Policies & safety', 'Training', 'Other'];
@@ -164,7 +164,7 @@
       // One-day onboarding items (onboard.js) sit on the checklist for their day, and stay until they're done.
       + (due.length ? sec((own ? 'My' : esc(p) + "'s") + ' tasks this week') + due.map(x => taskRow(x, EDIT || own)).join('') : '')
       + (onbT.length ? sec(p === 'New Business Development Rep' ? 'Your first 90 days' : 'New Business Development onboarding') + onbT.map(x => taskRow(x, EDIT || own)).join('') : '');
-    const mineHtml = () => mine.length ? sec(own ? 'Added by me' : 'Added by ' + esc(p)) + mine.map(i => { const r = ckRow(i.id, i.text, i.rep ? repLabel(i.rep, D(i.date)) : '', !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
+    const mineHtml = () => mine.length ? sec(own ? 'Added by me' : 'Added by ' + esc(p)) + mine.map(i => { const r = ckRow(i.id, i.text, [i.rep ? repLabel(i.rep, D(i.date)) : '', i.remind ? '\u{1F514} ' + remLabel(i.remind) : ''].filter(Boolean).join(' \u00b7 '), !!ticks[i.id], canTick, own ? `<button class="link" type="button" data-mydel="${esc(i.id)}">Remove</button>` : '');
       return i.id===justAdded ? `<div class="flash">${r}</div>` : r; }).join('') : '';
     // Order of the day: Start of day, what others assigned, during the day, what I added, End of day.
     let midDone = false; const mid = () => { if (midDone) return ''; midDone = true; return assignedHtml(); };
@@ -207,6 +207,10 @@
         <button class="act" type="button" data-tkseen="${esc(t.id)}">Got it</button></div>`).join('')}
       ${canAsk ? `<p class="note" style="margin:8px 0 0"><button class="link" type="button" id="ntAsk">Turn on alerts on this device</button> to get a pop-up next time.</p>` : ''}</div>`;
   }
+  // Times a task can ping its owner's phone on the day it's due (Central time). The push function sends them.
+  const REMS = [['07:30','7:30 AM'],['08:00','8:00 AM'],['09:00','9:00 AM'],['10:00','10:00 AM'],['11:00','11:00 AM'],['12:00','12:00 PM'],['13:00','1:00 PM'],['14:00','2:00 PM'],['15:00','3:00 PM'],['16:00','4:00 PM'],['17:00','5:00 PM'],['18:00','6:00 PM'],['19:00','7:00 PM']];
+  const remLabel = v => (REMS.find(r => r[0] === v) || [, v])[1];
+  window.ssRemLabel = remLabel;
   function addTaskHtml(dayKey){
     const others = TEAM.filter(x => x.email!==ME_ID), forMe = !tkDraft.to;
     return `<div class="wk" id="addBox"><h3>Add a task</h3>
@@ -215,6 +219,7 @@
         <label>Assign to<select id="tkTo"><option value="">Me</option>${others.map(x => `<option value="${esc(x.person)}"${x.person===tkDraft.to?' selected':''}>${esc(x.person)}</option>`).join('')}</select></label>
         <label><span id="tkDueLab">${tkDraft.rep ? 'First day' : 'Due'}</span><input type="date" id="tkDue" value="${esc(tkDraft.due || dayKey)}"></label>
         <label>Repeats<select id="tkRep">${REPS.map(([k,l]) => `<option value="${k}"${k===tkDraft.rep?' selected':''}>${l}</option>`).join('')}</select></label>
+        <label>Send a notification at<select id="tkRem"><option value="">No notification</option>${REMS.map(([v,l]) => `<option value="${v}"${v===tkDraft.rem?' selected':''}>${l}</option>`).join('')}</select></label>
         <label class="wide" id="tkNoteWrap"${forMe ? ' hidden' : ''}>Details for them (optional)<input type="text" id="tkNote" value="${esc(tkDraft.note)}" placeholder="Phone number, address, what done looks like"></label>
       </div><div class="btns" style="margin-top:8px"><button class="act" type="button" id="tkGo"${tkBusy ? ' disabled' : ''}>${tkBusy ? 'Adding\u2026' : 'Add'}</button></div>
       <p class="status${tkBad ? '' : ' tkok'}" id="tkSt" role="status">${esc(tkMsg)}</p></div>`;
@@ -254,6 +259,7 @@
     let h = baseTaskRow(t, canTick); const n = t.by ? fromName(t) : '';
     if (n && t.by!==ME_ID) h = h.replace('</b>', `</b><div class="note">From ${esc(n)}</div>`);
     if (t.repeat) h = h.replace('</b>', `</b><div class="note">${esc(repLabel(t.repeat, tDue(t)) + (t.until ? ' until ' + md(D(t.until)) : ''))} (check it off on Today)</div>`);
+    if (t.remind) h = h.replace('</b>', `</b><div class="note">\u{1F514} Notification at ${esc(remLabel(t.remind))}</div>`);
     if (t.open && window.ssOpenBtn) h = h.replace('</b>', `</b><div style="margin-top:4px">${window.ssOpenBtn(t)}</div>`);
     return h; };
   function updateBadge(){
@@ -288,9 +294,9 @@
     if (b.dataset.tkdel){ if (b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Remove? Click again'; return; }
       try { await DB.collection('tasks').doc(b.dataset.tkdel).delete(); } catch(err){ tkMsg = 'Remove did not go through.'; } renderMe(); return; }
     if (b.id==='tkGo'){ if (tkBusy) return;
-      const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim(), rep = $('tkRep').value;
+      const to = $('tkTo').value, text = $('tkText').value.trim(), due = $('tkDue').value || ymd(dayT()), note = $('tkNote').value.trim(), rep = $('tkRep').value, rem = $('tkRem').value;
       // Same task for the same person in the last 2 minutes: ask before adding it again.
-      const sig = to + '|' + text.toLowerCase() + '|' + due + '|' + rep;
+      const sig = to + '|' + text.toLowerCase() + '|' + due + '|' + rep + '|' + rem;
       if (text && tkLast && tkLast.sig===sig && Date.now() - tkLast.at < 120000 && b.dataset.sure!=='1'){
         b.dataset.sure = '1'; b.textContent = 'Already added \u2014 add again?';
         $('tkSt').textContent = `You just added this${to ? ' for ' + to : ''}. Click again only if you want a second copy.`; $('tkSt').className = 'status'; return; }
@@ -298,7 +304,7 @@
       const when = due===ymd(today0()) ? 'today' : md(D(due));
       tkBusy = true; b.disabled = true; b.textContent = 'Adding\u2026'; $('tkSt').textContent = ''; $('tkSt').className = 'status';
       if (!to){ const id = 'm' + Date.now().toString(36);
-        try { await saveProg({mine: (prog(ME_ID).mine || []).concat(rep ? {id, text, date: due, rep} : {id, text, date: due})}); tkBad = false; justAdded = id;
+        try { await saveProg({mine: (prog(ME_ID).mine || []).concat(Object.assign(rep ? {id, text, date: due, rep} : {id, text, date: due}, rem ? {remind: rem} : {}))}); tkBad = false; justAdded = id;
           tkMsg = rep ? `\u2713 Added to your checklist. ${repLabel(rep, D(due))}, starting ${when}.` : due===ymd(dayT()) ? `✓ Added to your checklist${when==='today' ? ' for today' : ''}.` : `✓ Added to your checklist for ${when}.`; }
         catch(err){ tkMsg = 'That did not save. Try again.'; }
       } else {
@@ -306,18 +312,21 @@
         const doc = {goal:'', text, owner: to, toEmail: emailFor(to), due, week: wk ? ymd(wk[0]) : due, note, done: false,
                      assigned: ymd(Date.now()), created: new Date().toISOString(), by: ME_ID, byName: myPerson};
         if (rep) doc.repeat = rep;
+        if (rem) doc.remind = rem;
         try { const r = await DB.collection('tasks').add(doc); tkBad = false; justAdded = (r && r.id) || '';
           tkMsg = rep ? `✓ Sent to ${to}: \u201c${text}\u201d. ${repLabel(rep, D(due))}, starting ${when}.` : `✓ Sent to ${to}: \u201c${text}\u201d, due ${when}. It's on their Today list now.`; }
         catch(err){ tkMsg = 'That did not save. Try again.'; }
       }
       tkBusy = false;
-      if (!tkBad){ tkLast = {sig, at: Date.now()}; tkDraft = {to:'', text:'', due:'', note:'', rep:''}; document.activeElement.blur();
+      if (!tkBad && rem) tkMsg += ` \u{1F514} ${to ? to + ' gets' : "You'll get"} a notification at ${remLabel(rem)}${rep ? ' each day it comes up' : ''}.`;
+      if (!tkBad){ tkLast = {sig, at: Date.now()}; tkDraft = {to:'', text:'', due:'', note:'', rep:'', rem:''}; document.activeElement.blur();
         clearTimeout(tkTimer); tkTimer = setTimeout(() => { tkMsg = ''; justAdded = ''; const st = $('tkSt'); if (st) st.textContent = ''; }, 8000); }
       renderMe(); return; }
   });
   let tkTimer = 0;
   document.addEventListener('input', e => { const m = {tkText:'text', tkDue:'due', tkNote:'note'}[e.target.id]; if (m) tkDraft[m] = e.target.value; });
   document.addEventListener('change', async e => { const t = e.target;
+    if (t.id==='tkRem'){ tkDraft.rem = t.value; return; }
     if (t.id==='tkRep'){ tkDraft.rep = t.value; const l = $('tkDueLab'); if (l) l.textContent = t.value ? 'First day' : 'Due'; return; }
     if (t.id==='tkTo'){ tkDraft.to = t.value; const w = $('tkNoteWrap'); if (w) w.hidden = !t.value; }
     // ticking a task someone gave you (or one you gave) also marks the task itself done, so the other person sees it
