@@ -85,7 +85,7 @@
     if (!n && !gs.length) return '';
     const d = one.filter(isDone).length, by = one.filter(t => tDue(t) <= t0).length, pct = n ? Math.round(d / n * 100) : 0, exp = n ? Math.round(by / n * 100) : 0;
     const timePct = Math.max(0, Math.min(100, Math.round((t0 - qs) / (qe - qs) * 100))), gap = pct - exp;
-    const st = gap >= 0 ? `<span class="ok">On pace${gap > 0 ? ': ' + gap + ' points ahead' : ''}</span>` : `<span class="behind">Behind: ${-gap} points</span>`;
+    const st = gap >= 0 ? `<span class="ok">On pace${gap > 0 ? ': ' + gap + (gap === 1 ? ' point' : ' points') + ' ahead' : ''}</span>` : `<span class="behind">Behind by ${-gap} ${gap === -1 ? 'point' : 'points'}</span>`;
     const rows = gs.map(g => ({g, s: goalStats(g, t0)})).filter(x => x.s.n).map(({g, s}) => `<div class="gpct"><span class="gt">${esc(short(g.text, 90))}</span><span><b>${s.pct}%</b></span>
         <div class="bar" role="img" aria-label="${s.pct}% done, ${s.exp}% planned by today"><i style="width:${s.pct}%"></i><b style="left:calc(${s.exp}% - 1px)"></b></div>
         <div class="gs">${s.done} of ${s.n} tasks done &middot; should be at ${s.exp}% today &middot; ${s.lateOpen.length ? `<span class="behind">${s.lateOpen.length} past due</span>` : '<span class="ok">On track</span>'}${gE(g) ? ' &middot; ends ' + md(gE(g)) : ''}</div></div>`).join('');
@@ -163,7 +163,7 @@
     let dk = w.one.map(one).join('');
     if (w.reps.length) dk += `<h4 class="lgrp">Repeating</h4>` + w.reps.map(r => `<div class="lrep"><span class="st ${r.d === r.n ? 'y' : r.d ? 'p' : 'n'}">${r.d} of ${r.n}</span><span>${esc(r.t.text)}</span></div>${r.d < r.n && past ? whyL(r.t, 'rep') : ''}`).join('');
     if (cur && w.older.length) dk += `<h4 class="lgrp">Still open from earlier weeks</h4>` + w.older.map(one).join('');
-    h += `<div class="lcard"><h3>Tasks this week<span class="note" style="font-weight:400;font-size:13px">${w.one.filter(isDone).length} of ${w.one.length} done</span></h3>${dk || '<div class="note">Nothing due this week.</div>'}</div>`;
+    h += `<div class="lcard"><h3>${cur ? 'Tasks this week' : 'Tasks that week'}<span class="note" style="font-weight:400;font-size:13px">${w.one.filter(isDone).length} of ${w.one.length} done</span></h3>${dk || '<div class="note">Nothing due this week.</div>'}</div>`;
 
     // This week's quiz: each "Learn" task with a quiz prompt, asked at the Lion Meeting.
     const qz = w.one.filter(t => t.quiz).map(t => ({t, st: isDone(t) ? '<span class="st y">Done</span>' : '<span class="st n">Not checked off</span>'}))
