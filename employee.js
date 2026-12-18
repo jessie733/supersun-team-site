@@ -359,7 +359,7 @@
   // ---------------------------------------------------------------- Quarter timeline
   function quarterHtml(p, locked){
     const q = planQ(), ts = pTasks(p, q), gs = pGoals(p, q).sort((a,b) => gS(a)-gS(b)), wks = qWeeks(q), t0 = today0();
-    let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>`;
+    let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${window.ssQuarterPctHtml ? '' : sumBar(ts)}</div>`;
     if (window.ssQuarterPctHtml){ const ws = qWeeks(q); if (ws.length) h += window.ssQuarterPctHtml(p, gs, ts, ws[0].s, ws[ws.length-1].e + DAY); }
     if (!gs.length && !ts.length) return h + `<div class="empty">No goals or tasks of yours run in ${QL[q-1].split(' (')[0]}.</div>`;
     const now = w => t0 >= w.s && t0 <= w.e ? ' class="now"' : '';
