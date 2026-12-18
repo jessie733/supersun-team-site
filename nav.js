@@ -79,6 +79,8 @@
   #ssPeople button[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:color-mix(in srgb,var(--navy) 6%,var(--panel))}
   #ssPeople .ssav{width:34px;height:34px;font-size:15px;flex:0 0 auto}
   #ssPeople b{display:block;font-size:15px}
+  #ssPeople button.open{border-style:dashed;background:transparent}
+  #ssPeople button.open .ssav{opacity:.5}
   #ssPeople small{display:block;font-size:12px;color:var(--muted);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body.ssnav #meView .seg button{white-space:nowrap}
   @media (max-width:899px){body.ssnav #meView .seg button{font-size:12px;padding:6px 8px}}
@@ -120,7 +122,8 @@
   const own = () => !V.me || V.me === myPerson;
   // Who a leader can open under Leaders -> People. Today Jessie and Gabe see everyone; later this narrows to
   // the people under each leader on the org chart.
-  const leadPeople = () => POS.filter(x => x && x !== myPerson);
+  const hired = p => (typeof MEMBERS !== 'undefined' ? MEMBERS : []).some(m => m.person === p && m.active);
+  const leadPeople = () => { const ps = POS.filter(x => x && x !== myPerson); return ps.filter(hired).concat(ps.filter(p => !hired(p))); };
   const roleOf = p => { const s = (typeof SEATS !== 'undefined' ? SEATS : []).find(x => ['now', 'y27'].some(k => x[k] && x[k].exists && (x[k].holders || []).some(h => h.name === p)));
     return s ? s.title : ''; };
   ppl.addEventListener('click', e => { const b = e.target.closest('[data-lpick]'); if (!b) return;
@@ -219,7 +222,7 @@
     sub.hidden = !subs;
     $('meWrap').hidden = true;
     const showPpl = t === 'lead' && s === 'person'; ppl.hidden = !showPpl;
-    if (showPpl){ ppl.innerHTML = leadPeople().map(p => `<button type="button" data-lpick="${esc(p)}" aria-pressed="${p === V.me}"><span class="ssav" aria-hidden="true">${esc(p[0])}</span><span><b>${esc(p)}</b>${roleOf(p) ? `<small>${esc(roleOf(p))}</small>` : ''}</span></button>`).join('');
+    if (showPpl){ ppl.innerHTML = leadPeople().map(p => `<button type="button" class="${hired(p) ? '' : 'open'}" data-lpick="${esc(p)}" aria-pressed="${p === V.me}"><span class="ssav" aria-hidden="true">${esc(p[0])}</span><span><b>${esc(p)}</b><small>${esc(hired(p) ? roleOf(p) : 'Open role')}</small></span></button>`).join('');
       const on = ppl.querySelector('[aria-pressed="true"]'); if (on && (on.offsetLeft < ppl.scrollLeft || on.offsetLeft + on.offsetWidth > ppl.scrollLeft + ppl.clientWidth)) ppl.scrollLeft = on.offsetLeft - 8; }
     const vm = document.querySelector('.vm'); if (vm) vm.style.display = (t === 'team' && s === 'score') ? '' : 'none';
     const up = $('updated'); if (up) up.hidden = !(t === 'team' && s === 'score');
