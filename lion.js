@@ -176,6 +176,13 @@
     // Meeting record
     const has = NQ.some(([k]) => lines(n[k]).length) || Object.keys(why).length || Object.keys(n.quiz || {}).length;
     if (s > monOf(today0())) return h + pctH + `</div>`;
+    // Ideas: what they added to their Idea log this week, plus anything flagged for the Lion Meeting.
+    const ideas = (((window.ssIdeasAll && window.ssIdeasAll()) || {})[idOf(p)] || {}).items || [], inWk = i => { const t = D(String(i.at || '').slice(0, 10)); return t >= s && t <= e; };
+    const newI = ideas.filter(inWk), flagI = cur ? ideas.filter(i => i.lion && !inWk(i) && (!window.ssIdeaLive || window.ssIdeaLive(i))) : [], ownI = idOf(p) === ME_ID;
+    const iRow = i => window.ssIdeaRow ? window.ssIdeaRow(i, ownI) : `<div class="prow"><div class="tx"><b>${esc(i.text)}</b></div></div>`;
+    h += `<div class="lcard"><h3>Ideas${cur ? ' this week' : ' that week'}<span class="note" style="font-weight:400;font-size:13px">from ${esc(p)}'s Idea log</span></h3>`
+      + (newI.length ? newI.map(iRow).join('') : `<div class="note">No new ideas added ${cur ? 'this' : 'that'} week.</div>`)
+      + (flagI.length ? `<h4 class="lgrp">Flagged for the Lion Meeting</h4>` + flagI.map(iRow).join('') : '') + `</div>`;
     h += `<div class="lcard notes"><h3>Lion Meeting &middot; Friday ${md(fri)}${canEd ? `<button class="link" type="button" data-ledit style="margin-left:auto">${ed ? 'Done editing' : 'Edit'}</button>` : ''}</h3>`;
     h += n.wave ? `<div class="wave">&#127908; From the Wave recording${n.upd ? ' &middot; updated ' + md(D(n.upd.slice(0, 10))) : ''}${/^https:\/\//.test(n.wave) ? ` &middot; <a href="${esc(n.wave)}" target="_blank" rel="noopener">Open recording</a>` : ''}</div>`
       : !has && !ed ? `<div class="wave">&#127908; Record the Lion Meeting in Wave. Afterwards, ask Claude to "update ${esc(p)}'s Lion Meeting from Wave" and the notes fill in here.</div>` : '';
@@ -185,7 +192,7 @@
       const ls = lines(n[k]);
       if (!ls.length && !has) return '';
       return `<h4>${l}</h4>${extra}${ls.length ? `<ul>${ls.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="note empty">Nothing noted.</p>'}`; }).join('');
-    if (!has && !ed){ const ideas = (((window.ssIdeasAll && window.ssIdeasAll()) || {})[w.em] || {}).items || [];
+    if (!has && !ed){ const ideas = (((window.ssIdeasAll && window.ssIdeasAll()) || {})[idOf(p)] || {}).items || [];
       const fl = ideas.filter(i => i.lion && i.status !== 'Done' && i.status !== 'Dropped');
       h += `<h4>Agenda: the 5 questions</h4><ul><li>1. Last week: what got done (above)</li><li>2. Successes: wins to acknowledge</li><li>3. Issues: what's stuck or hard</li><li>4. Opportunities: what's emerging</li><li>5. Next week: top priorities</li></ul>`;
       if (fl.length) h += `<h4>Flagged in ${esc(p)}'s Idea log for this meeting</h4><ul>${fl.map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>`; }

@@ -631,6 +631,7 @@
   const ISTAT = [['open','Open'],['working','Working on it'],['done','Solved / done'],['plan','Added to growth plan'],['drop','Dropped']];
   const iLive = i => !['done','plan','drop'].includes(i.status || 'open');
   window.ssRepOn = repOn; window.ssIdeasAll = () => IDEAS;
+  window.ssIdeaRow = (i, own) => ideaRow(i, own); window.ssIdeaLive = i => iLive(i);
   const ideasOf = em => ((em && IDEAS[em]) || {}).items || [];
   let ideaDraft = {kind: 'issue', text: '', note: ''}, ideaMsg = '', ideaOpen = '';
   function ideaRow(i, own){
