@@ -74,7 +74,9 @@
   }
   #ssSub{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
   #ssSub .seg button{font-size:14px;padding:8px 14px;white-space:nowrap}
-  #ssPeople{display:flex;gap:10px;margin:10px 0 6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+  main.wrap .note, main.wrap .tx, main.wrap td, main.wrap li, main.wrap p, main.wrap b{overflow-wrap:anywhere}
+  main.wrap .prow .tx{min-width:0}
+  #ssPeople{position:relative;display:flex;gap:10px;margin:10px 0 6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
   #ssPeople button{font:inherit;flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:150px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--ink);cursor:pointer}
   #ssPeople button[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:color-mix(in srgb,var(--navy) 6%,var(--panel))}
   #ssPeople .ssav{width:34px;height:34px;font-size:15px;flex:0 0 auto}
@@ -106,7 +108,7 @@
   const SUBS = {
     plan: [['week','Week by week'],['quarter','Quarter view'],['lion','Lion Meetings']],
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
-    lead: [['person','People'],['all',"Everyone"],['cash','Cash plan']]
+    lead: [['person','People'],['cash','Cash plan']]
   };
   const TITLES = {today:'', plan:'My plan', ideas:'Idea log', msgs:'Messages', team:'Team', me:'', lead:'Leaders'};
 
@@ -141,7 +143,7 @@
   function curSub(t){
     if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : V.mt === 'lion' ? 'lion' : 'week';
     if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
-    if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : 'person';
+    if (t === 'lead') return V.view === 'cash' ? 'cash' : 'person';
     return '';
   }
   function go(t, s){
@@ -202,8 +204,9 @@
   renderMe = function(){
     if (!V.view || (!SEE && (V.view === 'all' || V.view === 'cash' || V.view === 'lion'))) V.view = 'me';
     // The old Leaders -> Lion Meeting page now lives inside each person (People -> their Lion Meetings tab).
+    if (V.view === 'all' && SEE){ const ps = leadPeople(); V.view = 'me'; V.me = V.leadMe = (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
     if (V.view === 'lion'){ const ps = leadPeople(); V.view = 'me'; V.me = V.leadMe = (V.lionP && ps.includes(V.lionP)) ? V.lionP : (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); V.mt = 'lion'; }
-    if (COACH && V.view === 'me' && V.mt !== 'hr' && (!V.me || V.me === myPerson)) V.view = 'all';
+    if (COACH && V.view === 'me' && V.mt !== 'hr' && (!V.me || V.me === myPerson)){ const ps = leadPeople(); V.me = V.leadMe = (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); V.mt = 'today'; }
     if (V.view === 'me' && !V.mt) V.mt = 'today';
     if (EDIT && V.view === 'me' && !V.me && myPerson) V.me = myPerson;
     const lv = $('lionView'), isL = V.view === 'lion' && SEE;
