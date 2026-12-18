@@ -106,7 +106,7 @@
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
   const TABS = [['today','Today'],['plan','My plan'],['ideas','Idea log'],['msgs','Messages'],['team','Team'],['me','Me'],['lead','Leaders']];
   const SUBS = {
-    plan: [['week','Week by week'],['quarter','Quarter view'],['lion','Lion Meetings']],
+    plan: [['week','Week by week'],['quarter','Quarter view']],
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
     lead: [['person','People'],['cash','Cash plan']]
   };
@@ -129,7 +129,7 @@
   const roleOf = p => { const s = (typeof SEATS !== 'undefined' ? SEATS : []).find(x => ['now', 'y27'].some(k => x[k] && x[k].exists && (x[k].holders || []).some(h => h.name === p)));
     return s ? s.title : ''; };
   ppl.addEventListener('click', e => { const b = e.target.closest('[data-lpick]'); if (!b) return;
-    V.view = 'me'; V.me = V.leadMe = b.dataset.lpick; if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; saveV(); renderMe(); });
+    V.view = 'me'; V.me = V.leadMe = b.dataset.lpick; if (!['today','week','quarter','ideas','hr'].includes(V.mt)) V.mt = 'today'; saveV(); renderMe(); });
   function curTab(){
     const v = V.view || 'me';
     if (v === 'chat') return 'msgs';
@@ -141,20 +141,20 @@
     return m === 'hr' ? 'me' : m === 'ideas' ? 'ideas' : (m === 'week' || m === 'quarter' || m === 'lion') ? 'plan' : 'today';
   }
   function curSub(t){
-    if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : V.mt === 'lion' ? 'lion' : 'week';
+    if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : 'week';
     if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
     if (t === 'lead') return V.view === 'cash' ? 'cash' : 'person';
     return '';
   }
   function go(t, s){
     if (t === 'today'){ V.view = 'me'; V.me = myPerson; V.mt = 'today'; V.day = ''; }
-    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' || V.mt === 'lion' ? V.mt : 'week'); }
+    else if (t === 'plan'){ V.view = 'me'; V.me = myPerson; V.mt = s || (V.mt === 'quarter' ? V.mt : 'week'); }
     else if (t === 'ideas'){ V.view = 'me'; V.me = myPerson; V.mt = 'ideas'; }
     else if (t === 'msgs') V.view = 'chat';
     else if (t === 'team'){ V.view = {score:'team', goals:'goals', org:'org'}[s || 'score']; if (V.view === 'org') selSeat = null; }
     else if (t === 'me'){ V.view = 'me'; V.me = myPerson; V.mt = 'hr'; }
     else if (t === 'lead'){ s = s || 'person';
-      if (s === 'person'){ const others = leadPeople(); V.view = 'me'; V.me = (V.leadMe && others.includes(V.leadMe)) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
+      if (s === 'person'){ const others = leadPeople(); V.view = 'me'; V.me = (V.leadMe && others.includes(V.leadMe)) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
       else V.view = s; }
     saveV(); renderMe(); window.scrollTo(0, 0);
   }
@@ -204,7 +204,7 @@
   renderMe = function(){
     if (!V.view || (!SEE && (V.view === 'all' || V.view === 'cash' || V.view === 'lion'))) V.view = 'me';
     // The old Leaders -> Lion Meeting page now lives inside each person (People -> their Lion Meetings tab).
-    if (V.view === 'all' && SEE){ const ps = leadPeople(); V.view = 'me'; V.me = V.leadMe = (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
+    if (V.view === 'all' && SEE){ const ps = leadPeople(); V.view = 'me'; V.me = V.leadMe = (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); if (!['today','week','quarter','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
     if (V.view === 'lion'){ const ps = leadPeople(); V.view = 'me'; V.me = V.leadMe = (V.lionP && ps.includes(V.lionP)) ? V.lionP : (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); V.mt = 'lion'; }
     if (COACH && V.view === 'me' && V.mt !== 'hr' && (!V.me || V.me === myPerson)){ const ps = leadPeople(); V.me = V.leadMe = (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); V.mt = 'today'; }
     if (V.view === 'me' && !V.mt) V.mt = 'today';

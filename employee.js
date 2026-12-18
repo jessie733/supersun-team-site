@@ -94,16 +94,16 @@
   // ---------------------------------------------------------------- the tabbed plan
   window.renderPlan = renderPlan = function(p, locked){
     if (typing()) return;
+    if (V.mt === 'lion') V.mt = 'week';   // the Lion Meeting now lives in Week by week
     const tab = mt(), em = emailOf(p, locked);
-    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['lion','Lion Meetings'],['hr','Position & files']];
+    const tabs = [['today','Today'],['week','Week by week'],['quarter','Quarter'],['hr','Position & files']];
     // The idea log: the person's own, or any person's for a leader. Never for the coach.
     if (!COACH && (em === ME_ID || EDIT)) tabs.splice(4, 0, ['ideas', 'Idea log']);
     let h = `<div class="planhd"><h2>${esc(p)}${locked ? '' : "'s plan"}</h2></div>
       <div class="mtabs" role="tablist" aria-label="Plan views">${tabs.map(([k,l]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>`;
     if (tab==='today') h += todayHtml(p, locked, em);
-    else if (tab==='week') h += (window.ssLionRecapHtml ? window.ssLionRecapHtml(p) : '') + weekHtml(p, locked);
+    else if (tab==='week') h += window.ssLionHtml ? window.ssLionHtml(p) : weekHtml(p, locked);
     else if (tab==='quarter') h += quarterHtml(p, locked) + (!COACH && (em === ME_ID || EDIT) ? planIdeasHtml(em) : '');
-    else if (tab==='lion' && window.ssLionHtml) h += window.ssLionHtml(p);
     else if (tab==='ideas' && !COACH && (em === ME_ID || EDIT)) h += ideasHtml(p, locked, em);
     else if (tab==='hr') h += hrHtml(p, locked, em);
     else h += todayHtml(p, locked, em);
@@ -360,6 +360,7 @@
   function quarterHtml(p, locked){
     const q = planQ(), ts = pTasks(p, q), gs = pGoals(p, q).sort((a,b) => gS(a)-gS(b)), wks = qWeeks(q), t0 = today0();
     let h = `<div class="planhd" style="margin-top:0">${qSeg(q)}${sumBar(ts)}</div>`;
+    if (window.ssQuarterPctHtml){ const ws = qWeeks(q); if (ws.length) h += window.ssQuarterPctHtml(p, gs, ts, ws[0].s, ws[ws.length-1].e + DAY); }
     if (!gs.length && !ts.length) return h + `<div class="empty">No goals or tasks of yours run in ${QL[q-1].split(' (')[0]}.</div>`;
     const now = w => t0 >= w.s && t0 <= w.e ? ' class="now"' : '';
     h += `<div class="qg"><table><thead><tr><th scope="col">Goal</th>${wks.map(w => `<th scope="col"${now(w)}>${md(w.s)}</th>`).join('')}</tr></thead><tbody>`;

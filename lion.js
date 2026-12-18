@@ -34,6 +34,9 @@
   .lion .qa{margin-top:6px;font-size:14px}
   .lion .grp td{background:var(--bg);font-weight:700;font-size:13px}
   .lion .notes h4{margin:12px 0 4px;font-size:14px}
+  .lion h4.lgrp{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .lion .lrep{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .lion .lwhy{margin:-2px 0 8px 34px;font-size:13px} .lion .lwhy input{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
   .lion .notes h4:first-child{margin-top:0}
   .lion .notes ul{margin:0 0 4px;padding-left:20px}
   .lion .notes .empty{margin:0}
@@ -76,6 +79,23 @@
         <div class="bar" role="img" aria-label="${s.pct}% done, ${s.exp}% planned by ${md(by)}"><i style="width:${s.pct}%"></i><b style="left:calc(${s.exp}% - 1px)"></b></div>
         <div class="gs">${s.done} of ${s.n} tasks done &middot; ${s.exp}% planned by ${md(by)} &middot; ${st}${gE(g) ? ' &middot; ends ' + md(gE(g)) : ''}</div></div>`; }).join('');
   }
+  // Quarter tab: the whole quarter at a glance. Done vs where the plan says you should be today, then each goal.
+  window.ssQuarterPctHtml = (p, gs, ts, qs, qe) => {
+    const t0 = today0(), one = ts.filter(t => !t.repeat && tDue(t) != null), n = one.length;
+    if (!n && !gs.length) return '';
+    const d = one.filter(isDone).length, by = one.filter(t => tDue(t) <= t0).length, pct = n ? Math.round(d / n * 100) : 0, exp = n ? Math.round(by / n * 100) : 0;
+    const timePct = Math.max(0, Math.min(100, Math.round((t0 - qs) / (qe - qs) * 100))), gap = pct - exp;
+    const st = gap >= 0 ? `<span class="ok">On pace${gap > 0 ? ': ' + gap + ' points ahead' : ''}</span>` : `<span class="behind">Behind: ${-gap} points</span>`;
+    const rows = gs.map(g => ({g, s: goalStats(g, t0)})).filter(x => x.s.n).map(({g, s}) => `<div class="gpct"><span class="gt">${esc(short(g.text, 90))}</span><span><b>${s.pct}%</b></span>
+        <div class="bar" role="img" aria-label="${s.pct}% done, ${s.exp}% planned by today"><i style="width:${s.pct}%"></i><b style="left:calc(${s.exp}% - 1px)"></b></div>
+        <div class="gs">${s.done} of ${s.n} tasks done &middot; should be at ${s.exp}% today &middot; ${s.lateOpen.length ? `<span class="behind">${s.lateOpen.length} past due</span>` : '<span class="ok">On track</span>'}${gE(g) ? ' &middot; ends ' + md(gE(g)) : ''}</div></div>`).join('');
+    return `<div class="wk qpace"><h3>Where you are in the quarter</h3>
+      <div class="gpct"><span class="gt"><b>All tasks this quarter</b></span><span><b>${pct}%</b></span>
+        <div class="bar" role="img" aria-label="${pct}% done, ${exp}% planned by today"><i style="width:${pct}%"></i><b style="left:calc(${exp}% - 1px)"></b></div>
+        <div class="gs">${d} of ${n} tasks done &middot; should be at ${exp}% today &middot; ${timePct}% of the quarter gone &middot; ${st}</div></div>
+      ${rows ? `<h4 style="margin:14px 0 6px;font-size:14px">By goal</h4>${rows}` : ''}
+      <p class="note" style="margin:8px 0 0">Bar = done. Yellow line = where the plan says you should be today.</p></div>`;
+  };
   window.ssGoalPctHtml = p => { const h = goalRows(p, today0()); return h ? `<div class="wk"><h3>% to goal</h3><p class="note" style="margin:0 0 4px">The yellow line is where the plan says you should be today. Reviewed every week at the Lion Meeting.</p>${h}</div>` : ''; };
 
   // ---- one person's week
@@ -118,7 +138,7 @@
     const notDone = w.one.filter(t => !isDone(t) && tDue(t) < today0()).length, openN = w.one.filter(t => !isDone(t) && tDue(t) >= today0()).length;
 
     // 1. Scorecard
-    h += `<div class="lcard"><h3><span class="step">1</span>Last week at a glance${lead ? ': ' + esc(p) : ''}</h3><div class="stats">
+    h += `<div class="lcard"><h3>${cur ? 'This week' : s > monOf(today0()) ? 'Coming up' : 'That week'} at a glance</h3><div class="stats">
       <div class="stat ${tone(w.pct)}"><b>${w.pct == null ? '-' : w.pct + '%'}</b><span>of this week's docket done</span></div>
       <div class="stat"><b>${w.done} / ${w.total}</b><span>items checked off</span></div>
       <div class="stat ${notDone ? 'bad' : 'good'}"><b>${notDone}</b><span>past due, not done${openN ? ` &middot; ${openN} still coming up` : ''}</span></div>
@@ -126,7 +146,7 @@
 
     // % to goal
     const gr = goalRows(p, e);
-    h += `<div class="lcard"><h3>% to goal</h3>${gr ? gr + '<p class="note" style="margin:6px 0 0">Bar = done. Yellow line = where the plan says they should be by Sunday.</p>' : '<div class="note">No goals with tasks this week.</div>'}</div>`;
+    const pctH = `<div class="lcard"><h3>% to goal</h3>${gr ? gr + '<p class="note" style="margin:6px 0 0">Bar = done. Yellow line = where the plan says they should be by Sunday.</p>' : '<div class="note">No goals with tasks this week.</div>'}</div>`;
 
     // Docket
     const rowT = t => { const dn = isDone(t), past = tDue(t) < today0();
@@ -134,11 +154,16 @@
       const r = why[t.id], wc = dn ? '' : ed ? `<input type="text" data-lwhy="${esc(t.id)}" value="${esc(r || '')}" placeholder="Why didn't this get done?" aria-label="Why not done: ${esc(t.text)}">`
         : r ? `<span class="why">${esc(r)}</span>` : past ? '<span class="why none">Why? Ask in the meeting</span>' : '';
       return `<tr><td>${st}</td><td>${esc(t.text)}</td><td class="due note">${md(tDue(t))}</td><td>${wc}</td></tr>`; };
-    let dk = '';
-    if (w.one.length) dk += w.one.map(rowT).join('');
-    if (w.reps.length) dk += `<tr class="grp"><td colspan="4">Repeating</td></tr>` + w.reps.map(r => `<tr><td><span class="st ${r.d === r.n ? 'y' : r.d ? 'p' : 'n'}">${r.d} of ${r.n}</span></td><td>${esc(r.t.text)}</td><td class="due note">${r.n === 1 ? '1 day' : r.n + ' days'}</td><td>${r.d < r.n ? (ed ? `<input type="text" data-lwhy="${esc(r.t.id)}" value="${esc(why[r.t.id] || '')}" placeholder="Why were days missed?">` : why[r.t.id] ? `<span class="why">${esc(why[r.t.id])}</span>` : '') : ''}</td></tr>`).join('');
-    if (w.older.length) dk += `<tr class="grp"><td colspan="4">Still open from earlier weeks</td></tr>` + w.older.map(rowT).join('');
-    h += `<div class="lcard"><h3>On the docket: did it get done?</h3>${dk ? `<div class="scroll"><table class="dk"><thead><tr><th>Status</th><th>Task</th><th class="due">Due</th><th>Why not</th></tr></thead><tbody>${dk}</tbody></table></div>` : '<div class="note">Nothing was on the docket this week.</div>'}</div>`;
+    // Tasks for the week: tick them here; anything not done shows why (leaders fill that in at the Lion Meeting).
+    const canTick = EDIT || p === myPerson, past = s < monOf(today0()) || cur;
+    const whyL = (t, k) => { const r = why[t.id];
+      return ed ? `<div class="lwhy"><input type="text" data-lwhy="${esc(t.id)}" value="${esc(r || '')}" placeholder="${k === 'rep' ? 'Why were days missed?' : "Why didn't this get done?"}" aria-label="Why not done: ${esc(t.text)}"></div>`
+        : r ? `<div class="lwhy"><span class="why">Why not: ${esc(r)}</span></div>` : ''; };
+    const one = t => window.taskRow(t, canTick) + (!isDone(t) && (tDue(t) < today0() || why[t.id]) ? whyL(t) : '');
+    let dk = w.one.map(one).join('');
+    if (w.reps.length) dk += `<h4 class="lgrp">Repeating</h4>` + w.reps.map(r => `<div class="lrep"><span class="st ${r.d === r.n ? 'y' : r.d ? 'p' : 'n'}">${r.d} of ${r.n}</span><span>${esc(r.t.text)}</span></div>${r.d < r.n && past ? whyL(r.t, 'rep') : ''}`).join('');
+    if (cur && w.older.length) dk += `<h4 class="lgrp">Still open from earlier weeks</h4>` + w.older.map(one).join('');
+    h += `<div class="lcard"><h3>Tasks this week<span class="note" style="font-weight:400;font-size:13px">${w.one.filter(isDone).length} of ${w.one.length} done</span></h3>${dk || '<div class="note">Nothing due this week.</div>'}</div>`;
 
     // This week's quiz: each "Learn" task with a quiz prompt, asked at the Lion Meeting.
     const qz = w.one.filter(t => t.quiz).map(t => ({t, st: isDone(t) ? '<span class="st y">Done</span>' : '<span class="st n">Not checked off</span>'}))
@@ -150,7 +175,8 @@
 
     // Meeting record
     const has = NQ.some(([k]) => lines(n[k]).length) || Object.keys(why).length || Object.keys(n.quiz || {}).length;
-    h += `<div class="lcard notes"><h3>Meeting notes${canEd ? `<button class="link" type="button" data-ledit style="margin-left:auto">${ed ? 'Done editing' : 'Edit'}</button>` : ''}</h3>`;
+    if (s > monOf(today0())) return h + pctH + `</div>`;
+    h += `<div class="lcard notes"><h3>Lion Meeting &middot; Friday ${md(fri)}${canEd ? `<button class="link" type="button" data-ledit style="margin-left:auto">${ed ? 'Done editing' : 'Edit'}</button>` : ''}</h3>`;
     h += n.wave ? `<div class="wave">&#127908; From the Wave recording${n.upd ? ' &middot; updated ' + md(D(n.upd.slice(0, 10))) : ''}${/^https:\/\//.test(n.wave) ? ` &middot; <a href="${esc(n.wave)}" target="_blank" rel="noopener">Open recording</a>` : ''}</div>`
       : !has && !ed ? `<div class="wave">&#127908; Record the Lion Meeting in Wave. Afterwards, ask Claude to "update ${esc(p)}'s Lion Meeting from Wave" and the notes fill in here.</div>` : '';
     h += NQ.map(([k, l]) => {
@@ -163,7 +189,7 @@
       const fl = ideas.filter(i => i.lion && i.status !== 'Done' && i.status !== 'Dropped');
       h += `<h4>Agenda: the 5 questions</h4><ul><li>1. Last week: what got done (above)</li><li>2. Successes: wins to acknowledge</li><li>3. Issues: what's stuck or hard</li><li>4. Opportunities: what's emerging</li><li>5. Next week: top priorities</li></ul>`;
       if (fl.length) h += `<h4>Flagged in ${esc(p)}'s Idea log for this meeting</h4><ul>${fl.map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>`; }
-    return h + `</div></div>`;
+    return h + `</div>` + pctH + `</div>`;
   }
 
   window.ssLionHtml = p => lionHtml(p, false);
