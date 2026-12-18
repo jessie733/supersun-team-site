@@ -74,6 +74,12 @@
   }
   #ssSub{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
   #ssSub .seg button{font-size:14px;padding:8px 14px;white-space:nowrap}
+  #ssPeople{display:flex;gap:10px;margin:10px 0 6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+  #ssPeople button{font:inherit;flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:150px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--ink);cursor:pointer}
+  #ssPeople button[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:color-mix(in srgb,var(--navy) 6%,var(--panel))}
+  #ssPeople .ssav{width:34px;height:34px;font-size:15px;flex:0 0 auto}
+  #ssPeople b{display:block;font-size:15px}
+  #ssPeople small{display:block;font-size:12px;color:var(--muted);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body.ssnav #meView .seg button{white-space:nowrap}
   @media (max-width:899px){body.ssnav #meView .seg button{font-size:12px;padding:6px 8px}}
   #ssTitle{font-size:22px;margin:14px 0 2px}
@@ -98,19 +104,27 @@
   const SUBS = {
     plan: [['week','Week by week'],['quarter','Quarter view'],['lion','Lion Meetings']],
     team: [['score','Scoreboard'],['goals','Goals'],['org','Org chart']],
-    lead: [['all',"Everyone"],['lion','Lion Meeting'],['person','One person'],['cash','Cash plan']]
+    lead: [['person','People'],['all',"Everyone"],['cash','Cash plan']]
   };
   const TITLES = {today:'', plan:'My plan', ideas:'Idea log', msgs:'Messages', team:'Team', me:'', lead:'Leaders'};
 
   const nav = document.createElement('nav'); nav.id = 'ssTabs'; nav.setAttribute('aria-label', 'Main');
   document.body.appendChild(nav);
   const sub = document.createElement('div'); sub.id = 'ssSub';
+  const ppl = document.createElement('div'); ppl.id = 'ssPeople'; ppl.setAttribute('role', 'group'); ppl.setAttribute('aria-label', 'Pick a person');
   const title = document.createElement('h2'); title.id = 'ssTitle';
-  const bar = document.querySelector('.viewbar'); bar.before(title); bar.after(sub);
+  const bar = document.querySelector('.viewbar'); bar.before(title); bar.after(sub); sub.after(ppl);
   const mwl = document.querySelector('#meWrap label'); if (mwl) mwl.textContent = 'Show plan for';
   const h1 = document.querySelector('main.wrap > h1'); if (h1 && h1.lastChild) h1.lastChild.textContent = 'Supersun Team';
 
   const own = () => !V.me || V.me === myPerson;
+  // Who a leader can open under Leaders -> People. Today Jessie and Gabe see everyone; later this narrows to
+  // the people under each leader on the org chart.
+  const leadPeople = () => POS.filter(x => x && x !== myPerson);
+  const roleOf = p => { const s = (typeof SEATS !== 'undefined' ? SEATS : []).find(x => ['now', 'y27'].some(k => x[k] && x[k].exists && (x[k].holders || []).some(h => h.name === p)));
+    return s ? s.title : ''; };
+  ppl.addEventListener('click', e => { const b = e.target.closest('[data-lpick]'); if (!b) return;
+    V.view = 'me'; V.me = V.leadMe = b.dataset.lpick; if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; saveV(); renderMe(); });
   function curTab(){
     const v = V.view || 'me';
     if (v === 'chat') return 'msgs';
@@ -124,7 +138,7 @@
   function curSub(t){
     if (t === 'plan') return V.mt === 'quarter' ? 'quarter' : V.mt === 'lion' ? 'lion' : 'week';
     if (t === 'team') return V.view === 'goals' ? 'goals' : V.view === 'org' ? 'org' : 'score';
-    if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : V.view === 'lion' ? 'lion' : 'person';
+    if (t === 'lead') return V.view === 'cash' ? 'cash' : V.view === 'all' ? 'all' : 'person';
     return '';
   }
   function go(t, s){
@@ -134,8 +148,8 @@
     else if (t === 'msgs') V.view = 'chat';
     else if (t === 'team'){ V.view = {score:'team', goals:'goals', org:'org'}[s || 'score']; if (V.view === 'org') selSeat = null; }
     else if (t === 'me'){ V.view = 'me'; V.me = myPerson; V.mt = 'hr'; }
-    else if (t === 'lead'){ s = s || 'all';
-      if (s === 'person'){ const others = POS.filter(x => x && x !== myPerson); V.view = 'me'; V.me = (V.leadMe && V.leadMe !== myPerson) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
+    else if (t === 'lead'){ s = s || 'person';
+      if (s === 'person'){ const others = leadPeople(); V.view = 'me'; V.me = (V.leadMe && others.includes(V.leadMe)) ? V.leadMe : (others[0] || ''); if (!['today','week','quarter','lion','ideas','hr'].includes(V.mt)) V.mt = 'today'; }
       else V.view = s; }
     saveV(); renderMe(); window.scrollTo(0, 0);
   }
@@ -184,6 +198,8 @@
   const baseRenderMe = renderMe;
   renderMe = function(){
     if (!V.view || (!SEE && (V.view === 'all' || V.view === 'cash' || V.view === 'lion'))) V.view = 'me';
+    // The old Leaders -> Lion Meeting page now lives inside each person (People -> their Lion Meetings tab).
+    if (V.view === 'lion'){ const ps = leadPeople(); V.view = 'me'; V.me = V.leadMe = (V.lionP && ps.includes(V.lionP)) ? V.lionP : (V.leadMe && ps.includes(V.leadMe)) ? V.leadMe : (ps[0] || ''); V.mt = 'lion'; }
     if (COACH && V.view === 'me' && V.mt !== 'hr' && (!V.me || V.me === myPerson)) V.view = 'all';
     if (V.view === 'me' && !V.mt) V.mt = 'today';
     if (EDIT && V.view === 'me' && !V.me && myPerson) V.me = myPerson;
@@ -201,7 +217,10 @@
     const subs = SUBS[t];
     sub.innerHTML = subs ? `<div class="seg" role="group" aria-label="${esc(TITLES[t] || 'Section')}">${subs.map(([k, l]) => `<button type="button" data-sub="${k}" aria-pressed="${k === s}">${l}</button>`).join('')}</div>` : '';
     sub.hidden = !subs;
-    $('meWrap').hidden = !(t === 'lead' && s === 'person');
+    $('meWrap').hidden = true;
+    const showPpl = t === 'lead' && s === 'person'; ppl.hidden = !showPpl;
+    if (showPpl){ ppl.innerHTML = leadPeople().map(p => `<button type="button" data-lpick="${esc(p)}" aria-pressed="${p === V.me}"><span class="ssav" aria-hidden="true">${esc(p[0])}</span><span><b>${esc(p)}</b>${roleOf(p) ? `<small>${esc(roleOf(p))}</small>` : ''}</span></button>`).join('');
+      const on = ppl.querySelector('[aria-pressed="true"]'); if (on && (on.offsetLeft < ppl.scrollLeft || on.offsetLeft + on.offsetWidth > ppl.scrollLeft + ppl.clientWidth)) ppl.scrollLeft = on.offsetLeft - 8; }
     const vm = document.querySelector('.vm'); if (vm) vm.style.display = (t === 'team' && s === 'score') ? '' : 'none';
     const up = $('updated'); if (up) up.hidden = !(t === 'team' && s === 'score');
     if (V.view === 'me' && t !== 'lead'){
