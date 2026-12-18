@@ -139,7 +139,11 @@
     const mine = (prog(em).mine || []).filter(i => i.rep ? repOn(i.rep, D(i.date), t, i.until) : i.date===key);
     // This week's plan tasks (Mon-Sun around the day shown), plus anything still open from before.
     const ws = t - ((wd + 6) % 7) * 86400000, we = ws + 6 * 86400000;
-    const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && ((tDue(x) >= ws && tDue(x) <= we) || (isToday && tDue(x) < ws && !isDone(x))) ).sort((a,b) => tDue(a)-tDue(b));
+    // Today stays about today: a task due on an earlier day drops off once it's done (unless it was checked off on this day).
+    // Week by week still lists every task, done or not.
+    const doneOn = x => x.doneOn || ((prog(em).doneOn || {})[x._c + '/' + x.id]) || '';
+    const keep = x => !(isDone(x) && tDue(x) < t && doneOn(x) !== key);
+    const dueAll = allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)!=null && ((tDue(x) >= ws && tDue(x) <= we) || (isToday && tDue(x) < ws && !isDone(x))) ).filter(keep).sort((a,b) => tDue(a)-tDue(b));
     // Tasks a teammate assigned sit on the checklist between Start of day and End of day, marked New until "Got it" is tapped.
     const fromMate = x => x.by && x.by!==em;
     const noDue = isToday ? allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)==null && fromMate(x) && !isDone(x)) : [];
@@ -331,7 +335,7 @@
     if (t.id==='tkTo'){ tkDraft.to = t.value; const w = $('tkNoteWrap'); if (w) w.hidden = !t.value; }
     // ticking a task someone gave you (or one you gave) also marks the task itself done, so the other person sees it
     if (t.dataset && t.dataset.pdone && t.dataset.pdone.startsWith('tasks/')){ const id = t.dataset.pdone.slice(6), task = TASKS.find(x => x.id===id);
-      if (task && (EDIT || task.by===ME_ID || task.toEmail===ME_ID)) { try { await DB.collection('tasks').doc(id).update({done: t.checked}); } catch(err){} } }
+      if (task && (EDIT || task.by===ME_ID || task.toEmail===ME_ID)) { try { await DB.collection('tasks').doc(id).update(t.checked ? {done: true, doneOn: ymd(today0())} : {done: false}); } catch(err){} } }
   });
   const openCk = new Set();
   document.addEventListener('click', e => { const sm = e.target.closest('details[data-ckgrp] > summary'); if (!sm) return; const d = sm.parentElement, k = d.dataset.ckgrp; d.open ? openCk.delete(k) : openCk.add(k); });
