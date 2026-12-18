@@ -101,7 +101,7 @@
     let h = `<div class="planhd"><h2>${esc(p)}${locked ? '' : "'s plan"}</h2></div>
       <div class="mtabs" role="tablist" aria-label="Plan views">${tabs.map(([k,l]) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>`;
     if (tab==='today') h += todayHtml(p, locked, em);
-    else if (tab==='week') h += weekHtml(p, locked);
+    else if (tab==='week') h += (window.ssLionRecapHtml ? window.ssLionRecapHtml(p) : '') + weekHtml(p, locked);
     else if (tab==='quarter') h += quarterHtml(p, locked) + (!COACH && (em === ME_ID || EDIT) ? planIdeasHtml(em) : '');
     else if (tab==='lion' && window.ssLionHtml) h += window.ssLionHtml(p);
     else if (tab==='ideas' && !COACH && (em === ME_ID || EDIT)) h += ideasHtml(p, locked, em);

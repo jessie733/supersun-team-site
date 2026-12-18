@@ -50,6 +50,7 @@
   .gpct .gs{grid-column:1/-1;font-size:13px;color:var(--muted)}
   .gpct .ok{color:var(--good);font-weight:700}
   .gpct .behind{color:var(--bad);font-weight:700}
+  .lrecap .lcard{border-color:var(--navy)}
   `;
   document.head.appendChild(css);
 
@@ -166,6 +167,22 @@
   }
 
   window.ssLionHtml = p => lionHtml(p, false);
+  // My plan -> Week by week: the latest Lion Meeting's notes up top, so the review is one tap away.
+  window.ssLionRecapHtml = p => {
+    subscribe(); const em = idOf(p); if (!em) return '';
+    const cur = ymd(monOf(today0())), tail = '_' + em;
+    const hit = Object.keys(LION).filter(id => id.endsWith(tail) && id.slice(0, 10) <= cur && NQ.some(([k]) => lines(LION[id][k]).length)).sort().pop();
+    if (!hit) return '';
+    const n = LION[hit], s = D(hit.slice(0, 10)), why = n.why || {}, byId = {}; allTasks().forEach(t => { byId[t.id] = t; });
+    const ws = Object.keys(why).filter(k => why[k] && byId[k] && !isDone(byId[k]));
+    let h = `<div class="lion lrecap"><div class="lcard notes"><h3>Week in review: ${md(s)} - ${md(s + 6 * DAY)}
+      <button class="link" type="button" data-mt="lion" data-lwkgo="${hit.slice(0, 10)}" style="margin-left:auto">Open the full Lion Meeting &rarr;</button></h3>`;
+    h += `<div class="wave">&#127908; Lion Meeting${n.upd ? ' &middot; updated ' + md(D(n.upd.slice(0, 10))) : ''}${/^https:\/\//.test(n.wave || '') ? ` &middot; <a href="${esc(n.wave)}" target="_blank" rel="noopener">Open recording</a>` : ''}</div>`;
+    h += NQ.map(([k, l]) => { const ls = lines(n[k]); return ls.length ? `<h4>${l}</h4><ul>${ls.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''; }).join('');
+    if (ws.length) h += `<h4>Not done yet, and why</h4><ul>${ws.map(k => `<li><b>${esc(short(byId[k].text, 90))}</b>: ${esc(why[k])}</li>`).join('')}</ul>`;
+    return h + `</div></div>`;
+  };
+  document.addEventListener('click', e => { const g = e.target.closest('[data-lwkgo]'); if (g){ V.lionWk = g.dataset.lwkgo === ymd(monOf(today0())) ? '' : g.dataset.lwkgo; editing = false; } }, true);
   window.renderLion = function(el){
     const people = POS.filter(x => x && idOf(x));
     if (!V.lionP || !people.includes(V.lionP)) V.lionP = people.find(x => x !== myPerson) || people[0] || '';

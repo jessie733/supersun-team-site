@@ -759,7 +759,8 @@ function pTasks(p, q){ const [a,b] = QR[q-1];
   return allTasks().filter(t => t.owner===p && tDue(t)!=null && ((tDue(t) >= a && tDue(t) <= b) || (q===curQ() && tDue(t) < a && !isDone(t) && !t.repeat))).sort((x,y) => tDue(x)-tDue(y)); }
 function pGoals(p, q){ const [a,b] = QR[q-1]; return allGoals().filter(g => g.owner===p && gS(g)!=null && gS(g) <= b && (gE(g) ?? gS(g)) >= a); }
 let MEMBERS = [];
-const idOf = p => (MEMBERS.find(m => m.person===p && m.active) || {}).email || null;
+// Members only load their own member row, so their own email comes from the sign-in.
+const idOf = p => (MEMBERS.find(m => m.person===p && m.active) || {}).email || (p && p === myPerson ? ME_ID : null);
 const qSeg = q => `<div class="seg" role="group" aria-label="Quarter">${QL.map((l,i) => `<button type="button" data-pq="${i+1}" aria-pressed="${q===i+1}">${l}</button>`).join('')}</div>`;
 function sumBar(ts){ const d = ts.filter(isDone).length, n = ts.length, pc = n ? Math.round(d/n*100) : 0;
   return `<span class="sumbar"><span class="meter"><i style="width:${pc}%"></i></span>${d} of ${n} done</span>`; }
@@ -1830,12 +1831,12 @@ return { show };
 }
 </script>
 
-<script src="employee.js?v=14025512"></script>
+<script src="employee.js?v=000b2226"></script>
 <script src="onboard.js?v=3af4d6a8"></script>
 <script src="chat.js?v=9c4716ca"></script>
 <script src="library.js?v=d012e682"></script>
 <script src="goals.js?v=fbb0ff0f"></script>
-<script src="lion.js?v=5532e239"></script>
+<script src="lion.js?v=602ec7ce"></script>
 <script src="nav.js?v=4536b9b8"></script>
 <script src="push.js?v=15435e37"></script>
 </body>
