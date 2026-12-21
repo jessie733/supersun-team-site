@@ -470,7 +470,7 @@
     const company = HR.filter(d => d.for==='all' && !polTitles.includes(d.title)), mine = em ? HR.filter(d => d.for===em) : [];
     const row = d => { const u = safeUrl(d.url);
       return `<div class="hrrow"><div class="tx"><b>${esc(d.title)}</b><div class="note">${esc(d.kind||'')}${d.note?' &middot; '+esc(d.note):''}</div></div>
-        ${u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener">Open</a>` : '<span class="note">No link yet</span>'}
+        ${d.open && window.ssOpenBtn ? `<button class="link open" type="button" data-opendoc="${esc(d.open)}">Open</button>` : u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener">Open</a>` : '<span class="note">No link yet</span>'}
         ${EDIT ? `<button class="link" type="button" data-hrdel="${esc(d.id)}">Remove</button>` : ''}</div>`; };
     const group = list => KINDS.filter(k => list.some(d => (d.kind||'Other')===k)).map(k => list.filter(d => (d.kind||'Other')===k).map(row).join('')).join('');
     // The seat's job description and position agreement, listed as documents. Built from the seat, so always current.
@@ -544,8 +544,8 @@
   }
   function polRow(key, p, em){
     const P = POL[key], st = em ? polState(key, em) : {};
-    const chip = !em ? '' : st.counter ? '<span class="pill good">Signed + countersigned</span>' : st.signed ? '<span class="pill warn">Signed, waiting for Jessie</span>' : st.old ? '<span class="pill bad">New version: sign again</span>' : '<span class="pill bad">Not signed yet</span>';
-    return `<div class="hrrow"><div class="tx"><b>${esc(P.title)}</b><div class="note">Version ${esc(P.version)} &middot; signed in the app ${chip}</div></div>
+    const chip = !em ? '' : P.review && !st.signed ? '<span class="pill warn">For review, nothing to sign yet</span>' : st.counter ? '<span class="pill good">Signed + countersigned</span>' : st.signed ? '<span class="pill warn">Signed, waiting for Jessie</span>' : st.old ? '<span class="pill bad">New version: sign again</span>' : '<span class="pill bad">Not signed yet</span>';
+    return `<div class="hrrow"><div class="tx"><b>${esc(P.title)}</b><div class="note">Version ${esc(P.version)} ${P.review ? '' : '&middot; signed in the app '}${chip}</div></div>
       <button class="link open" type="button" data-pol="${key}|${esc(p)}">Open</button></div>`;
   }
   function mdHtml(md){
@@ -577,6 +577,8 @@
       foot = `<p><b>Signed by ${esc(st.sg.name || p)}</b> on ${esc(stamp(st.sg.at))}.</p>`
         + (st.counter ? `<p><b>Countersigned by ${esc(st.counter.byName || 'Jessie')}</b> for Supersun Electric on ${esc(stamp(st.counter.at))}.</p>`
           : EDIT && !own ? `<p><button class="act" type="button" id="polCounter">Countersign as ${esc(myPerson)}</button></p>` : '<p class="pdmute">Waiting for Jessie to countersign.</p>');
+    } else if (P.review){   // shared to read ahead of time: no Sign button until a leader removes "review" from the policy
+      foot = `<p class="pdmute">${esc(P.review)}</p>`;
     } else if (own){
       foot = `${st.old ? '<p class="pdmute">This document has changed since you last signed it. Please read it and sign the new version.</p>' : ''}
         <label class="pdchk"><input type="checkbox" id="polAgree"> I have read this document in full and agree to it.</label>
