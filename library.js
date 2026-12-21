@@ -1,4 +1,5 @@
 // Library reader: opens a document (library/<id>) straight at a section, e.g. ssOpenDoc('sales-script', '5b').
+// With no section (open: 'consult-script') it shows the whole document in one scroll, and the menu jumps to a part.
 // Checklist items and tasks with an "open" field ("sales-script#5b") get an "Open" button that lands here.
 (() => {
   const css = document.createElement('style');
@@ -12,6 +13,7 @@
   #libDlg .lbh select{font:inherit;max-width:55%}
   #libDlg .lbb{overflow:auto;padding:16px 20px 24px;flex:1;line-height:1.55}
   #libDlg .lbb h2{margin:0 0 4px;font-size:22px}
+  #libDlg .lbb section+section{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
   #libDlg .lbb .sid{display:inline-block;background:var(--navy);color:var(--panel);border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700;margin-bottom:8px}
   #libDlg .lbb p{margin:0 0 10px}
   #libDlg .lbb ul{margin:0 0 10px;padding-left:20px}
@@ -36,6 +38,15 @@
   function draw(){
     const d = LIB && LIB[cur.doc];
     if (!d){ dlg.innerHTML = `<div class="lb"><div class="lbh"><b>Loading...</b><button class="ghost" type="button" data-libclose>Close</button></div><div class="lbb"><p class="note">${LIB ? 'This document is not in the app yet.' : 'Loading...'}</p></div></div>`; return; }
+    if (!cur.sec){
+      const all = d.sections || [];
+      dlg.innerHTML = `<div class="lb"><div class="lbh"><b>${esc(d.title || '')}</b>
+        <select data-libjump aria-label="Jump to a part"><option value="">Jump to...</option>${all.map((x, n) => `<option value="${n}">${esc(x.id)}. ${esc(x.title)}</option>`).join('')}</select>
+        <button class="ghost" type="button" data-libclose>Close</button></div>
+        <div class="lbb">${d.intro ? `<p class="note">${esc(d.intro)}</p>` : ''}${all.map((x, n) => `<section data-libpart="${n}"><h2>${esc(x.id)}. ${esc(x.title)}</h2>${fmt(x.body)}</section>`).join('')}</div>
+        <div class="lbf"><span></span><button class="act" type="button" data-libclose>Done reading</button><span></span></div></div>`;
+      return;
+    }
     const ss = d.sections || [], i = Math.max(0, ss.findIndex(s => s.id === cur.sec)), s = ss[i] || {};
     dlg.innerHTML = `<div class="lb"><div class="lbh"><b>${esc(d.title || '')}</b>
       <select data-libsec aria-label="Section">${ss.map(x => `<option value="${esc(x.id)}"${x.id === s.id ? ' selected' : ''}>${esc(x.id)}. ${esc(x.title)}</option>`).join('')}</select>
@@ -50,13 +61,14 @@
   window.ssOpenDoc = (doc, sec) => { load(); cur = {doc, sec: sec || ''}; draw(); if (!dlg.open) dlg.showModal(); };
   window.ssOpenBtn = t => { if (!t || !t.open) return ''; const [doc, sec] = String(t.open).split('#');
     if (/^https:\/\//.test(t.open)) return `<a class="opendoc" href="${esc(t.open)}" target="_blank" rel="noopener">${/loom\.com/.test(t.open) ? 'Watch the video' : 'Open link'} &rarr;</a>`;
-    return `<button class="opendoc" type="button" data-opendoc="${esc(t.open)}" aria-label="Open ${esc(doc)} section ${esc(sec || '')}">Open ${sec ? 'section ' + esc(sec) : ''} &rarr;</button>`; };
+    return `<button class="opendoc" type="button" data-opendoc="${esc(t.open)}" aria-label="Open ${esc(doc)}${sec ? ' section ' + esc(sec) : ''}">Open ${sec ? 'section ' + esc(sec) : /script$/.test(doc) ? 'the full script' : ''} &rarr;</button>`; };
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-opendoc]'); if (o){ e.preventDefault(); const [doc, sec] = o.dataset.opendoc.split('#'); window.ssOpenDoc(doc, sec); return; }
     if (!dlg.open) return;
     if (e.target.closest('[data-libclose]') || e.target === dlg){ dlg.close(); return; }
     const g = e.target.closest('[data-libgo]'); if (g){ const ss = (LIB[cur.doc] || {}).sections || []; const s = ss[+g.dataset.libgo]; if (s){ cur.sec = s.id; draw(); } }
   });
-  dlg.addEventListener('change', e => { const s = e.target.closest('[data-libsec]'); if (s){ cur.sec = s.value; draw(); } });
+  dlg.addEventListener('change', e => { const j = e.target.closest('[data-libjump]'); if (j){ const p = dlg.querySelector(`[data-libpart="${j.value}"]`); if (p) p.scrollIntoView(); j.value = ''; return; }
+    const s = e.target.closest('[data-libsec]'); if (s){ cur.sec = s.value; draw(); } });
   setTimeout(load, 1500);
 })();
