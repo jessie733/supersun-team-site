@@ -80,6 +80,19 @@
   #ssPeople button{font:inherit;flex:0 0 auto;display:flex;align-items:center;gap:10px;min-width:150px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--ink);cursor:pointer}
   #ssPeople button[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:color-mix(in srgb,var(--navy) 6%,var(--panel))}
   #ssPeople .ssav{width:34px;height:34px;font-size:15px;flex:0 0 auto}
+  #ssAs{margin:10px 0 0}
+  #ssAs .ashd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 8px}
+  #ssAs .ashd > b{font-size:15px} #ssAs .ashd .seg{margin-left:auto}
+  #ssAs .ashd .seg button{font-size:13px;padding:7px 12px;white-space:nowrap}
+  #ssAs .asbar{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  #ssAs .asbar button{position:relative;flex:1 1 0;min-width:0;font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);padding:8px 2px 6px;cursor:pointer}
+  #ssAs .asbar svg{width:22px;height:22px}
+  #ssAs .asbar button[aria-pressed="true"]{color:var(--navy);font-weight:700;border-bottom-color:var(--sun)}
+  #ssAs .asbar button.off{opacity:.45}
+  #ssAs .asbar .bdg{position:absolute;top:3px;left:calc(50% + 5px);background:#c62828;color:#fff;border-radius:999px;font-size:11px;font-weight:700;min-width:17px;line-height:17px;text-align:center;padding:0 3px}
+  #ssAs h2{margin:16px 0 4px} #ssAs .assub{margin:12px 0 4px}
+  #ssAs .assub button{font-size:14px;padding:8px 14px;white-space:nowrap}
+  #meView.asperson :is(input,select,textarea):disabled{opacity:1;color:var(--ink)}
   #ssPeople b{display:block;font-size:15px}
   #ssPeople button.open{border-style:dashed;background:transparent}
   #ssPeople button.open .ssav{opacity:.5}
@@ -118,6 +131,7 @@
   const ppl = document.createElement('div'); ppl.id = 'ssPeople'; ppl.setAttribute('role', 'group'); ppl.setAttribute('aria-label', 'Pick a person');
   const title = document.createElement('h2'); title.id = 'ssTitle';
   const bar = document.querySelector('.viewbar'); bar.before(title); bar.after(sub); sub.after(ppl);
+  const asEl = document.createElement('div'); asEl.id = 'ssAs'; asEl.hidden = true; ppl.after(asEl);
   const mwl = document.querySelector('#meWrap label'); if (mwl) mwl.textContent = 'Show plan for';
   const h1 = document.querySelector('main.wrap > h1'); if (h1 && h1.lastChild) h1.lastChild.textContent = 'Supersun Team';
 
@@ -130,6 +144,57 @@
     return s ? s.title : ''; };
   ppl.addEventListener('click', e => { const b = e.target.closest('[data-lpick]'); if (!b) return;
     V.view = 'me'; V.me = V.leadMe = b.dataset.lpick; if (!['today','week','quarter','ideas','hr'].includes(V.mt)) V.mt = 'today'; saveV(); renderMe(); });
+  // ---- Leaders -> People: the person's own app. Same tabs, wording and order as on their phone, view only.
+  // "Leader tools" swaps in the leader's version of the same page (add and remove items, tick tasks, edit Lion notes, documents).
+  const mailOf = p => (typeof idOf === 'function' && idOf(p)) || '';
+  const isLead = p => (typeof MEMBERS !== 'undefined' ? MEMBERS : []).some(m => m.person === p && m.active && m.role === 'leader');
+  const asPerson = p => EDIT && !COACH && !V.leadEdit && !!p && p !== myPerson;
+  const planBase = renderPlan;
+  window.renderPlan = renderPlan = function(p, locked){
+    const mv = $('meView'), as = asPerson(p);
+    mv.classList.toggle('asperson', as);
+    if (!as) return planBase(p, locked);
+    // Draw the page with that person's identity, then switch straight back. Nothing saves while it's swapped (drawing only).
+    const real = [EDIT, SEE, ME_ID, myPerson], lead = isLead(p);
+    try { EDIT = SEE = lead; ME_ID = mailOf(p); myPerson = p; planBase(p, !lead);
+      if (V.mt === 'hr' && !$('ssMe')) mv.insertAdjacentHTML('afterbegin', meCard()); }
+    finally { [EDIT, SEE, ME_ID, myPerson] = real; }
+    mv.querySelectorAll('input:not([type=checkbox]):not([type=radio]),select,textarea').forEach(x => { x.disabled = true; });
+  };
+  function say(m){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = m; t.hidden = false; clearTimeout(say.tm); say.tm = setTimeout(() => { t.hidden = true; }, 4000); }
+  // In the person's view only looking around works. Anything that would save is stopped before it reaches the app.
+  const LOOK = 'a[href],summary,[data-mt],[data-day],[data-pq],[data-lwk],[data-lwkgo],[data-sentwk],[data-opendoc],[data-posdoc],[data-pol],[data-mycareer]';
+  ['click', 'change', 'input'].forEach(ev => window.addEventListener(ev, e => {
+    const t = e.target; if (!t || !t.closest || !t.closest('#meView.asperson')) return;
+    if (t.closest(LOOK) || !t.closest('button,input,select,textarea,label')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (ev === 'click') say(`This is ${V.me}'s view, so nothing changes here. Use Leader tools to make a change.`);
+  }, true));
+  const asTab = () => { const m = V.mt || 'today'; return m === 'hr' ? 'me' : m === 'ideas' ? 'ideas' : m === 'today' ? 'today' : 'plan'; };
+  function drawAs(p){
+    const t = asTab(), em = mailOf(p), seen = ((PROG[em] || {}).seen) || {}, first = String(p).split(' ')[0];
+    const n = em ? TASKS.filter(x => x.owner === p && x.by && x.by !== em && !x.done && !isDone({...x, _c: 'tasks'}) && !seen[x.id]).length : 0;
+    const tabs = TABS.filter(([k]) => COACH ? ['today', 'plan'].includes(k) : (k !== 'lead' || isLead(p)));
+    const hr = new Date().getHours(), hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + ', ' + p;
+    const head = t === 'today' ? hi : t === 'me' ? '' : TITLES[t];
+    asEl.innerHTML = `<div class="ashd"><b>${esc(p)}'s app</b><span class="note">${V.leadEdit ? 'with your leader tools' : 'what ' + esc(hired(p) ? first : 'this person') + ' sees, view only'}</span>
+        ${COACH ? '' : `<div class="seg" role="group" aria-label="How to view it"><button type="button" data-asedit="" aria-pressed="${!V.leadEdit}">Their view</button><button type="button" data-asedit="1" aria-pressed="${!!V.leadEdit}">Leader tools</button></div>`}</div>
+      <div class="asbar" role="group" aria-label="${esc(p)}'s tabs">${tabs.map(([k, l]) => `<button type="button" data-astab="${k}"${['msgs', 'team', 'lead'].includes(k) ? ' class="off"' : ''} aria-pressed="${k === t}">${svg(k)}<span>${l}</span>${k === 'today' && n ? `<span class="bdg" aria-label="${n} new">${n > 9 ? '9+' : n}</span>` : ''}</button>`).join('')}</div>
+      ${head ? `<h2>${esc(head)}</h2>` : ''}
+      ${t === 'plan' ? `<div class="seg assub" role="group" aria-label="My plan">${SUBS.plan.map(([k, l]) => `<button type="button" data-assub="${k}" aria-pressed="${k === (V.mt === 'quarter' ? 'quarter' : 'week')}">${l}</button>`).join('')}</div>` : ''}`;
+  }
+  asEl.addEventListener('click', e => {
+    const ed = e.target.closest('[data-asedit]'), tb = e.target.closest('[data-astab]'), sb = e.target.closest('[data-assub]');
+    if (ed) V.leadEdit = !!ed.dataset.asedit;
+    else if (sb) V.mt = sb.dataset.assub;
+    else if (tb){ const k = tb.dataset.astab;
+      if (k === 'msgs') return say(`${V.me}'s messages are private, so they don't show here.`);
+      if (k === 'team') return say('Team is the same page for everyone. Open your own Team tab to see it.');
+      if (k === 'lead') return say(`${V.me} is a leader and sees the same Leaders page you do.`);
+      V.mt = {today: 'today', plan: V.mt === 'quarter' ? 'quarter' : 'week', ideas: 'ideas', me: 'hr'}[k]; if (k === 'today') V.day = ''; }
+    else return;
+    saveV(); renderMe(); });
   function curTab(){
     const v = V.view || 'me';
     if (v === 'chat') return 'msgs';
@@ -227,6 +292,9 @@
     const showPpl = t === 'lead' && s === 'person'; ppl.hidden = !showPpl;
     if (showPpl){ ppl.innerHTML = leadPeople().map(p => `<button type="button" class="${hired(p) ? '' : 'open'}" data-lpick="${esc(p)}" aria-pressed="${p === V.me}"><span class="ssav" aria-hidden="true">${esc(p[0])}</span><span><b>${esc(p)}</b><small>${esc(hired(p) ? roleOf(p) : 'Open role')}</small></span></button>`).join('');
       const on = ppl.querySelector('[aria-pressed="true"]'); if (on && (on.offsetLeft < ppl.scrollLeft || on.offsetLeft + on.offsetWidth > ppl.scrollLeft + ppl.clientWidth)) ppl.scrollLeft = on.offsetLeft - 8; }
+    asEl.hidden = !(showPpl && V.view === 'me' && V.me);
+    if (!asEl.hidden){ drawAs(V.me); $('meView').querySelectorAll(':scope > .mtabs, :scope > .planhd > h2').forEach(x => { x.hidden = true; }); }
+    if (V.view !== 'me') $('meView').classList.remove('asperson');
     const vm = document.querySelector('.vm'); if (vm) vm.style.display = (t === 'team' && s === 'score') ? '' : 'none';
     const up = $('updated'); if (up) up.hidden = !(t === 'team' && s === 'score');
     if (V.view === 'me' && t !== 'lead'){
@@ -309,7 +377,7 @@
   })();
 
   // Everyone lands on Today when the app opens.
-  V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = '';
+  V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = ''; V.leadEdit = false;
   renderMe();
   // Opened from an alert: ?go=msgs or ?go=today (a fresh start), or a message from the background worker (app already open).
   const go0 = new URLSearchParams(location.search).get('go');
