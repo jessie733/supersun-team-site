@@ -165,6 +165,8 @@
     if (cur && w.older.length) dk += `<h4 class="lgrp">Still open from earlier weeks</h4>` + w.older.map(one).join('');
     h += `<div class="lcard"><h3>${cur ? 'Tasks this week' : 'Tasks that week'}<span class="note" style="font-weight:400;font-size:13px">${w.one.filter(isDone).length} of ${w.one.length} done</span></h3>${dk || '<div class="note">Nothing due this week.</div>'}</div>`;
 
+    if (window.ssHomeworkHtml) h += window.ssHomeworkHtml(p, w.one.concat(cur ? w.older : []));
+
     // This week's quiz: each "Learn" task with a quiz prompt, asked at the Lion Meeting.
     const qz = w.one.filter(t => t.quiz).map(t => ({t, st: isDone(t) ? '<span class="st y">Done</span>' : '<span class="st n">Not checked off</span>'}))
       .concat(w.reps.filter(r => r.t.quiz).map(r => ({t: r.t, st: `<span class="st ${r.d === r.n ? 'y' : r.d ? 'p' : 'n'}">Reviewed ${r.d} of ${r.n} days</span>`})))

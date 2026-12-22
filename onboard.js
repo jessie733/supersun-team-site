@@ -7,19 +7,26 @@
 //   when: [week, day]  week 1 = the start week, -1 = the week before, -2 = two weeks before; day 1 = Monday ... 5 = Friday
 //   kind: 'plan'  = a My Plan task for that week (due Friday)
 //         'day'   = a daily-checklist item on that exact day
+//   extra on any item: links = [['label', target]] buttons, ask = ['question'] written answers for the Lion Meeting
 //         'rep'   = a repeating daily-checklist item: extra = {every: 'weekdays'|'weekly', until: [week, day]}
 (() => {
   const KEY = 'bd', REP = 'New Business Development Rep', NOTE = 'New Business Development onboarding';
   const APP_VIDEO = 'https://www.loom.com/share/24d933ce3f9449c6b5f93b2380caf5dc';   // day 1 for every new hire
   const EVENTS = 'PT50, NARI, Women’s Council of Realtors (WCR) and WBRE';
+  // Where things live. links: [['label', target]] show as buttons on the task (library.js); ask: ['question'] adds answer boxes (homework.js).
+  const SITE = 'https://supersunelectric.com/', GHL = ['Open GoHighLevel', 'https://app.gohighlevel.com/'], CAL = ['Open your calendar', 'https://calendar.google.com'];
+  const CHAMBER = ['Round Rock Chamber events', 'https://web.roundrockchamber.org/events'];
+  const EVLINKS = [['PT50 Austin', 'https://pt50.com/austin/home'], ['Austin NARI events', 'https://austinnari.org/events'], ['WCR Austin', 'https://wcr.org/network-sites/texas/austin'], CAL];   // WBRE: no website found
+  const page = (when, name, path) => ['rep', when, 'day', `Read this page on our website: ${name}`, {links: [['Open the page', SITE + path]]}];
+  const deck = (name, id) => [name, `https://www.canva.com/design/${id}/view`];
   const T = [
     // ---------------- the rep: week by week (My Plan)
     ['rep', [1,5], 'plan', 'Week 1: learn who we are: website, reviews, Canva decks, GoHighLevel basics'],
     ['rep', [2,5], 'plan', 'Week 2: learn our partners: walk-throughs, top 20, referral data, intro approved'],
-    ['rep', [2,5], 'plan', `Every ${EVENTS} event is on your calendar`],
+    ['rep', [2,5], 'plan', `Every ${EVENTS} event is on your calendar`, {links: EVLINKS}],
     ['rep', [3,5], 'plan', 'Ride-along with Gabe done (Week 2 or 3)'],
     ['rep', [3,5], 'plan', 'Coffee with Jessie and Tori (PT50)'],
-    ['rep', [3,5], 'plan', 'Learn the system: same-day logging in GoHighLevel, first A/B/C partner ranking with Jessie'],
+    ['rep', [3,5], 'plan', 'Learn the system: same-day logging in GoHighLevel, first A/B/C partner ranking with Jessie', {links: [GHL]}],
     ['rep', [4,5], 'plan', 'Design draft: weekly activity targets (coffees, events, outreach)'],
     ['rep', [4,5], 'plan', 'Playbook outline with Jessie'],
     ['rep', [5,5], 'plan', 'Lead coffees with Jessie beside you; own the weekly scorecard'],
@@ -36,45 +43,66 @@
     ['rep', [12,5], 'plan', 'GC track playbook draft with Gabe'],
     ['rep', [13,5], 'plan', 'Day 90 review; final playbook; suggest changes to this plan for the next hire'],
     // ---------------- the rep: day by day, Weeks 1-2
-    ['rep', [1,1], 'day', 'Paperwork and I-9'],
-    ['rep', [1,1], 'day', 'Watch the Supersun Team app walkthrough video', {open: APP_VIDEO}],
-    ['rep', [1,2], 'day', 'Read the Supersun playbook: who we are, what we do, how we do it and why'],
-    ['rep', [1,3], 'day', 'First outreach on your own: one person new to Supersun (business you generate yourself earns commission from day one)'],
-    ['rep', [1,1], 'day', 'Log in to Google, GoHighLevel and the phone; turn on 2-step verification'],
-    ['rep', [1,1], 'day', 'Read and sign the handbook and How We Work Together'],
+    ['rep', [1,1], 'day', 'Paperwork and I-9', {links: [['Set up your payroll account', 'https://workforce.intuit.com'], ['Which I-9 documents to bring', 'https://www.uscis.gov/i-9-central/form-i-9-acceptable-documents']]}],
+    ['rep', [1,1], 'day', 'Watch the Supersun Team app walkthrough video', {links: [['Watch the video', APP_VIDEO]]}],
+    ['rep', [1,1], 'day', 'Log in to Google, GoHighLevel and the phone; turn on 2-step verification', {links: [['Gmail', 'https://mail.google.com'], GHL, ['Turn on 2-step verification', 'https://myaccount.google.com/signinoptions/twosv']]}],
+    ['rep', [1,1], 'day', 'Read and sign the Employee Handbook', {links: [['Read and sign', 'pol:handbook']]}],
+    ['rep', [1,1], 'day', 'Read and sign How We Work Together', {links: [['Read and sign', 'pol:howwework']]}],
     ['rep', [1,1], 'day', 'Pick up the phone, laptop, fleet card and company card'],
-    ['rep', [1,2], 'day', 'Read every service page and the About page on supersunelectric.com'],
-    ['rep', [1,2], 'day', 'Write our story in your own words (one paragraph)'],
-    ['rep', [1,2], 'day', 'Learn the $119 visit and why we’re the premium option'],
-    ['rep', [1,3], 'day', 'Read the FAQ, EV and blog pages on our website'],
-    ['rep', [1,3], 'day', 'Read our 30 most recent Google reviews and note what customers love'],
-    ['rep', [1,3], 'day', 'List 3 things that make us different'],
-    ['rep', [1,4], 'day', '1 hour with Jaydah and Jessie: getting around GoHighLevel and reaching out to clients'],
-    ['rep', [1,4], 'day', 'Review every deck in Canva; note what’s worth keeping and what’s missing'],
-    ['rep', [1,5], 'day', 'Look through our social pages and past posts'],
-    ['rep', [1,5], 'day', 'Compare 3 competitors’ websites with ours'],
-    ['rep', [1,5], 'day', 'Start your playbook notes'],
-    ['rep', [1,5], 'day', `Start putting every ${EVENTS} event on your calendar`],
-    ['rep', [2,1], 'day', 'Partner walk-through #1 with Jessie: realtors'],
-    ['rep', [2,1], 'day', 'Read each realtor partner’s history in GoHighLevel'],
-    ['rep', [2,2], 'day', 'Partner walk-through #2 with Jessie: GCs, designers, inspectors'],
-    ['rep', [2,2], 'day', 'Look up each top-20 partner’s business (website, LinkedIn)'],
-    ['rep', [2,3], 'day', 'Learn where our leads come from (referral data)'],
-    ['rep', [2,3], 'day', 'Learn our membership offer'],
-    ['rep', [2,3], 'day', 'Draft your 30-second intro'],
+
+    ['rep', [1,2], 'day', 'Read the Supersun playbook: who we are, what we do, how we do it and why'],
+    page([1,2], 'About Us', 'about/'),
+    page([1,2], 'Our services', 'services/'),
+    ['rep', [1,2], 'day', 'Write our story in your own words (one paragraph)', {links: [['Reread About Us', SITE + 'about/']], ask: ['Our story in your own words (one paragraph)']}],
+    ['rep', [1,2], 'day', 'Learn the $119 on-site visit', {links: [['Open the page', SITE + 'schedule/']], ask: ['What does the customer get for the $119, and what happens to it if they approve the work?']}],
+    ['rep', [1,2], 'day', 'Learn why we’re the premium option', {links: [['Open “You’ll pay more. Here’s why it’s worth it.”', SITE + '#why']], ask: ['A homeowner says we cost more than the other guy. What do you tell them?']}],
+
+    ['rep', [1,3], 'day', 'First outreach on your own: one person new to Supersun (business you generate yourself earns commission from day one)', {links: [GHL], ask: ['Who did you reach out to, how, and what happened?']}],
+    page([1,3], 'Panel Upgrades', 'services/panel-upgrades/'),
+    page([1,3], 'EV Charging', 'services/ev-charging/'),
+    page([1,3], 'Surge Protection', 'services/surge-protection/'),
+    ['rep', [1,3], 'day', 'Read our 30 most recent Google reviews and note what customers love', {links: [['Open our Google reviews', 'https://www.google.com/search?q=Supersun+Electric+Round+Rock+TX+reviews']], ask: ['What do customers love about us? List the things that come up again and again.']}],
+    ['rep', [1,3], 'day', 'List 3 things that make us different', {ask: ['1.', '2.', '3.']}],
+
+    ['rep', [1,4], 'day', '1 hour with Jaydah and Jessie: getting around GoHighLevel and reaching out to clients', {links: [GHL]}],
+    page([1,4], 'Outlets & Switches', 'services/outlets-switches/'),
+    page([1,4], 'Lighting', 'services/lighting/'),
+    page([1,4], 'Awards & Certifications', 'awards/'),
+    page([1,4], 'Warranty', 'warranty/'),
+    ['rep', [1,4], 'day', 'Review every deck in Canva; note what’s worth keeping and what’s missing', {links: [
+      deck('Why Supersun?', 'DAGyH4ffybo'), deck('Supersun Electrical Services', 'DAGvzDiU_Uk'), deck('Red Flags of Electrical', 'DAGvaqOfzXM'), deck('Red Flags, part 2', 'DAG3BzRqT4c'),
+      deck('Home Inspector deck', 'DAGgaYqGyyo'), deck('Electrical Guide for AllDone', 'DAGx2BkhK8s'), deck('Surge Protection training', 'DAGv_i4yLHU')], ask: ['What’s worth keeping?', 'What’s missing?']}],
+
+    page([1,5], 'The Supersun Universe', 'supersun-universe/'),
+    ['rep', [1,5], 'day', 'Read our Answers page: the questions homeowners ask most', {links: [['Open the page', SITE + 'answers/']], ask: ['Pick one question from the page and answer it the way you would to a homeowner.']}],
+    ['rep', [1,5], 'day', 'Look through our social pages and past posts', {links: [['Facebook', 'https://www.facebook.com/p/Supersun-Electrical-Services-61555621688449/'], ['Instagram', 'https://www.instagram.com/supersun.electric/']], ask: ['Which post stood out, and what would you post next?']}],
+    ['rep', [1,5], 'day', 'Compare 3 competitors’ websites with ours', {links: [['Find electricians near Round Rock', 'https://www.google.com/search?q=electrician+Round+Rock+TX'], ['Our website', SITE]], ask: ['Which 3 competitors did you look at?', 'What do they do well?', 'Where do we stand out?']}],
+    ['rep', [1,5], 'day', 'Start your playbook notes', {links: [['Start a new Google Doc', 'https://docs.new']]}],
+    ['rep', [1,5], 'day', `Start putting every ${EVENTS} event on your calendar`, {links: EVLINKS}],
+
+    ['rep', [2,1], 'day', 'Partner walk-through #1 with Jessie: realtors', {links: [GHL]}],
+    ['rep', [2,1], 'day', 'Read each realtor partner’s history in GoHighLevel', {links: [GHL], ask: ['Which 3 realtor partners would you reach out to first, and why?']}],
+    page([2,1], 'Service Areas', 'service-areas/'),
+    ['rep', [2,2], 'day', 'Partner walk-through #2 with Jessie: GCs, designers, inspectors', {links: [GHL]}],
+    page([2,2], 'our partner BrightWorks', 'partners/brightworks-facility-services/'),
+    ['rep', [2,2], 'day', 'Look up each top-20 partner’s business (website, LinkedIn)', {links: [['LinkedIn', 'https://www.linkedin.com'], GHL], ask: ['What did you learn that you didn’t know before?']}],
+    ['rep', [2,3], 'day', 'Learn where our leads come from (referral data)', {ask: ['Where do most of our leads come from, and what surprised you?']}],
+    ['rep', [2,3], 'day', 'Learn our membership offer', {ask: ['Explain our membership the way you would to a homeowner.']}],
+    page([2,3], 'our free tools and calculators', 'tools/'),
+    ['rep', [2,3], 'day', 'Draft your 30-second intro', {ask: ['Your 30-second intro, word for word']}],
     ['rep', [2,4], 'day', 'Practice your intro with Jessie'],
-    ['rep', [2,4], 'day', 'Find Chamber of Commerce events for the next 2 months'],
+    ['rep', [2,4], 'day', 'Find Chamber of Commerce events for the next 2 months', {links: [CHAMBER, ['Georgetown Chamber', 'https://www.georgetownchamber.org/'], ['Cedar Park Chamber', 'https://www.cedarparkchamber.org/'], ['Leander Chamber', 'https://leandercc.org/'], CAL], ask: ['Which events are you going to, and when?']}],
     ['rep', [2,5], 'day', 'Intro approved by Jessie'],
-    ['rep', [2,5], 'day', 'Quiz yourself on the top 20 partners: name, business, why they refer'],
-    ['rep', [2,5], 'day', 'Add this week’s lessons to your playbook notes'],
+    ['rep', [2,5], 'day', 'Quiz yourself on the top 20 partners: name, business, why they refer', {ask: ['From memory: each partner’s name, their business, and why they refer us']}],
+    ['rep', [2,5], 'day', 'Add this week’s lessons to your playbook notes', {links: [['Open Google Docs', 'https://docs.google.com/document/u/0/']], ask: ['Your biggest lessons this week']}],
     // ---------------- the rep: every day / every week
     ['rep', [1,1], 'rep', 'End-of-day check-in with Jessie (30-60 min)', {every: 'weekdays', until: [13,5]}],
     ['rep', [2,1], 'rep', '1:1 with Jessie (weekly scorecard from Week 5)', {every: 'weekly', until: [13,5]}],
-    ['rep', [3,1], 'rep', 'Morning follow-up block: log yesterday’s contacts, send follow-ups (30-60 min)', {every: 'weekdays', until: [13,5]}],
+    ['rep', [3,1], 'rep', 'Morning follow-up block: log yesterday’s contacts, send follow-ups (30-60 min)', {links: [GHL], every: 'weekdays', until: [13,5]}],
     ['rep', [3,1], 'rep', 'Add to your playbook notes', {every: 'weekdays', until: [13,5]}],
-    ['rep', [3,1], 'rep', `Nothing on the calendar? 1) Go to a community event (${EVENTS}, Chamber of Commerce). 2) Reach out to an existing partner: coffee, presentation or a check-in`, {every: 'weekdays', until: [8,5]}],
-    ['rep', [9,1], 'rep', `Nothing on the calendar? 1) Community event (${EVENTS}, Chamber). 2) Reach out to an existing partner. 3) Find new partner fits and where to find them`, {every: 'weekdays', until: [13,5]}],
-    ['rep', [3,5], 'rep', 'Plan next week: coffees, events and outreach', {every: 'weekly', until: [13,5]}],
+    ['rep', [3,1], 'rep', `Nothing on the calendar? 1) Go to a community event (${EVENTS}, Chamber of Commerce). 2) Reach out to an existing partner: coffee, presentation or a check-in`, {links: [...EVLINKS, CHAMBER, GHL], every: 'weekdays', until: [8,5]}],
+    ['rep', [9,1], 'rep', `Nothing on the calendar? 1) Community event (${EVENTS}, Chamber). 2) Reach out to an existing partner. 3) Find new partner fits and where to find them`, {links: [...EVLINKS, CHAMBER, GHL], every: 'weekdays', until: [13,5]}],
+    ['rep', [3,5], 'rep', 'Plan next week: coffees, events and outreach', {links: [CAL], every: 'weekly', until: [13,5]}],
     ['rep', [5,4], 'rep', 'Sync with Jaydah (15 min): referral handoffs, GoHighLevel questions, upcoming bookings', {every: 'weekly', until: [13,5]}],
 
     // ---------------- Jessie: setup and support (My Plan)
@@ -114,11 +142,11 @@
     ['Jessie', [1,1], 'day', 'Hand over the phone, laptop, fleet card and company card; emergency contact on file'],
     ['Jessie', [1,1], 'day', 'Send the partner intro email'],
     ['Jessie', [1,3], 'day', 'I-9 Section 2: check the rep’s original documents in person and file it'],
-    ['Jessie', [1,3], 'day', 'Read the rep’s “our story” paragraph and give feedback'],
+    ['Jessie', [1,3], 'day', 'Read the rep’s “our story” paragraph and give feedback', {links: [['Open their answers', `person:${REP}|week`]]}],
     ['Jessie', [1,4], 'day', 'GoHighLevel session with the rep and Jaydah (1 hour)'],
     ['Jessie', [2,1], 'day', 'Partner walk-through #1 with the rep: realtors'],
     ['Jessie', [2,2], 'day', 'Partner walk-through #2 with the rep: GCs, designers, inspectors'],
-    ['Jessie', [2,5], 'day', 'Approve the rep’s 30-second intro'],
+    ['Jessie', [2,5], 'day', 'Approve the rep’s 30-second intro', {links: [['Open their answers', `person:${REP}|week`]]}],
     ['Jessie', [1,1], 'rep', 'End-of-day check-in with the rep (30-60 min)', {every: 'weekdays', until: [13,5]}],
     ['Jessie', [2,1], 'rep', '1:1 with the rep', {every: 'weekly', until: [13,5]}],
 
@@ -143,6 +171,7 @@
   const monday = t => { const wd = new Date(t).getUTCDay(); return t - ((wd + 6) % 7) * DAY; };
   const ownerOf = who => who === 'rep' ? REP : who;
   const emailOf = p => ((typeof MEMBERS !== 'undefined' ? MEMBERS : []).find(m => m.person === p && m.active) || {}).email || '';
+  const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
   let busy = false, again = null;
 
   // start: 'YYYY-MM-DD' (any day of the start week) or null to take the plan off everyone's lists.
@@ -170,9 +199,11 @@
           by: '', byName: 'Onboarding plan', onb: {key: KEY, item: ids[i], kind}, onbDay: kind === 'day'};
         if (kind === 'rep'){ doc.repeat = x.every; doc.until = ymd(s0 + off(x.until) * DAY); }
         if (x && x.open) doc.open = x.open;
+        if (x && x.links) doc.links = x.links;
+        if (x && x.ask) doc.ask = x.ask;
         if (!ex){ jobs.push(() => DB.collection('tasks').doc(id).set({...doc, assigned: today, created: now})); return; }
-        if (ex.due !== doc.due || ex.text !== doc.text || ex.owner !== doc.owner || (ex.until || '') !== (doc.until || '') || (ex.repeat || '') !== (doc.repeat || '') || (!ex.toEmail && doc.toEmail) || (ex.open || '') !== (doc.open || ''))
-          jobs.push(() => DB.collection('tasks').doc(id).update({due: doc.due, week: doc.week, text: doc.text, owner: doc.owner, toEmail: doc.toEmail || ex.toEmail || '', until: doc.until || null, repeat: doc.repeat || null, open: doc.open || null}));
+        if (ex.due !== doc.due || ex.text !== doc.text || ex.owner !== doc.owner || (ex.until || '') !== (doc.until || '') || (ex.repeat || '') !== (doc.repeat || '') || (!ex.toEmail && doc.toEmail) || (ex.open || '') !== (doc.open || '') || !same(ex.links, doc.links) || !same(ex.ask, doc.ask))
+          jobs.push(() => DB.collection('tasks').doc(id).update({due: doc.due, week: doc.week, text: doc.text, owner: doc.owner, toEmail: doc.toEmail || ex.toEmail || '', until: doc.until || null, repeat: doc.repeat || null, open: doc.open || null, links: doc.links || null, ask: doc.ask || null}));
       });
       Object.values(have).forEach(t => { if (!t.done && !isDone(t)) jobs.push(() => DB.collection('tasks').doc(t.id).delete()); });   // items taken out of the plan
       for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(j => j().catch(() => {})));

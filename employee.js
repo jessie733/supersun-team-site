@@ -264,7 +264,7 @@
     if (n && t.by!==ME_ID) h = h.replace('</b>', `</b><div class="note">From ${esc(n)}</div>`);
     if (t.repeat) h = h.replace('</b>', `</b><div class="note">${esc(repLabel(t.repeat, tDue(t)) + (t.until ? ' until ' + md(D(t.until)) : ''))} (check it off on Today)</div>`);
     if (t.remind) h = h.replace('</b>', `</b><div class="note">\u{1F514} Notification at ${esc(remLabel(t.remind))}</div>`);
-    if (t.open && window.ssOpenBtn) h = h.replace('</b>', `</b><div style="margin-top:4px">${window.ssOpenBtn(t)}</div>`);
+    if ((t.open || (t.links || []).length) && window.ssOpenBtn) h = h.replace('</b>', `</b><div style="margin-top:4px">${window.ssOpenBtn(t)}</div>`);
     return h; };
   function updateBadge(){
     const n = newForMe().length;
@@ -598,6 +598,11 @@
     const at = new Date().toISOString();
     try {
       await saveProg({signed: {...(prog(ME_ID).signed || {}), [o.key]: {v: P.version, at, name}}});
+      // Signing also checks off the task that sent them here.
+      const mineT = TASKS.filter(t => t.owner === myPerson && (t.links || []).some(l => l[1] === 'pol:' + o.key) && !isDone({...t, _c: 'tasks'}));
+      if (mineT.length){ const c = prog(ME_ID), dn = {...(c.done || {})}, don = {...(c.doneOn || {})}; mineT.forEach(t => { dn['tasks/' + t.id] = true; don['tasks/' + t.id] = ymd(today0()); });
+        await saveProg({done: dn, doneOn: don});
+        mineT.forEach(t => { if (EDIT || t.toEmail === ME_ID) DB.collection('tasks').doc(t.id).update({done: true, doneOn: ymd(today0())}).catch(() => {}); }); }
       const jEm = emailFor('Jessie');
       if (ME_ID === jEm){   // Jessie signing her own copy: her signature is the company's too
         await DB.collection('signoffs').doc(ME_ID).set({...(SIGNOFF[ME_ID] || {}), [o.key]: {v: P.version, at, by: ME_ID, byName: myPerson}});

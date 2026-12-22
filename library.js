@@ -59,7 +59,13 @@
     const b = dlg.querySelector('.lbb'); if (b) b.scrollTop = 0;
   }
   window.ssOpenDoc = (doc, sec) => { load(); cur = {doc, sec: sec || ''}; draw(); if (!dlg.open) dlg.showModal(); };
-  window.ssOpenBtn = t => { if (!t || !t.open) return ''; const [doc, sec] = String(t.open).split('#');
+  // task.links = [['label', target], ...]. Targets: https URL, 'pol:<policy>' (read and sign), 'person:<name>|<tab>' (leaders), or a library doc.
+  const linkBtn = (t, [label, to]) => /^https:\/\//.test(to) ? `<a class="opendoc" href="${esc(to)}" target="_blank" rel="noopener">${esc(label)} &rarr;</a>`
+    : /^pol:/.test(to) ? `<button class="opendoc" type="button" data-pol="${esc(to.slice(4))}|${esc(t.owner)}">${esc(label)} &rarr;</button>`
+    : /^person:/.test(to) ? `<button class="opendoc" type="button" data-goperson="${esc(to.slice(7))}" data-wk="${esc(t.week || '')}">${esc(label)} &rarr;</button>`
+    : `<button class="opendoc" type="button" data-opendoc="${esc(to)}">${esc(label)} &rarr;</button>`;
+  window.ssOpenBtn = t => { if (t && Array.isArray(t.links) && t.links.length) return `<span class="linkrow">${t.links.map(l => linkBtn(t, l)).join('')}</span>`;
+    if (!t || !t.open) return ''; const [doc, sec] = String(t.open).split('#');
     if (/^https:\/\//.test(t.open)) return `<a class="opendoc" href="${esc(t.open)}" target="_blank" rel="noopener">${/loom\.com/.test(t.open) ? 'Watch the video' : 'Open link'} &rarr;</a>`;
     return `<button class="opendoc" type="button" data-opendoc="${esc(t.open)}" aria-label="Open ${esc(doc)}${sec ? ' section ' + esc(sec) : ''}">Open ${sec ? 'section ' + esc(sec) : /script$/.test(doc) ? 'the full script' : ''} &rarr;</button>`; };
   document.addEventListener('click', e => {
