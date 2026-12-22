@@ -50,7 +50,6 @@
     ['rep', [1,1], 'day', 'Read and sign How We Work Together', {links: [['Read and sign', 'pol:howwework']]}],
     ['rep', [1,1], 'day', 'Pick up the phone, laptop, fleet card and company card'],
 
-    ['rep', [1,2], 'day', 'Read the Supersun playbook: who we are, what we do, how we do it and why'],
     page([1,2], 'About Us', 'about/'),
     page([1,2], 'Our services', 'services/'),
     ['rep', [1,2], 'day', 'Write our story in your own words (one paragraph)', {links: [['Reread About Us', SITE + 'about/']], ask: ['Our story in your own words (one paragraph)']}],
