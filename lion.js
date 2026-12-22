@@ -102,7 +102,7 @@
   function weekFor(p, s){
     const e = s + 6 * DAY, em = idOf(p), daily = ((em && PROG[em]) || {}).daily || {};
     const all = allTasks().filter(t => t.owner === p);
-    const one = all.filter(t => !t.repeat && tDue(t) != null && tDue(t) >= s && tDue(t) <= e).sort((a, b) => tDue(a) - tDue(b));
+    const one = all.filter(t => !t.repeat && tDue(t) != null && tDue(t) >= s && tDue(t) <= e).sort((a, b) => tDue(a) - tDue(b) || (a.ord || 0) - (b.ord || 0));
     const repOn = window.ssRepOn || (() => false);
     const reps = all.filter(t => t.repeat && !t.done).map(t => {
       let n = 0, d = 0; for (let x = s; x <= e; x += DAY) if (repOn(t.repeat, tDue(t), x, t.until)){ n++; if ((daily[ymd(x)] || {})[t.id]) d++; }

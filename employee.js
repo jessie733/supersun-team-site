@@ -147,7 +147,7 @@
     // Tasks a teammate assigned sit on the checklist between Start of day and End of day, marked New until "Got it" is tapped.
     const fromMate = x => x.by && x.by!==em;
     const noDue = isToday ? allTasks().filter(x => x.owner===p && !x.repeat && tDue(x)==null && fromMate(x) && !isDone(x)) : [];
-    const given = dueAll.filter(fromMate).concat(noDue), onbT = dueAll.filter(x => x.onbDay && !fromMate(x) && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x)))), due = dueAll.filter(x => !fromMate(x) && !x.onbDay);
+    const given = dueAll.filter(fromMate).concat(noDue), onbT = dueAll.filter(x => x.onbDay && !fromMate(x) && (tDue(x)===t || (isToday && tDue(x) < t && !isDone(x)))).sort((a, b) => tDue(a) - tDue(b) || (a.ord || 0) - (b.ord || 0)), due = dueAll.filter(x => !fromMate(x) && !x.onbDay);
     const repT = allTasks().filter(x => x.owner===p && x.repeat && !x.done && repOn(x.repeat, tDue(x), t, x.until) && (!x.by || x.by===em || fromMate(x)));
     const all = items.length + mine.length + given.length + repT.length + onbT.length + due.length, done = items.filter(i => ticks[i.id]).length + mine.filter(i => ticks[i.id]).length + given.filter(x => isDone(x)).length + repT.filter(x => ticks[x.id]).length + onbT.filter(x => isDone(x)).length + due.filter(x => isDone(x)).length;
     const label = new Date(t).toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric', timeZone:'UTC'});

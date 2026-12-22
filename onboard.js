@@ -166,7 +166,7 @@
   // Stable ids from the content, so editing or reordering the plan never mixes up finished items.
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const ids = T.map(t => t[0].toLowerCase().slice(0, 3) + '-' + hash(t[0] + '|' + t[2] + '|' + t[3]));
-  const TPL = hash(T.map(t => JSON.stringify(t)).join('\n'));   // changes whenever the plan's items change
+  const TPL = hash('2' + T.map(t => JSON.stringify(t)).join('\n'));   // changes whenever the plan's items change
   const off = ([w, d]) => (w > 0 ? (w - 1) * 7 : w * 7) + (d - 1);
   const monday = t => { const wd = new Date(t).getUTCDay(); return t - ((wd + 6) % 7) * DAY; };
   const ownerOf = who => who === 'rep' ? REP : who;
@@ -196,14 +196,14 @@
         if (!s0){ if (ex) jobs.push(() => DB.collection('tasks').doc(id).delete()); return; }
         const due = ymd(s0 + off(when) * DAY), owner = ownerOf(who);
         const doc = {goal: `onb-${KEY}-${who.toLowerCase()}`, text, owner, toEmail: emailOf(owner), due, week: ymd(monday(D(due))), note: NOTE, done: false,
-          by: '', byName: 'Onboarding plan', onb: {key: KEY, item: ids[i], kind}, onbDay: kind === 'day'};
+          by: '', byName: 'Onboarding plan', onb: {key: KEY, item: ids[i], kind}, onbDay: kind === 'day', ord: i};
         if (kind === 'rep'){ doc.repeat = x.every; doc.until = ymd(s0 + off(x.until) * DAY); }
         if (x && x.open) doc.open = x.open;
         if (x && x.links) doc.links = x.links;
         if (x && x.ask) doc.ask = x.ask;
         if (!ex){ jobs.push(() => DB.collection('tasks').doc(id).set({...doc, assigned: today, created: now})); return; }
-        if (ex.due !== doc.due || ex.text !== doc.text || ex.owner !== doc.owner || (ex.until || '') !== (doc.until || '') || (ex.repeat || '') !== (doc.repeat || '') || (!ex.toEmail && doc.toEmail) || (ex.open || '') !== (doc.open || '') || !same(ex.links, doc.links) || !same(ex.ask, doc.ask))
-          jobs.push(() => DB.collection('tasks').doc(id).update({due: doc.due, week: doc.week, text: doc.text, owner: doc.owner, toEmail: doc.toEmail || ex.toEmail || '', until: doc.until || null, repeat: doc.repeat || null, open: doc.open || null, links: doc.links || null, ask: doc.ask || null}));
+        if (ex.due !== doc.due || ex.text !== doc.text || ex.owner !== doc.owner || (ex.until || '') !== (doc.until || '') || (ex.repeat || '') !== (doc.repeat || '') || (!ex.toEmail && doc.toEmail) || (ex.open || '') !== (doc.open || '') || ex.ord !== doc.ord || !same(ex.links, doc.links) || !same(ex.ask, doc.ask))
+          jobs.push(() => DB.collection('tasks').doc(id).update({due: doc.due, week: doc.week, text: doc.text, owner: doc.owner, toEmail: doc.toEmail || ex.toEmail || '', until: doc.until || null, repeat: doc.repeat || null, open: doc.open || null, links: doc.links || null, ask: doc.ask || null, ord: doc.ord}));
       });
       Object.values(have).forEach(t => { if (!t.done && !isDone(t)) jobs.push(() => DB.collection('tasks').doc(t.id).delete()); });   // items taken out of the plan
       for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(j => j().catch(() => {})));

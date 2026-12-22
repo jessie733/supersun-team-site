@@ -10,7 +10,7 @@
   .hw .hwq{font-weight:600;font-size:14px;margin:0 0 2px} .hw .hwa{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;margin:0 0 10px}
   .hw .hwft{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center} .hw .hwst{font-size:13px} .hw .hwst.bad{color:var(--bad);font-weight:700}
   .hwcard{padding:12px 0;border-bottom:1px solid var(--line)} .hwcard:last-child{border-bottom:0} .hwcard .hw{margin-top:6px}
-  .linkrow{display:flex;flex-wrap:wrap;gap:6px}`;
+  .linkrow{display:flex;flex-wrap:wrap;gap:6px} .linkrow .opendoc{white-space:normal;text-align:left;max-width:100%;box-sizing:border-box}`;
   document.head.appendChild(css);
 
   const LS = 'ssHwDraft', editing = new Set(), msg = {};
