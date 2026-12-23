@@ -418,7 +418,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div class="tiles" id="c_tiles"></div>
     <div class="grid2">
       <div class="panel"><h3 style="margin-top:0">Cash at the end of each week</h3><div id="c_chart"></div>
-        <div class="legend"><span><i style="background:var(--navy)"></i>Total cash, all 4 accounts</span><span><i style="background:var(--sun)"></i>Checking (kept at the floor or above)</span><span><i style="background:var(--good)"></i>Profit (MMA)</span><span><i style="background:var(--bad)"></i>Cushion</span></div>
+        <div class="legend"><span><i style="background:var(--navy)"></i>Total cash, all 4 accounts</span><span><i style="background:var(--sun)"></i>Checking (goal: stay at $20K)</span><span><i style="background:var(--good)"></i>Profit (MMA)</span><span><i style="background:var(--bad)"></i>Cushion</span></div>
       </div>
       <div class="panel"><h3 style="margin-top:0">Plan vs goal by quarter</h3><div class="scroll" style="border:0"><table id="c_qtable"></table></div>
         <p class="note">Profit = net operating profit (P&amp;L view): sales minus job costs and expenses. Loans, vehicle down payments, owner draws and taxes are left out.</p></div>
@@ -1242,10 +1242,10 @@ function compute(over, act){
     row('np')[j] = R.gp[j] - R.t6100[j] - (R.t6200[j] - R.e6227[j] - R.e6228[j] - R.e6229[j] - R.e6250[j]) - R.t6300[j] - R.t6400[j] - R.t6600[j] - R.t6900[j];
     const floor = (I.pf_fdate && w.ws >= D(I.pf_fdate)) ? num(I.pf_famt) : num(I.pf_floor);
     const flow = R.k_net[j] + draw + R.x2200[j];
-    const pool = chk + flow - floor;            // above the floor: sweep it.  below: top checking back up from Profit (MMA)
-    let po = Math.max(0,pool)*num(I.pf_own), pt = Math.max(0,pool)*num(I.pf_tax), pp = pool - po - pt;
+    const pool = chk + flow - floor;            // above the goal: sweep it.  below: top checking up from Profit (MMA), but only with money that is there
+    let po = Math.max(0,pool)*num(I.pf_own), pt = Math.max(0,pool)*num(I.pf_tax), pp = pool < 0 ? -Math.min(-pool, Math.max(0,prof)) : pool - po - pt;
     if (closed(j)){ po = av(j,'pf_o'); pt = av(j,'pf_t'); pp = av(j,'pf_p'); chk = chk + flow - po - pt - pp; }
-    else { if (pool < 0) topups -= pool; chk = floor; }
+    else { if (pool < 0) topups -= pp; chk = chk + flow - po - pt - pp; }   // savings empty: checking shows the real shortfall
     row('pf_o')[j] = po; row('pf_t')[j] = pt; row('pf_p')[j] = pp;
     own = own + po - draw; tax = tax + pt - R.x2200[j]; prof = prof + pp;
     if (closed(j)){ const b = act[j].bal || {};
@@ -1311,13 +1311,14 @@ function renderOverview(){
     <div class="big">${steps.length ? '+'+pct(comp) : 'None'} <small>${steps.length ? 'by July' : ''}</small></div>
     <div class="note" style="margin-top:8px">${steps.length ? steps.map(([p,l])=>`+${pct(num(p))} from ${l}`).join('<br>') : 'No price increase yet.'}</div>
     <div class="note">Service work: ${fmtK(num(I.goal))} at today's prices.</div>`;
-  const minProf = Math.min(...OUT.R.b_prof), minIdx = OUT.R.b_prof.indexOf(minProf);
+  const low = k => { const v = Math.min(...OUT.R[k]); return [v, 'week of ' + md(OUT.W[OUT.R[k].indexOf(v)].ws)]; };
+  const [loC, loCw] = low('b_chk'), [loT, loTw] = low('k_bal'), flr = num(S.inputs.pf_floor), under = OUT.R.b_chk.filter(v => v < flr - 1).length;
   const tiles = [
     ['Revenue 2027', fmtK(rev), rev>=g.rev_lo ? ['good', rev>g.rev_hi?'Above $1.4M':'In $1.2-1.4M range'] : ['bad','Below $1.2M goal'], 'Service sales + big projects'],
     ['Total cash Dec 31', fmtK(last('k_bal')), last('k_bal')>=num(S.inputs.cushion) ? ['good','Above cushion'] : ['bad','Below cushion'], 'All four accounts'],
     ['Profit account Dec 31', fmtK(last('b_prof')), last('b_prof')>=g.kpi_pacct ? ['good','Hits $100K'] : ['warn','Short of $100K'], 'MMA / Profit'],
-    ['Checking', fmtK(num(S.inputs.pf_floor)) + '+', ['good','Never below the floor'], `Topped up from MMA: ${fmtK(OUT.topups)} this year`],
-    ['Lowest profit account', fmtK(minProf), minProf<0 ? ['bad','Runs out'] : ['good','OK'], 'week of ' + md(OUT.W[minIdx].ws)],
+    ['Lowest checking', fmtK(loC), loC<0 ? ['bad','Overdrawn'] : loC<flr-1 ? ['warn','Below ' + fmtK(flr) + ' goal'] : ['good','At goal all year'], `${loCw}${under ? `. Under the goal ${under} weeks` : ''}`],
+    ['Lowest total cash', fmtK(loT), loT<0 ? ['bad','Runs out'] : loT<num(S.inputs.cushion) ? ['warn','Below cushion'] : ['good','OK'], loTw + ', all four accounts'],
     ['People on payroll', String(last('hc')), ['good', '+' + (last('hc') - OUT.R.hc[0]) + ' over the year'], 'by Dec 31'],
   ];
   $('tiles').innerHTML = tiles.map(([k,v,[c,s],sub]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s"><span class="pill ${c}">${s}</span></div><div class="s">${sub}</div></div>`).join('');
@@ -1471,7 +1472,8 @@ function renderWeekly(){
   LAYOUT.forEach(r => {
     if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td>` + cols.map(()=>'<td></td>').join('') + '<td></td></tr>'; return; }
     if (folded[sec] && !['tot','key'].includes(r[2])) return;
-    const [k, lab, cls] = r, arr = src.R[k]; if (!arr) return;
+    const [k, lab0, cls] = r, arr = src.R[k]; if (!arr) return;
+    const s0 = {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[k], lab = s0 ? `${lab0} - started at ${fmt$(num(S.inputs[s0]))}` : lab0;
     const isBal = cls==='bal' || k==='k_bal' || cls==='cnt';
     const agg = (A, c) => isBal ? A[c.idx[c.idx.length-1]] : c.idx.reduce((s,j)=>s+A[j],0);
     const trc = cls==='tot' ? 'tot' : cls==='key' ? 'key' : cls==='bal' ? (k==='b_chk'?'tot':'R') : (cls||'');
@@ -1689,7 +1691,8 @@ const WF = [
  ["Service work 2027 at today's prices ($/yr, all crews)",'goal',10000],
  ['Price increase 1 - Jan 4 (New Business Development Rep start) %','p1',0.1,1], ['Price increase 2 - Apr 5 (Journeyman #1) %','p2',0.1,1], ['Price increase 3 - Jul 5 (Journeyman #2) %','p3',0.1,1],
  ['Supplies & materials % of sales','supp',0.01,1], ['Take-home % of gross pay','net',0.01,1], ['Payroll taxes % of gross','tax',0.01,1],
- ['Profit First checking floor $','pf_floor',1000], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
+ ['Checking on Dec 31 $','chk0',100], ['Profit / MMA on Dec 31 $','prof0',100], ['Taxes on Dec 31 $','tax0',100], ["Owner's comp on Dec 31 $",'own0',100],
+ ['Checking goal (Profit First) $','pf_floor',1000], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
  ['PT50 sponsorship $ / quarter','pt50',500], ['Quarterly profit target (team bonus) $','bonus_tgt',5000], ['Team bonus + party $','bonus_amt',500],
  ['Quarterly owner draw minimum $','draw_min',500], ['Cash cushion $','cushion',1000],
 ];
