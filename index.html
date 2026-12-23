@@ -428,7 +428,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <div class="scroll" style="border:0"><table class="rep" id="c_bva"></table></div></div>
     <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">2027 vs 2026</h3>
       <p class="note" style="margin-top:0" id="c_yoyNote"></p>
-      <div class="scroll" style="border:0"><table class="rep" id="c_yoy"></table></div></div>
+      <div class="scroll" style="border:0"><table class="rep" id="c_yoy"></table></div>
+      <div id="c_ylBox" hidden><h3>Line by line</h3>
+      <p class="note" style="margin-top:0">Pick a month to see every line next to last year. Tap a line for all 12 months.</p>
+      <label class="tog" for="c_ylM">Show <select id="c_ylM"></select></label>
+      <div class="scroll" style="border:0"><table class="rep" id="c_yl"></table></div>
+      <p class="note" id="c_ylNote"></p></div></div>
   </section>
 
   <section id="c_v-weekly" hidden>
@@ -1377,7 +1382,56 @@ function renderYoY(){
       return `<td class="gl">${v26==null ? '<span class="mute">-</span>' : fmtK(v26)}</td><td${done ? '' : ' class="plan"'}>${fmtK(v27)}</td>${chgTd(v26==null ? null : v27, v26, 1)}`; }).join('') + '</tr>'; });
   h += `<tr class="sum"><td class="l">${range}</td>` + pick.map(([l,k,f], i) => `<td class="gl">${has ? fmtK(tot[i][0]) : '-'}</td><td>${fmtK(tot[i][1])}</td>${chgTd(has ? tot[i][1] : null, has ? tot[i][0] : null, 1)}`).join('') + '</tr>';
   $('yoy').innerHTML = h;
+  renderYL();
 }
+// 2026 line items (from the 2026 weekly cash flow sheet, grouped by the month each week starts in, the same way as 2027).
+// [label, 2026 sheet lines, 2027 plan rows]. Lines that were split or renamed between the two years are compared together.
+const YL = [
+ ['sec','INCOME'], ['Sales',['4000'],['s_sales']], ['Big project draws',[],['s_proj']],
+ ['sec','COST OF GOODS SOLD'], ['Cost of goods sold',['5000'],['e5000']], ['Equipment rental',['5005','5200'],['e5005','e5200']], ['Subcontractors + 1099',['5010','5055'],['e5010','e5055']],
+   ['Supplies & materials',['5015'],['c5015']], ['Big project materials + labor',[],['c5016']], ['Field wages',['5060'],['c5060']], ['Field payroll taxes',['5065'],['c5065']], ['Processing fees',['5210'],['c5210']], ['Permit fees',['6825'],['e6825']],
+ ['sec','OFFICE PAYROLL & BENEFITS'], ['Officer salary',['6105'],['e6105']], ['Admin wages',['6106'],['e6106']], ['Business development pay per result',[],['e6107']], ['Payroll taxes',['6108'],['e6108']], ["Workers' comp on new hires",[],['e6109']],
+   ['CEO quarterly bonus',[],['e6110']], ['Health insurance',['6110','HL'],['e_hl']],
+ ['sec','AUTO'], ['Parking & tolls',['6210'],['e6210']], ['Gas & fuel',['6215'],['e6215','e6216']], ['Vehicle insurance',['6220'],['e6220','e6221']], ['Vehicle leases',['6230'],['e6230','e6232']], ['Vehicle repairs',['6240'],['e6240']], ['Car wash',['6245'],['e6245']],
+   ['Vehicle loans',['6227','6228'],['e6227','e6228','e6229']], ['Van wrap / down payments',['6250'],['e6250']],
+ ['sec','ADVERTISING'], ['Ad spend + PT50',['6305','6310'],['e6305','e6310','e6316']], ['Marketing events',['6315'],['e6315']], ['Merchandise',['6320'],['e6320']], ["Thank you's",['6330'],['e6330']],
+ ['sec','MEALS & APPRECIATION'], ['Employee meals',['6403'],['e6403']], ['Meals for clients',['6405'],['e6405']], ['Employee appreciation',['6406'],['e6406']], ['Marketing meals',['6410'],['e6410']],
+ ['sec','OFFICE & GENERAL'], ['Office supplies',['6615'],['e6615']], ['Printing',['6620'],['e6620']], ['Shipping & postage',['6630'],['e6630']], ['Simplified home office',['6635'],['e6635']],
+   ['Software & apps (all)',['6640','6640a','6640b','6640c','6640d','6640e','6640f','6640g','6640h','6640i','6640j'],['e6640a','e6640c','e6640d','e6640e','e6640f','e6640g','e6640h','e6640i','e6640j']],
+   ['Technology',['6645'],['e6645','e6640k','e6640l']], ['General business / travel',['6650'],['e6650']], ['Continuing education',['6660'],['e6660']], ['Memberships (all)',['6670','6670a','6670b','6670c'],['e6670a','e6670b','e6670c','e6670d']],
+   ['Reimbursements',['6675'],['e6675']], ['Small tools',['6680'],['e6680']], ['Uniforms',['6685'],['e6685','e6685n']], ['New-hire one-time costs',[],['e6690']], ['Bank fees',['6830'],['e6830']], ['Business licenses',['6835'],['e6835']], ['Business insurance',['6840','6840a'],['e6840','e6840a']],
+ ['sec','PROFESSIONAL FEES'], ['Business coaching',['6655'],['e6655']], ['Marketing advisor',['6665'],['e6665']], ['Bookkeeping',['6846'],['e6846']], ['CFO services',['6847'],['e6847']], ['CPA services',['6848'],['e6848']], ['Data consulting',['6849'],['e6849']], ['Legal fees',['6850'],['e6850']], ['Other professional fees',['6845'],[]],
+ ['sec','UTILITIES'], ['Disposal & waste',['6905'],['e6905']], ['Phone service',['6920'],['e6920']],
+ ['sec','CASH ONLY, NOT ON P&L'], ['Owner draws + Life Time',['3125'],['e3125','x3126']], ['Credit card payments',['2100'],['e2100','e2101']], ['Estimated tax payments',[],['x2200']], ['Rent paid to Jessie & Gabe',['RENT'],['eRENT']],
+];
+let ylM = 'Y', ylOpen = -1;
+function renderYL(){
+  const L = Y26 && Y26.lines; $('ylBox').hidden = !L; if (!L) return;
+  const ms = ylM==='Y' ? [...Array(12).keys()] : [+ylM];
+  if (!$('ylM').options.length) $('ylM').innerHTML = '<option value="Y">Full year</option>' + MON.map((l,m) => `<option value="${m}">${l}</option>`).join('');
+  $('ylM').value = ylM;
+  const a26 = (ks,m) => ks.reduce((s,k) => s + (L[k] ? num(L[k][m]) : 0), 0), a27 = (ks,m) => { const js = wksOf(m); return ks.reduce((s,k) => s + (OUT.R[k] ? sumJ(OUT, k, js) : 0), 0); };
+  const add = f => ms.reduce((s,m) => s + f(m), 0);
+  const chg = (d, good) => `<td class="${Math.abs(d)<1 ? 'mute' : (d>0) === (good>0) ? 'up' : 'dn'}">${Math.abs(d)<1 ? '-' : (d>0 ? '+' : '') + fmt$(d)}</td>`;
+  const cell = v => Math.abs(v)<0.5 ? '<span class="mute">-</span>' : fmt$(v);
+  const lab = ylM==='Y' ? '' : MON[ylM] + ' ';
+  let h = `<tr><th class="l">Line</th><th>${lab}2026</th><th>${lab}2027</th><th>Change</th></tr>`, inc = true, sec = '';
+  YL.forEach((r,i) => {
+    if (r[0]==='sec'){ inc = r[1]==='INCOME'; sec = `<tr class="sum"><td class="l" colspan="4">${esc(r[1])}</td></tr>`; return; }
+    const v26 = add(m => a26(r[1],m)), v27 = add(m => a27(r[2],m));
+    if (Math.abs(v26)<0.5 && Math.abs(v27)<0.5 && ylOpen!==i) return;
+    h += sec + `<tr><td class="l"><button class="link" type="button" data-yl="${i}" aria-expanded="${ylOpen===i}">${esc(r[0])}</button></td><td>${cell(v26)}</td><td>${cell(v27)}</td>${chg(v27-v26, inc ? 1 : -1)}</tr>`; sec = '';
+    if (ylOpen===i) h += MON.map((l,m) => { const x = a26(r[1],m), y = a27(r[2],m); return `<tr class="plan"><td class="l">&nbsp;&nbsp;&nbsp;${l}</td><td>${cell(x)}</td><td>${cell(y)}</td>${chg(y-x, inc ? 1 : -1)}</tr>`; }).join('');
+  });
+  const items = YL.filter(r => r[0]!=='sec'), I = items.slice(0,2), X = items.slice(2), tot = (g,f,x) => add(m => g.reduce((s,r) => s + f(r[x],m), 0));
+  const i6 = tot(I,a26,1), i7 = tot(I,a27,2), o6 = tot(X,a26,1), o7 = tot(X,a27,2);
+  h += `<tr class="sum"><td class="l">Total money in</td><td>${fmt$(i6)}</td><td>${fmt$(i7)}</td>${chg(i7-i6,1)}</tr><tr class="sum"><td class="l">Total money out</td><td>${fmt$(o6)}</td><td>${fmt$(o7)}</td>${chg(o7-o6,-1)}</tr><tr class="sum"><td class="l">Net cash flow</td><td>${fmt$(i6-o6)}</td><td>${fmt$(i7-o7)}</td>${chg((i7-o7)-(i6-o6),1)}</tr>`;
+  $('yl').innerHTML = h;
+  const wd = Y26.weeks ? MON.filter((l,m) => Y26.weeks[m] !== wksOf(m).length && (ylM==='Y' || +ylM===m)).map(l => { const m = MON.indexOf(l); return `${l} has ${Y26.weeks[m]} weeks in 2026 and ${wksOf(m).length} in 2027`; }) : [];
+  $('ylNote').textContent = `2026 is from ${Y26.linesSource || 'the 2026 weekly cash flow sheet'}. A week counts in the month it starts, in both years, so months can differ from QuickBooks above.` + (wd.length ? ' ' + wd.join('; ') + '.' : '') + ' Transfers between your own accounts are left out.';
+}
+$('ylM').addEventListener('change', e => { ylM = e.target.value; renderYL(); });
+$('yl').addEventListener('click', e => { const b = e.target.closest('[data-yl]'); if (!b) return; ylOpen = ylOpen===+b.dataset.yl ? -1 : +b.dataset.yl; renderYL(); });
 function drawChart(){
   const el = $('chart'), Wd = Math.max(320, el.clientWidth || 700), H = 260, pad = {l:52, r:10, t:10, b:26};
   const series = [['k_bal','var(--navy)',2.4], ['b_chk','var(--sun)',1.8], ['b_prof','var(--good)',1.8]];
