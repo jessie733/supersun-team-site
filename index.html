@@ -1091,6 +1091,9 @@ const num = v => v==null||v===''?0:+v;
 const md = t => new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 
 const BASE = JSON.parse(JSON.stringify(MODEL));
+if (!BASE.bills.some(b => b.key==='6845')) BASE.bills.push({key:'6845', label:'6845 - Other professional fees', day:1, base:0, changes:[], cashOnly:false, note:''});
+// Saved plans line up with the bill list by position: match them by key, and give any newly added bill its starting amount.
+const fitBills = st => { const old = st.bills || []; st.bills = BASE.bills.map(b => old.find(x => x && x.key===b.key) || {key:b.key, base:b.base, ch: JSON.parse(JSON.stringify(b.changes||[]))}); return st; };
 let S;
 function freshState(){
   return { inputs: JSON.parse(JSON.stringify(BASE.inputs)),
@@ -1103,7 +1106,7 @@ function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S
   // Leaders: keep a copy of the plan settings (price increases, hires, what-ifs) where the coach's view reads them.
   if (typeof EDIT !== 'undefined' && EDIT && !window.ssCoach && planSynced){ clearTimeout(shareT); shareT = setTimeout(() => { const j = JSON.stringify(S);
     if (j===shared || !DB) return; shared = j; DB.doc('exec/plan').set({json: j, at: new Date().toISOString()}).catch(() => { shared = ''; }); }, 2000); } }
-S = load() || freshState();
+S = fitBills(load() || freshState());
 // A bill's dated changes: the ones set in the app, else the ones from the Excel model.
 const billCh = i => (S.bills[i] && Array.isArray(S.bills[i].ch)) ? S.bills[i].ch : (BASE.bills[i].changes || []);
 // Dec 2026: the BD seat is final as the New Business Development Representative, $50K base (per-job pay is estimated in 6107).
@@ -1214,7 +1217,7 @@ function compute(over, act){
     t6200: ['e6210','e6215','e6216','e6220','e6221','e6230','e6232','e6240','e6245','e6227','e6228','e6229','e6250'],
     t6300: ['e6305','e6310','e6316','e6315','e6320','e6330'],
     t6400: ['e6403','e6405','e6406','e6410'],
-    t6845: ['e6655','e6665','e6846','e6847','e6848','e6849','e6850'],
+    t6845: ['e6655','e6665','e6846','e6847','e6848','e6849','e6850','e6845'],
     t6600: ['e6615','e6620','e6630','e6635','e6640a','e6640c','e6640d','e6640e','e6640f','e6640g','e6640h','e6640i','e6640j','e6640k','e6640l','e6645','e6650','e6660','e6670a','e6670b','e6670c','e6670d','e6675','e6680','e6685','e6685n','e6690','e6830','e6835','e6840','e6840a','t6845'],
     t6900: ['e6905','e6920'],
     t_cash: ['e3125','x3126','e2100','e2101','x2200','eRENT'],
@@ -1277,7 +1280,7 @@ const LAYOUT = [
  ['sec','6400 - BUSINESS DEVELOPMENT'], BL('6403'), BL('6405'), BL('6406'), BL('6410'), ['t6400','Total 6400 - Business Development','tot'],
  ['sec','6600 - OFFICE & GENERAL BUSINESS EXPENSES'], BL('6615'), BL('6620'), BL('6630'), BL('6635'), BL('6640a'), BL('6640c'), BL('6640d'), BL('6640e'), BL('6640f'), BL('6640g'), BL('6640h'), BL('6640i'), BL('6640j'),
    ['e6640k','6640k - Technology: laptops + tablets (new hires)','R'], ['e6640l','6640l - AT&T lines + software seats (new hires)','R'], BL('6645'), BL('6650'), BL('6660'), BL('6670a'), BL('6670b'), BL('6670c'), BL('6670d'), BL('6675'), BL('6680'), BL('6685'), ['e6685n','6685a - Uniforms - new field hires ($200 each)','R'],
-   ['e6690','6690 - New-hire one-time costs','R'], BL('6830'), BL('6835'), BL('6840'), BL('6840a'), BL('6655'), BL('6665'), BL('6846'), BL('6847'), BL('6848'), BL('6849'), BL('6850'), ['t6600','Total 6600 - Office & General Business Expenses','tot'],
+   ['e6690','6690 - New-hire one-time costs','R'], BL('6830'), BL('6835'), BL('6840'), BL('6840a'), BL('6655'), BL('6665'), BL('6846'), BL('6847'), BL('6848'), BL('6849'), BL('6850'), BL('6845'), ['t6600','Total 6600 - Office & General Business Expenses','tot'],
  ['sec','6900 - UTILITIES, REPAIRS & MAINTENANCE'], BL('6905'), BL('6920'), ['t6900','Total 6900 - Utilities, Repairs & Maintenance','tot'],
  ['sec','CASH ONLY - NOT ON P&L'], BL('3125'), ['x3126',"3126 - Quarterly owner draw (from owner's comp)",'R'], BL('2100'), BL('2101'), ['x2200','2200 - Estimated tax payments (from tax account)','R'], BL('RENT'),
    ['pf_o',"Owner's Comp transfer to Fifth Third (Profit First)",'O'], ['pf_t','Tax set-aside transfer to 5/3 (Profit First)','O'], ['pf_p','Transfer to MMA / Profit (negative = top-up back to checking)','O'],
@@ -1400,7 +1403,7 @@ const YL = [
    ['Software & apps (all)',['6640','6640a','6640b','6640c','6640d','6640e','6640f','6640g','6640h','6640i','6640j'],['e6640a','e6640c','e6640d','e6640e','e6640f','e6640g','e6640h','e6640i','e6640j']],
    ['Technology',['6645'],['e6645','e6640k','e6640l']], ['General business / travel',['6650'],['e6650']], ['Continuing education',['6660'],['e6660']], ['Memberships (all)',['6670','6670a','6670b','6670c'],['e6670a','e6670b','e6670c','e6670d']],
    ['Reimbursements',['6675'],['e6675']], ['Small tools',['6680'],['e6680']], ['Uniforms',['6685'],['e6685','e6685n']], ['New-hire one-time costs',[],['e6690']], ['Bank fees',['6830'],['e6830']], ['Business licenses',['6835'],['e6835']], ['Business insurance',['6840','6840a'],['e6840','e6840a']],
- ['sec','PROFESSIONAL FEES'], ['Business coaching',['6655'],['e6655']], ['Marketing advisor',['6665'],['e6665']], ['Bookkeeping',['6846'],['e6846']], ['CFO services',['6847'],['e6847']], ['CPA services',['6848'],['e6848']], ['Data consulting',['6849'],['e6849']], ['Legal fees',['6850'],['e6850']], ['Other professional fees',['6845'],[]],
+ ['sec','PROFESSIONAL FEES'], ['Business coaching',['6655'],['e6655']], ['Marketing advisor',['6665'],['e6665']], ['Bookkeeping',['6846'],['e6846']], ['CFO services',['6847'],['e6847']], ['CPA services',['6848'],['e6848']], ['Data consulting',['6849'],['e6849']], ['Legal fees',['6850'],['e6850']], ['Other professional fees',['6845'],['e6845']],
  ['sec','UTILITIES'], ['Disposal & waste',['6905'],['e6905']], ['Phone service',['6920'],['e6920']],
  ['sec','CASH ONLY, NOT ON P&L'], ['Owner draws + Life Time',['3125'],['e3125','x3126']], ['Credit card payments',['2100'],['e2100','e2101']], ['Estimated tax payments',[],['x2200']], ['Rent paid to Jessie & Gabe',['RENT'],['eRENT']],
 ];
@@ -1580,7 +1583,7 @@ async function initDb(){
     DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT) renderYoY(); }, () => {});
     // Everyone works from the latest shared plan (Jessie's and Gabe's changes, on any device). A leader shares changes only after loading it.
     DB.doc('exec/plan').get().then(s => { if (!s.exists){ planSynced = true; return; }
-      try { const st = JSON.parse(s.data().json); shared = s.data().json; S = Object.assign(st, {cv: S.cv, period: S.period, zoom: S.zoom, areas: S.areas, ownerF: S.ownerF});
+      try { const st = JSON.parse(s.data().json); shared = s.data().json; S = Object.assign(fitBills(st), {cv: S.cv, period: S.period, zoom: S.zoom, areas: S.areas, ownerF: S.ownerF});
         planSynced = true; renderWhatIf(); renderAll(); } catch(e){ planSynced = true; } }).catch(() => { planSynced = true; });
     DB.collection('projects').onSnapshot(snap => { projMode = 'db'; PROJECTS = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b)=>(a.n||0)-(b.n||0)); renderAll(); },
       () => { projMode = 'local'; renderAll(); });
