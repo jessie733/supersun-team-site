@@ -1205,8 +1205,10 @@ function compute(over, act){
     W.forEach((w,j) => { const n = normal[h.k][j];
       if (pay>=w.ws && pay<=w.we){ if (!closed(j)) row(h.k)[j] += owed; }
       else if (w.ws<=T && w.we<pay){
-        const s = new Date(w.ws), monthEnd = Date.UTC(s.getUTCFullYear(), s.getUTCMonth()+1, 0) <= w.we;   // 'a month' pays once, in the week the month ends
-        if (!closed(j)) row(h.k)[j] = h.per==='mo' ? (monthEnd ? Math.min(owed + n, num(h.min)) : 0) : Math.min(n, num(h.min));
+        // 'a month' pays once, in the week the month ends, unless that month's payment was moved (h.mv: {'2027-02': date})
+        let due = 0;
+        if (h.per==='mo') for (let m=0;m<12;m++){ const e = Date.UTC(2027, m+1, 0), mv = (h.mv||{})[ymd(e).slice(0,7)], d = mv ? D(mv) : e; if (e<=T && d>=w.ws && d<=w.we) due += num(h.min); }
+        if (!closed(j)) row(h.k)[j] = h.per==='mo' ? Math.min(owed + n, due) : Math.min(n, num(h.min));
         owed = Math.max(0, owed + n - row(h.k)[j]); } }); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
   // New Business Development Rep pay per result (estimate), paid weekly for jobs completed and collected the week before.
@@ -1724,7 +1726,7 @@ function renderWhatIf(){
       <td class="l">${chs}<button class="link" type="button" data-badd="${i}">+ Change from a date</button>
       <span class="badd" id="c_badd${i}" hidden><label>Starting <input type="date" id="c_bd${i}" value="${firstNext}"></label> <label>New $/mo <input type="number" id="c_ba${i}" step="1" value="${S.bills[i].base}"></label> <button class="act" type="button" data-bgo="${i}">Push to plan</button></span></td>
       <td class="l note">${esc(b.note)}</td></tr>`; }).join('');
-  $('holdT').innerHTML = '<tr><th class="l">Put off</th><th class="l">Bill</th><th class="l">Hold through</th><th>Pay meanwhile $</th><th class="l">How often</th><th class="l">Pay it all off</th></tr>' + (S.inputs.holds || []).map((h,i) => `<tr><td class="l"><input type="checkbox" data-h="${i}" data-hf="on" ${h.on?'checked':''} aria-label="Put off ${esc(h.name)}"></td><td class="l">${esc(h.name)}</td><td class="l"><input type="date" data-h="${i}" data-hf="to" value="${esc(h.to||'')}" aria-label="Hold ${esc(h.name)} through"></td><td><input type="number" step="10" data-h="${i}" data-hf="min" value="${num(h.min)}" aria-label="Minimum for ${esc(h.name)}"></td><td class="l"><select data-h="${i}" data-hf="per" aria-label="How often for ${esc(h.name)}"><option value="">Each time it's due</option><option value="mo" ${h.per==='mo'?'selected':''}>Once a month</option></select></td><td class="l"><input type="date" data-h="${i}" data-hf="pay" value="${esc(h.pay||'')}" aria-label="Pay off ${esc(h.name)}"></td></tr>`).join('');
+  $('holdT').innerHTML = '<tr><th class="l">Put off</th><th class="l">Bill</th><th class="l">Hold through</th><th>Pay meanwhile $</th><th class="l">How often</th><th class="l">Pay it all off</th></tr>' + (S.inputs.holds || []).map((h,i) => `<tr><td class="l"><input type="checkbox" data-h="${i}" data-hf="on" ${h.on?'checked':''} aria-label="Put off ${esc(h.name)}"></td><td class="l">${esc(h.name)}${Object.entries(h.mv||{}).map(([m,d]) => `<br><span class="note">${new Date(D(m+'-01')).toLocaleDateString('en-US',{month:'long',timeZone:'UTC'})}'s payment moved to ${md(D(d))} <button class="link" type="button" data-hmv="${i}:${esc(m)}">undo</button></span>`).join('')}</td><td class="l"><input type="date" data-h="${i}" data-hf="to" value="${esc(h.to||'')}" aria-label="Hold ${esc(h.name)} through"></td><td><input type="number" step="10" data-h="${i}" data-hf="min" value="${num(h.min)}" aria-label="Minimum for ${esc(h.name)}"></td><td class="l"><select data-h="${i}" data-hf="per" aria-label="How often for ${esc(h.name)}"><option value="">Each time it's due</option><option value="mo" ${h.per==='mo'?'selected':''}>Once a month</option></select></td><td class="l"><input type="date" data-h="${i}" data-hf="pay" value="${esc(h.pay||'')}" aria-label="Pay off ${esc(h.name)}"></td></tr>`).join('');
   $('solveGoal').value = S.profitGoal;
   $('stp3').setAttribute('aria-pressed', S.steps===3); $('stp1').setAttribute('aria-pressed', S.steps===1);
 }
@@ -1836,6 +1838,8 @@ $('gantt').addEventListener('change', async e => {
 // what-ifs + solver
 $('wform').addEventListener('change', e => { const t = e.target, k = t.dataset.k; if (!k) return; S.inputs[k] = t.value==='' ? 0 : (+t.dataset.p ? +t.value/100 : +t.value); renderAll(); });
 const billMsg = t => { $('billMsg').textContent = t; };
+$('holdT').addEventListener('click', e => { const b = e.target.closest('[data-hmv]'); if (!b) return; const [i,m] = b.dataset.hmv.split(':'), h = (S.inputs.holds || [])[+i];
+  if (h && h.mv){ delete h.mv[m]; renderAll(); } });
 $('holdT').addEventListener('change', e => { const h = (S.inputs.holds || [])[+e.target.dataset.h], f = e.target.dataset.hf; if (!h || !f) return;
   h[f] = f==='on' ? (e.target.checked ? 1 : 0) : f==='min' ? (+e.target.value || 0) : e.target.value; renderAll(); });
 $('billsT').addEventListener('change', e => { const i = e.target.dataset.b; if (i==null) return; S.bills[+i].base = +e.target.value || 0; renderAll();
