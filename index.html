@@ -1473,7 +1473,7 @@ function renderWeekly(){
     if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td>` + cols.map(()=>'<td></td>').join('') + '<td></td></tr>'; return; }
     if (folded[sec] && !['tot','key'].includes(r[2])) return;
     const [k, lab0, cls] = r, arr = src.R[k]; if (!arr) return;
-    const s0 = {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[k], lab = s0 ? `${lab0} - started at ${fmt$(num(S.inputs[s0]))}` : lab0;
+    const s0 = {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[k], lab = s0 ? `${lab0.replace(' - Bus Complete x7311 (end of week)', ' x7311')} - started at ${fmt$(num(S.inputs[s0]))}` : lab0;
     const isBal = cls==='bal' || k==='k_bal' || cls==='cnt';
     const agg = (A, c) => isBal ? A[c.idx[c.idx.length-1]] : c.idx.reduce((s,j)=>s+A[j],0);
     const trc = cls==='tot' ? 'tot' : cls==='key' ? 'key' : cls==='bal' ? (k==='b_chk'?'tot':'R') : (cls||'');
