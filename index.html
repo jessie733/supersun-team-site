@@ -1242,10 +1242,17 @@ function compute(over, act){
     row('np')[j] = R.gp[j] - R.t6100[j] - (R.t6200[j] - R.e6227[j] - R.e6228[j] - R.e6229[j] - R.e6250[j]) - R.t6300[j] - R.t6400[j] - R.t6600[j] - R.t6900[j];
     const floor = (I.pf_fdate && w.ws >= D(I.pf_fdate)) ? num(I.pf_famt) : num(I.pf_floor);
     const flow = R.k_net[j] + draw + R.x2200[j];
-    const pool = chk + flow - floor;            // above the goal: sweep it.  below: top checking up from Profit (MMA), but only with money that is there
-    let po = Math.max(0,pool)*num(I.pf_own), pt = Math.max(0,pool)*num(I.pf_tax), pp = pool < 0 ? -Math.min(-pool, Math.max(0,prof)) : pool - po - pt;
+    // How Jessie runs it: everything goes through checking. Over the goal at the end of the week, the extra is split to
+    // owner's comp, taxes and profit. Savings (MMA) covers a week only when checking would run out, in $2,500 transfers.
+    // Taxes and owner's comp never go back to checking unless savings is empty (owner's comp first, taxes last).
+    const pool = chk + flow - floor;
+    let po = Math.max(0,pool)*num(I.pf_own), pt = Math.max(0,pool)*num(I.pf_tax), pp = Math.max(0,pool) - po - pt;
+    let need = num(I.pf_low) - (chk + flow);
+    if (need > 0.005){ pp = -Math.min(Math.ceil(need/2500)*2500, Math.max(0,prof)); need += pp;
+      if (need > 0.005){ po = -Math.min(need, Math.max(0, own - draw)); need += po; }
+      if (need > 0.005) pt = -Math.min(need, Math.max(0, tax - R.x2200[j])); }
     if (closed(j)){ po = av(j,'pf_o'); pt = av(j,'pf_t'); pp = av(j,'pf_p'); chk = chk + flow - po - pt - pp; }
-    else { if (pool < 0) topups -= pp; chk = chk + flow - po - pt - pp; }   // savings empty: checking shows the real shortfall
+    else { if (pp < 0) topups -= pp; chk = chk + flow - po - pt - pp; }
     row('pf_o')[j] = po; row('pf_t')[j] = pt; row('pf_p')[j] = pp;
     own = own + po - draw; tax = tax + pt - R.x2200[j]; prof = prof + pp;
     if (closed(j)){ const b = act[j].bal || {};
@@ -1283,7 +1290,7 @@ const LAYOUT = [
    ['e6690','6690 - New-hire one-time costs','R'], BL('6830'), BL('6835'), BL('6840'), BL('6840a'), BL('6655'), BL('6665'), BL('6846'), BL('6847'), BL('6848'), BL('6849'), BL('6850'), BL('6845'), ['t6600','Total 6600 - Office & General Business Expenses','tot'],
  ['sec','6900 - UTILITIES, REPAIRS & MAINTENANCE'], BL('6905'), BL('6920'), ['t6900','Total 6900 - Utilities, Repairs & Maintenance','tot'],
  ['sec','CASH ONLY - NOT ON P&L'], BL('3125'), ['x3126',"3126 - Quarterly owner draw (from owner's comp)",'R'], BL('2100'), BL('2101'), ['x2200','2200 - Estimated tax payments (from tax account)','R'], BL('RENT'),
-   ['pf_o',"Owner's Comp transfer to Fifth Third (Profit First)",'O'], ['pf_t','Tax set-aside transfer to 5/3 (Profit First)','O'], ['pf_p','Transfer to MMA / Profit (negative = top-up back to checking)','O'],
+   ['pf_o',"Owner's Comp transfer to Fifth Third (negative = back to checking, only if savings is empty)",'O'], ['pf_t','Tax set-aside transfer to 5/3 (negative = back to checking, last resort)','O'], ['pf_p','Transfer to MMA / Profit (negative = MMA to checking)','O'],
  ['sec','TOTALS & BALANCES'], ['k_out','TOTAL MONEY LEAVING ACCOUNT','key'], ['k_net','NET WEEKLY CASH FLOW','key'],
    ['b_chk','CHECKING - Bus Complete x7311 (end of week)','bal'], ['b_prof','SAVINGS - MMA / Profit','bal'], ['b_tax','TAXES - 5/3 x2395','bal'], ['b_own',"OWNER'S COMP - Fifth Third x6019",'bal'], ['k_bal','TOTAL CASH - ALL ACCOUNTS','key'],
    ['np','Net operating profit (P&L view)','tot'], ['hc','People on payroll','cnt'],
@@ -1316,7 +1323,7 @@ function renderOverview(){
   const tiles = [
     ['Revenue 2027', fmtK(rev), rev>=g.rev_lo ? ['good', rev>g.rev_hi?'Above $1.4M':'In $1.2-1.4M range'] : ['bad','Below $1.2M goal'], 'Service sales + big projects'],
     ['Total cash Dec 31', fmtK(last('k_bal')), last('k_bal')>=num(S.inputs.cushion) ? ['good','Above cushion'] : ['bad','Below cushion'], 'All four accounts'],
-    ['Profit account Dec 31', fmtK(last('b_prof')), last('b_prof')>=g.kpi_pacct ? ['good','Hits $100K'] : ['warn','Short of $100K'], 'MMA / Profit'],
+    ['Profit account Dec 31', fmtK(last('b_prof')), last('b_prof')>=g.kpi_pacct ? ['good','Hits $100K'] : ['warn','Short of $100K'], `MMA / Profit. Lowest ${fmtK(low('b_prof')[0])}, ${low('b_prof')[1]}`],
     ['Lowest checking', fmtK(loC), loC<0 ? ['bad','Overdrawn'] : loC<flr-1 ? ['warn','Below ' + fmtK(flr) + ' goal'] : ['good','At goal all year'], `${loCw}${under ? `. Under the goal ${under} weeks` : ''}`],
     ['Lowest total cash', fmtK(loT), loT<0 ? ['bad','Runs out'] : loT<num(S.inputs.cushion) ? ['warn','Below cushion'] : ['good','OK'], loTw + ', all four accounts'],
     ['People on payroll', String(last('hc')), ['good', '+' + (last('hc') - OUT.R.hc[0]) + ' over the year'], 'by Dec 31'],
@@ -1692,7 +1699,7 @@ const WF = [
  ['Price increase 1 - Jan 4 (New Business Development Rep start) %','p1',0.1,1], ['Price increase 2 - Apr 5 (Journeyman #1) %','p2',0.1,1], ['Price increase 3 - Jul 5 (Journeyman #2) %','p3',0.1,1],
  ['Supplies & materials % of sales','supp',0.01,1], ['Take-home % of gross pay','net',0.01,1], ['Payroll taxes % of gross','tax',0.01,1],
  ['Checking on Dec 31 $','chk0',100], ['Profit / MMA on Dec 31 $','prof0',100], ['Taxes on Dec 31 $','tax0',100], ["Owner's comp on Dec 31 $",'own0',100],
- ['Checking goal (Profit First) $','pf_floor',1000], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
+ ['Checking: split the extra above $','pf_floor',1000], ['Checking: use savings when it would drop below $','pf_low',500], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
  ['PT50 sponsorship $ / quarter','pt50',500], ['Quarterly profit target (team bonus) $','bonus_tgt',5000], ['Team bonus + party $','bonus_amt',500],
  ['Quarterly owner draw minimum $','draw_min',500], ['Cash cushion $','cushion',1000],
 ];
