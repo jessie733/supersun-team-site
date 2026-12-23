@@ -481,7 +481,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <p class="note">Try a number and watch the Overview. These don't change your Excel file. Reset to plan puts everything back.</p>
     <div class="panel"><div class="form" id="c_wform"></div></div>
     <h3>Pay later</h3>
-    <p class="note">Bills you are putting off to protect cash. Until the date, the plan pays only the minimum. Everything put off is then paid in one lump the week of the payoff date.</p>
+    <p class="note">Bills you are putting off to protect cash. Until the date, the plan pays only the amount shown (a monthly amount goes out the week the month ends). Everything put off is then paid in one lump the week of the payoff date.</p>
     <div class="scroll"><table id="c_holdT"></table></div>
     <h3>Monthly bills</h3>
     <p class="note">Change what a bill costs from Jan 1, or add a change on a date (for example, from Mar 1 it goes from $300 to $450). Every change goes into the plan right away and saves for Jessie and Gabe.</p>
@@ -1204,7 +1204,10 @@ function compute(over, act){
   (I.holds || []).forEach(h => { if (!h.on || !h.to || !h.pay || !normal[h.k]) return; let owed = 0; const T = D(h.to), pay = D(h.pay);
     W.forEach((w,j) => { const n = normal[h.k][j];
       if (pay>=w.ws && pay<=w.we){ if (!closed(j)) row(h.k)[j] += owed; }
-      else if (w.ws<=T && w.we<pay && n>0){ if (!closed(j)) row(h.k)[j] = Math.min(n, num(h.min)); owed += Math.max(0, n - row(h.k)[j]); } }); });
+      else if (w.ws<=T && w.we<pay){
+        const s = new Date(w.ws), monthEnd = Date.UTC(s.getUTCFullYear(), s.getUTCMonth()+1, 0) <= w.we;   // 'a month' pays once, in the week the month ends
+        if (!closed(j)) row(h.k)[j] = h.per==='mo' ? (monthEnd ? Math.min(owed + n, num(h.min)) : 0) : Math.min(n, num(h.min));
+        owed = Math.max(0, owed + n - row(h.k)[j]); } }); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
   // New Business Development Rep pay per result (estimate), paid weekly for jobs completed and collected the week before.
   // Weekly ladder: jobs 1-15 $100 each, 16-25 $250 each, 26+ $350 each. Months 1-3 shadowing: only self-generated jobs pay
@@ -1721,7 +1724,7 @@ function renderWhatIf(){
       <td class="l">${chs}<button class="link" type="button" data-badd="${i}">+ Change from a date</button>
       <span class="badd" id="c_badd${i}" hidden><label>Starting <input type="date" id="c_bd${i}" value="${firstNext}"></label> <label>New $/mo <input type="number" id="c_ba${i}" step="1" value="${S.bills[i].base}"></label> <button class="act" type="button" data-bgo="${i}">Push to plan</button></span></td>
       <td class="l note">${esc(b.note)}</td></tr>`; }).join('');
-  $('holdT').innerHTML = '<tr><th class="l">Put off</th><th class="l">Bill</th><th class="l">Hold through</th><th>Minimum each pull $</th><th class="l">Pay it all off</th></tr>' + (S.inputs.holds || []).map((h,i) => `<tr><td class="l"><input type="checkbox" data-h="${i}" data-hf="on" ${h.on?'checked':''} aria-label="Put off ${esc(h.name)}"></td><td class="l">${esc(h.name)}</td><td class="l"><input type="date" data-h="${i}" data-hf="to" value="${esc(h.to||'')}" aria-label="Hold ${esc(h.name)} through"></td><td><input type="number" step="10" data-h="${i}" data-hf="min" value="${num(h.min)}" aria-label="Minimum for ${esc(h.name)}"></td><td class="l"><input type="date" data-h="${i}" data-hf="pay" value="${esc(h.pay||'')}" aria-label="Pay off ${esc(h.name)}"></td></tr>`).join('');
+  $('holdT').innerHTML = '<tr><th class="l">Put off</th><th class="l">Bill</th><th class="l">Hold through</th><th>Pay meanwhile $</th><th class="l">How often</th><th class="l">Pay it all off</th></tr>' + (S.inputs.holds || []).map((h,i) => `<tr><td class="l"><input type="checkbox" data-h="${i}" data-hf="on" ${h.on?'checked':''} aria-label="Put off ${esc(h.name)}"></td><td class="l">${esc(h.name)}</td><td class="l"><input type="date" data-h="${i}" data-hf="to" value="${esc(h.to||'')}" aria-label="Hold ${esc(h.name)} through"></td><td><input type="number" step="10" data-h="${i}" data-hf="min" value="${num(h.min)}" aria-label="Minimum for ${esc(h.name)}"></td><td class="l"><select data-h="${i}" data-hf="per" aria-label="How often for ${esc(h.name)}"><option value="">Each time it's due</option><option value="mo" ${h.per==='mo'?'selected':''}>Once a month</option></select></td><td class="l"><input type="date" data-h="${i}" data-hf="pay" value="${esc(h.pay||'')}" aria-label="Pay off ${esc(h.name)}"></td></tr>`).join('');
   $('solveGoal').value = S.profitGoal;
   $('stp3').setAttribute('aria-pressed', S.steps===3); $('stp1').setAttribute('aria-pressed', S.steps===1);
 }
