@@ -376,8 +376,9 @@
     });
   })();
 
-  // Everyone lands on Today when the app opens.
-  V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = ''; V.leadEdit = false;
+  // Everyone lands on Today when the app opens. If sign-in already finished, init() has set the page (or put back the one from before a refresh).
+  if (!loginsReady){ V.view = 'me'; V.mt = 'today'; V.day = ''; V.me = ''; }
+  V.leadEdit = false;
   renderMe();
   // Opened from an alert: ?go=msgs or ?go=today (a fresh start), or a message from the background worker (app already open).
   const go0 = new URLSearchParams(location.search).get('go');

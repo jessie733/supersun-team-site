@@ -532,6 +532,17 @@ let SEE = false, COACH = false;
 let DB = null, EDIT = false, GOALS = [], LGOALS = [], TASKS = [], LTASKS = [], POS = [], BOARD = null, mode = 'loading';
 let V = { zoom: 0, ownerF: '', areas: {} };
 try { const s = JSON.parse(localStorage.getItem('ssTeam') || 'null'); if (s) V = Object.assign(V, s); } catch(e){}
+// A refresh keeps the page, tab, person and scroll position. sessionStorage lasts only while this window is open, so a fresh open still starts on Today.
+const SSLAST = (() => { try { return new URLSearchParams(location.search).get('go') ? null : JSON.parse(sessionStorage.getItem('ssLast') || 'null'); } catch(e){ return null; } })();
+let ssKeep = false;
+function ssSaveView(){ if (!ssKeep) return; try { sessionStorage.setItem('ssLast', JSON.stringify({id: ME_ID, view: V.view, mt: V.mt, day: V.day, me: V.me, leadMe: V.leadMe, lionWk: V.lionWk, y: Math.round(window.scrollY)})); } catch(e){} }
+function ssRestoreView(){ ssKeep = true; const L = SSLAST; if (!L || L.id !== ME_ID || !L.view) return;
+  V.view = L.view; V.mt = L.mt || 'today'; V.day = L.day || ''; if (SEE){ V.me = L.me || ''; if (L.leadMe) V.leadMe = L.leadMe; } if (L.lionWk) V.lionWk = L.lionWk;
+  if (!(L.y > 0)) return;
+  let left = 25; const ev = ['wheel','touchstart','keydown','mousedown'], stop = () => { left = 0; ev.forEach(x => removeEventListener(x, stop)); };
+  ev.forEach(x => addEventListener(x, stop, {passive: true}));
+  const t = setInterval(() => { if (left-- <= 0){ clearInterval(t); return; } if (document.documentElement.scrollHeight >= L.y + innerHeight && Math.abs(window.scrollY - L.y) > 2) window.scrollTo(0, L.y); }, 200); }
+addEventListener('pagehide', ssSaveView);
 const saveV = () => { try { localStorage.setItem('ssTeam:' + (window.SS ? SS.me.email : ''), JSON.stringify(V)); } catch(e){} };
 let openG = null, editing = null, addTaskFor = null, confirmDel = false, editScore = false;
 
@@ -1029,6 +1040,7 @@ async function init(){
   $('execSeg').hidden = !SEE; renderMe();
   try { V = Object.assign({ zoom: 0, ownerF: '', areas: {} }, JSON.parse(localStorage.getItem('ssTeam:' + ME_ID) || 'null') || {}); } catch(e){}
   V.view = COACH ? 'all' : 'me'; V.mt = 'today'; V.day = ''; V.me = '';   // everyone opens the app on Today (a coach on Leaders)
+  ssRestoreView();   // ...unless this is a refresh: then stay on the page they were on
   myPerson = (USER && USER.person) ? USER.person() : ''; loginsReady = true;
   if (EDIT && !V.me) V.me = myPerson;
   if (EDIT) loadMembers();
@@ -2019,7 +2031,7 @@ return { show };
 <script src="library.js?v=694e4769"></script>
 <script src="goals.js?v=fbb0ff0f"></script>
 <script src="lion.js?v=9b990e45"></script>
-<script src="nav.js?v=c4447e04"></script>
+<script src="nav.js?v=e0d7667f"></script>
 <script src="push.js?v=15435e37"></script>
 </body>
 </html>
