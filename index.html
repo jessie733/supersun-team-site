@@ -283,6 +283,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .cf th.closed{background:var(--hi)}
 #cashView .cf th.wk label{display:flex;gap:4px;justify-content:center;align-items:center;font-size:11px;color:var(--navy);font-weight:600;margin-top:2px;cursor:pointer}
 #cashView .cf td.pos{color:var(--good)}
+#cashView .cf td.cmp{color:var(--muted)}
+#cashView .cf .g1{border-left:1px solid var(--line)}
 #cashView .legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12.5px;color:var(--muted);margin:8px 0}
 #cashView .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
 #cashView input[type=number],#cashView input[type=date],#cashView select,#cashView input[type=text]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%}
@@ -449,12 +451,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
   <section id="c_v-weekly" hidden>
     <h2 id="c_cfTitle">Weekly cash flow 2027</h2>
-    <p class="lede" id="c_cfLede26" hidden>Your 2026 cash flow, line by line. Switch between <b>Weeks</b> and <b>Months</b> above the table. <b>(A)</b> is reconciled to the bank, <b>(P)</b> and grey italics are still a forecast. A week counts in the month it starts. The last days of December stop at Dec 31; bills that pull Jan 1 to 3 are in the 2027 plan. Click any underlined number to see the charges behind it.</p>
-    <p class="lede" id="c_cfLede27">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast. <b>% of income</b> shows each line as a share of that week's or month's income; the small &#9650;/&#9660; is the change in percentage points from the period before (red = cost share rising). Grey italic = not closed yet, so it's the projection. On a reconciled week, click <b>charges</b> under a number to see what went into it.</p>
+    <p class="lede">Pick a year, how to group the columns, and what to compare to. <b>(A)</b> is reconciled to the bank; <b>(P)</b> and grey italics are still projected. Click an underlined number to see the charges behind it. To close a 2027 week, show Weeks with no comparison, tick <b>Actual</b>, then type the real numbers. A week counts in the month it starts.</p>
     <div class="gtools">
       <div class="seg" role="group" aria-label="Year"><button id="c_yr26" type="button">2026</button><button id="c_yr27" type="button">2027</button></div>
-      <div class="seg" role="group" aria-label="View" id="c_vmSeg"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button><button id="c_vmI" type="button">% of income</button></div>
-      <div class="seg" role="group" aria-label="Period"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button></div>
+      <div class="seg" role="group" aria-label="Display columns by"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button><button id="c_perQ" type="button">Quarters</button></div>
+      <label class="tog" for="c_cmp">Compare to <select id="c_cmp"><option value="N">Nothing</option><option value="P">Projected</option><option value="L">Previous period</option><option value="Y">Last year</option></select></label>
+      <label class="tog" for="c_rng">Period <select id="c_rng"></select></label>
+      <div class="seg" role="group" aria-label="Show"><button id="c_shD" type="button">Dollars</button><button id="c_shI" type="button">% of income</button></div>
       <button class="ghost" type="button" id="c_csvBtn">Download CSV</button>
       <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
     <p class="status" id="c_aStatus"></p>
@@ -1499,117 +1502,135 @@ let folded = {};
 function weekLab(w, j, closedW){ const a = new Date(w.ws), b = new Date(w.we), mo = d => d.toLocaleString('en-US',{month:'short',timeZone:'UTC'});
   return `<b>${mo(a)} ${a.getUTCDate()}-${a.getUTCMonth()===b.getUTCMonth()?'':mo(b)+' '}${b.getUTCDate()}</b>${closedW?'(A)':'(P)'}`; }
 const isEdit = cls => !['tot','key','bal','cnt'].includes(cls);
-let cfYr = '27'; try { if (localStorage.getItem('ss_cfyr')==='26') cfYr = '26'; } catch(e){}
-// 2026: same table, view only. Data is exec/actuals2026.weekly = {cols:[[label, month, closed]], rows:[[key,label,class]], v:{key:[53 weeks]}}.
-const isBal26 = r => r[2]==='bal' || r[0]==='k_bal';
-const cols26 = byM => { const C = Y26.weekly.cols;
-  return byM ? MON.map((l,m) => { const idx = C.map((c,j) => c[1]===m+1 ? j : -1).filter(j => j>=0); return {lab: l, idx, open: idx.some(j => !C[j][2])}; })
-             : C.map((c,j) => ({lab: c[0], idx: [j], open: !c[2]})); };
-const agg26 = (r, c) => { const a = Y26.weekly.v[r[0]]; return isBal26(r) ? a[c.idx[c.idx.length-1]] : c.idx.reduce((s,j) => s + a[j], 0); };
+// One report for both years: display by week, month or quarter, compare to projected, the previous period or last year.
+// 2026 data is exec/actuals2026.weekly = {cols:[[label, month, closed]], rows:[[key,label,class]], v:{key:[53 weeks]}, d:{week:{key:[charges]}}, p:{week:{key:projected}}}.
+const CF = {y:'27', per:'W', cmp:'N', show:'D', rng:'Y'};
+try { Object.assign(CF, JSON.parse(localStorage.getItem('ss_cf') || '{}')); } catch(e){}
+const f2 = v => Math.abs(v)<0.005 ? '-' : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const isC27 = j => !!(ACT[j] && ACT[j].closed);
+const cfOk26 = () => !!(Y26 && Y26.weekly);
+const cfWeeks = y => y==='26' ? Y26.weekly.cols.map((c,j) => ({lab: c[0], mo: c[1], closed: !!c[2], j}))
+  : OUT.W.map((w,j) => ({lab: weekLab(w, j, false).replace(/<[^>]+>|\([AP]\)/g,''), mo: w.mo, closed: isC27(j), j}));
+const cfPeriods = (y, per) => { const W = cfWeeks(y);
+  if (per==='W') return W.map(w => ({lab: w.lab, idx: [w.j], mo: w.mo, open: !w.closed, j: w.j}));
+  const g = per==='Q' ? [0,1,2,3].map(q => ['Q'+(q+1), m => Math.ceil(m/3)===q+1, q*3+1]) : MON.map((l,m) => [l, x => x===m+1, m+1]);
+  return g.map(([lab,f,mo]) => { const ws = W.filter(w => f(w.mo)); return {lab, idx: ws.map(w => w.j), mo, open: ws.some(w => !w.closed)}; }); };
+const cfBal = k => /^b_|^k_bal$|^hc$/.test(k);
+const cfSum = (a, k, idx) => cfBal(k) ? a[idx[idx.length-1]] : idx.reduce((s,j) => s + num(a[j]), 0);
+// 2027 plan line -> the same line(s) on the 2026 sheet.
+const cfTot26 = {t_cogs:'Total Cost Of Goods', t6100:'Total 6100', t6200:'Total 6200', t6300:'Total 6300', t6400:'Total 6400', t6600:'Total 6600', t6900:'Total 6900'};
+const CF26 = {s_sales:['4000'], e_hl:['HL','6110'], e6110:[], eRENT:['RENT'], np:null, hc:null};
+function cfKeys26(k){
+  if (k in CF26) return CF26[k];
+  const v = Y26.weekly.v; if (v[k]) return [k];
+  if (cfTot26[k]) return Object.keys(v).filter(x => x.startsWith('T:' + cfTot26[k]));
+  const c = k.slice(1); return v[c] ? [c] : [];
+}
+function cfVal(y, k, idx, proj){
+  if (!idx || !idx.length) return null;
+  if (y==='27'){ const a = (proj ? PROJ : OUT).R[k]; return a ? cfSum(a, k, idx) : null; }
+  const w = Y26.weekly;
+  if (proj){ const p = w.p || {}, js = cfBal(k) ? idx.slice(-1) : idx; return js.every(j => p[j] && p[j][k]!=null) ? js.reduce((s,j) => s + p[j][k], 0) : null; }
+  const a = w.v[k]; if (!a) return null; const v = cfSum(a, k, idx); return cfBal(k) && Math.abs(v)<0.005 ? null : v;
+}
+// A 2027 line's value in 2026. The sheet nets the savings, tax and owner transfers into money out; the 2027 plan does not, so take them back out.
+function cfVal26(k, idx){
+  if (!cfOk26()) return null;
+  const only = k.startsWith('o:'), ks = only ? [k.slice(2)] : cfKeys26(k); if (!ks) return null; if (!ks.length) return 0;
+  const vs = ks.map(x => cfVal('26', x, idx)); if (vs.every(v => v==null)) return null;
+  const pf = () => ['pf_o','pf_t','pf_p'].reduce((s,x) => s + num(cfVal('26', x, idx)), 0);
+  return vs.reduce((s,v) => s + num(v), 0) + (k==='k_out' ? -pf() : k==='k_net' ? pf() : 0);
+}
+function cfReport(){
+  const y = CF.y, W = cfWeeks(y), rq = /^Q\d$/.test(CF.rng) ? +CF.rng[1] : 0, rm = /^M\d+$/.test(CF.rng) ? +CF.rng.slice(1) : 0;
+  const inR = mo => rq ? Math.ceil(mo/3)===rq : rm ? mo===rm : true;
+  const all = cfPeriods(y, CF.per), old = y==='27' && cfOk26() ? cfPeriods('26', CF.per) : null, cmp = CF.cmp==='Y' && y==='26' ? 'N' : CF.cmp;
+  all.forEach((c,i) => { c.cmp = cmp==='P' ? {y, idx: c.idx, lab: 'Projected', proj: true}
+    : cmp==='L' ? (i ? {y, idx: all[i-1].idx, lab: all[i-1].lab} : old ? {y: '26', idx: old[old.length-1].idx, lab: old[old.length-1].lab + ', 2026'} : null)
+    : cmp==='Y' && old && old[i] ? {y: '26', idx: old[i].idx, lab: old[i].lab + ', 2026'} : null; });
+  const cols = all.filter(c => CF.per==='Q' ? (!rq && !rm) || c.mo===(rq || Math.ceil(rm/3))*3-2 : inR(c.mo));
+  const ti = [...new Set(cols.flatMap(c => c.idx))], ot = cols.flatMap(c => cmp==='Y' && c.cmp ? c.cmp.idx : []);
+  const total = {lab: 'TOTAL', idx: ti, open: ti.some(j => !W[j].closed), total: true,
+    cmp: cmp==='P' ? {y, idx: ti, lab: 'Projected', proj: true} : cmp==='Y' ? {y: '26', idx: ot, lab: '2026'} : null};
+  let rows = (y==='26' ? Y26.weekly.rows : LAYOUT.filter(r => r[0]==='sec' || OUT.R[r[0]])).map(r => r.slice());
+  if (y==='27' && old && (cmp==='Y' || cmp==='L')){       // lines that only existed in 2026, so the column still adds up
+    const used = new Set(rows.flatMap(r => r[0]==='sec' ? [] : cfKeys26(r[0]) || []));
+    const extra = Y26.weekly.rows.filter(r => r[0]!=='sec' && /^\d/.test(r[0]) && r[2]!=='O' && !used.has(r[0]) && cols.some(c => c.cmp && c.cmp.y==='26' && Math.abs(num(cfVal('26', r[0], c.cmp.idx)))>0.004));
+    extra.forEach(r => { const t = 't' + r[0].slice(0,2) + '00', at = rows.findIndex(x => x[0]===t); if (at>=0) rows.splice(at, 0, ['o:' + r[0], r[1] + ' [2026 only]', r[2]]); });
+  }
+  const cur = (k, c) => k.startsWith('o:') ? 0 : cfVal(y, k, c.idx), was = (k, c) => !c.cmp ? null : c.cmp.y===y ? (k.startsWith('o:') ? 0 : cfVal(y, k, c.cmp.idx, c.cmp.proj)) : cfVal26(k, c.cmp.idx);
+  const pct = (k, c, f) => { if (cfBal(k)) return null; const i = f('t_inc', c), v = f(k, c); return i==null || v==null || i<500 ? null : v/i; };
+  return {y, cmp, cols: cols.concat([total]), rows, cur, was, pctCur: (k,c) => pct(k,c,cur), pctWas: (k,c) => pct(k,c,was), W};
+}
+const cfLabel = (y, r) => { const s0 = y==='27' && {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[r[0]];
+  return s0 ? `${r[1].replace(' - Bus Complete x7311 (end of week)', ' x7311')} - started at ${fmt$(num(S.inputs[s0]))}` : r[1]; };
 // Charges behind a number. 2026: weekly.d[week][line]; 2027: actuals doc .d[line]. Each charge = {t:date, n:name, b:bank text, a:amount, p:pending, q:note}.
 const detOf = (y, j, k) => { const w = y==='26' ? (Y26 && Y26.weekly && Y26.weekly.d || {})[j] : ACT[j] && ACT[j].d; return (w && w[k]) || []; };
 const hasDet = (y, idx, k) => idx.some(j => detOf(y, j, k).length);
 const detBtn = (y, idx, k, txt, lab) => `<button type="button" class="cd" data-y="${y}" data-i="${idx.join(',')}" data-dk="${esc(k)}" aria-label="${esc(lab)}, ${txt}, see charges">${txt}</button>`;
 function showDet(b){
-  const y = b.dataset.y, k = b.dataset.dk, idx = b.dataset.i.split(',').map(Number), m = v => v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const rows = y==='26' ? Y26.weekly.rows : LAYOUT, rw = rows.find(r => r[0]===k), wl = j => y==='26' ? Y26.weekly.cols[j][0] : weekLab(OUT.W[j], j, true).replace(/<[^>]+>|\([AP]\)/g,'');
-  const val = j => y==='26' ? Y26.weekly.v[k][j] : OUT.R[k][j], tot = idx.reduce((s,j) => s + val(j), 0);
+  const y = b.dataset.y, k = b.dataset.dk, idx = b.dataset.i.split(',').map(Number), W = cfWeeks(y);
+  const rw = (y==='26' ? Y26.weekly.rows : LAYOUT).find(r => r[0]===k), val = j => num(cfVal(y, k, [j])), tot = idx.reduce((s,j) => s + val(j), 0);
   const D = idx.flatMap(j => detOf(y, j, k)), sum = D.reduce((s,d) => s + num(d.a), 0), gap = Math.round((tot - sum)*100)/100;
   const none = idx.filter(j => !detOf(y, j, k).length && Math.abs(val(j)) > 0.004);
-  $('det').innerHTML = `<h3 id="c_detT">${esc(rw ? rw[1] : k)}</h3><p class="dn">${esc(idx.length>1 ? `${wl(idx[0])} to ${wl(idx[idx.length-1])}` : wl(idx[0]))}, ${D.length} charge${D.length===1?'':'s'}</p>` +
-    D.map(d => `<div class="dr"><span>${esc(d.n)}<small>${esc([d.t, d.p ? 'pending' : '', d.b].filter(Boolean).join(' \u00b7 '))}</small>${d.q ? `<small>${esc(d.q)}</small>` : ''}</span><b>${m(num(d.a))}</b></div>`).join('') +
-    (Math.abs(gap) > 0.004 ? `<div class="dr"><span>${none.length ? 'Weeks without saved charges' : 'Not itemized'}</span><b>${m(gap)}</b></div>` : '') +
-    `<div class="dr"><b>Total</b><b>${m(tot)}</b></div><p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>`;
+  $('det').innerHTML = `<h3 id="c_detT">${esc(rw ? rw[1] : k)}</h3><p class="dn">${esc(W[idx[0]].lab + (idx.length>1 ? ` to ${W[idx[idx.length-1]].lab}` : ''))}, 20${y}, ${D.length} charge${D.length===1?'':'s'}</p>` +
+    D.map(d => `<div class="dr"><span>${esc(d.n)}<small>${esc([d.t, d.p ? 'pending' : '', d.b].filter(Boolean).join(' \u00b7 '))}</small>${d.q ? `<small>${esc(d.q)}</small>` : ''}</span><b>${f2(num(d.a))}</b></div>`).join('') +
+    (Math.abs(gap) > 0.004 ? `<div class="dr"><span>${none.length ? 'Weeks without saved charges' : 'Not itemized'}</span><b>${f2(gap)}</b></div>` : '') +
+    `<div class="dr"><b>Total</b><b>${f2(tot)}</b></div><p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>`;
   $('det').showModal();
 }
-function render26(){
-  const byM = S.period==='M', D26 = Y26 && Y26.weekly;
-  $('perW').setAttribute('aria-pressed', !byM); $('perM').setAttribute('aria-pressed', byM);
-  if (!D26){ $('cf').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
-  const cols = cols26(byM), f2 = v => Math.abs(v)<0.005 ? '-' : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  let sec = null, h = `<thead><tr><th>Category / ${byM ? 'Month' : 'Week'}</th>` + cols.map(c => `<th class="wk"><b>${esc(c.lab)}</b>${c.open ? '(P)' : '(A)'}</th>`).join('') + '<th>TOTAL 2026</th></tr></thead><tbody>';
-  D26.rows.forEach(r => {
-    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td>` + cols.map(()=>'<td></td>').join('') + '<td></td></tr>'; return; }
-    if (folded[sec] && !['tot','key'].includes(r[2])) return;
-    const bal = isBal26(r), a = D26.v[r[0]], tot = bal ? a[a.length-1] : a.reduce((x,y) => x+y, 0);
-    const trc = r[2]==='bal' ? (r[0]==='b_chk' ? 'tot' : 'R') : (r[2] || '');
-    h += `<tr class="${trc}"><td title="${esc(r[1])}">${esc(r[1])}</td>` + cols.map(c => { const v = agg26(r, c); return `<td class="${v<-0.004?'neg':''}${c.open?' proj':''}">${hasDet('26', c.idx, r[0]) ? detBtn('26', c.idx, r[0], f2(v), r[1]) : f2(v)}</td>`; }).join('') + `<td class="${tot<-0.004?'neg':''}"><b>${f2(tot)}</b></td></tr>`;
-  });
-  $('cf').innerHTML = h + '</tbody>';
-  const last = D26.cols.filter(c => c[2]).pop();
-  $('aStatus').textContent = `Reconciled through ${last ? last[0] : '-'}.` + (D26.note ? ' ' + D26.note : '');
-}
-function setCfYr(y){ cfYr = y; try { localStorage.setItem('ss_cfyr', y); } catch(e){} renderWeekly();
-  const w = $('cf').parentElement; w.scrollLeft = y==='26' ? w.scrollWidth : 0; }
+function setCf(o){ Object.assign(CF, o); if (CF.y==='26' && CF.cmp==='Y') CF.cmp = 'N'; try { localStorage.setItem('ss_cf', JSON.stringify(CF)); } catch(e){} renderWeekly(); scrollCf(); }
+// Start at the newest reconciled period.
+function scrollCf(){ const w = $('cf').parentElement, t = $('cf').querySelector('th[data-now]'), a = $('cf').querySelector('th'); w.scrollLeft = t && a ? Math.max(0, t.offsetLeft - a.offsetWidth) : 0; }
 function renderWeekly(){
-  const y26 = cfYr==='26';
-  $('yr26').setAttribute('aria-pressed', y26); $('yr27').setAttribute('aria-pressed', !y26);
-  $('cfTitle').textContent = `${S.period==='M' ? 'Monthly' : 'Weekly'} cash flow 20${cfYr}`; $('cfLede26').hidden = !y26; $('cfLede27').hidden = y26; $('vmSeg').hidden = y26;
-  if (y26) return render26();
-  const byM = S.period==='M', vm = S.vmode || 'A';
-  const P0 = (vm!=='A') ? PROJ : null;
-  const src = vm==='P' ? PROJ : OUT;
-  const isC = j => ACT[j] && ACT[j].closed;
-  const cols = byM ? [...Array(12).keys()].map(m => ({lab: new Date(Date.UTC(2027,m,1)).toLocaleString('en-US',{month:'short',timeZone:'UTC'}), idx: OUT.W.map((w,j)=>w.mo===m+1?j:-1).filter(j=>j>=0)}))
-                   : OUT.W.map((w,j) => ({lab: weekLab(w, j, vm!=='P' && isC(j)), idx:[j], j}));
-  const head = c => { if (byM || vm!=='A') return `<th class="wk">${c.lab}</th>`;
-    const cl = isC(c.j); return `<th class="wk ${cl?'closed':''}">${c.lab}<label><input type="checkbox" data-close="${c.j}" ${cl?'checked':''}> Actual</label></th>`; };
-  let h = '<thead><tr><th>Category / Week</th>' + cols.map(head).join('') + '<th>TOTAL 2027</th></tr></thead><tbody>';
+  const y = CF.y; ['26','27'].forEach(v => $('yr'+v).setAttribute('aria-pressed', y===v)); ['W','M','Q'].forEach(v => $('per'+v).setAttribute('aria-pressed', CF.per===v)); ['D','I'].forEach(v => $('sh'+v).setAttribute('aria-pressed', CF.show===v));
+  if (!$('rng').options.length) $('rng').innerHTML = '<option value="Y">Full year</option>' + [1,2,3,4].map(q => `<option value="Q${q}">Quarter ${q}</option>`).join('') + MON.map((l,m) => `<option value="M${m+1}">${l}</option>`).join('');
+  $('rng').value = CF.rng; $('cmp').value = CF.cmp; const ly = $('cmp').querySelector('[value=Y]'); ly.disabled = y==='26'; ly.textContent = y==='26' ? 'Last year (2025 not loaded)' : 'Last year (2026)';
+  $('cmp').querySelector('[value=L]').textContent = {W:'Previous week', M:'Previous month', Q:'Previous quarter'}[CF.per];
+  $('cfTitle').textContent = `${{W:'Weekly', M:'Monthly', Q:'Quarterly'}[CF.per]} cash flow 20${y}`;
+  if (y==='26' && !cfOk26()){ $('cf').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
+  const R = cfReport(), {cols, cmp} = R, pc = CF.show==='I', wk = CF.per==='W', edit = y==='27' && wk && !pc && cmp==='N', nSub = cmp==='N' ? 1 : pc ? 3 : 4;
+  const closedCols = cols.filter(c => !c.total && !c.open), now = closedCols[closedCols.length-1];
+  let h = `<thead><tr><th>Category / ${{W:'Week', M:'Month', Q:'Quarter'}[CF.per]}</th>` + cols.map(c => {
+    const box = y==='27' && wk && !c.total ? `<label><input type="checkbox" data-close="${c.j}" ${c.open?'':'checked'}> Actual</label>` : '';
+    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${c.total ? 'TOTAL 20' + y : esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${box}</th>` +
+      (nSub>1 ? `<th class="wk"><b>${c.cmp ? esc(c.cmp.lab) : '-'}</b>${c.cmp && c.cmp.proj ? esc(c.total ? 'total' : c.lab) : ''}</th><th class="wk"><b>${pc ? 'Change' : '$ change'}</b>${pc ? 'points' : ''}</th>${pc ? '' : '<th class="wk"><b>% change</b></th>'}` : ''); }).join('') + '</tr></thead><tbody>';
   let sec = null;
-  const f2 = v => Math.abs(v)<0.005 ? '-' : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  LAYOUT.forEach(r => {
-    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td>` + cols.map(()=>'<td></td>').join('') + '<td></td></tr>'; return; }
+  R.rows.forEach(r => {
+    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td><td colspan="${cols.length*nSub}"></td></tr>`; return; }
     if (folded[sec] && !['tot','key'].includes(r[2])) return;
-    const [k, lab0, cls] = r, arr = src.R[k]; if (!arr) return;
-    const s0 = {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[k], lab = s0 ? `${lab0.replace(' - Bus Complete x7311 (end of week)', ' x7311')} - started at ${fmt$(num(S.inputs[s0]))}` : lab0;
-    const isBal = cls==='bal' || k==='k_bal' || cls==='cnt';
-    const agg = (A, c) => isBal ? A[c.idx[c.idx.length-1]] : c.idx.reduce((s,j)=>s+A[j],0);
-    const trc = cls==='tot' ? 'tot' : cls==='key' ? 'key' : cls==='bal' ? (k==='b_chk'?'tot':'R') : (cls||'');
-    let cells, tot;
-    if (vm==='I'){
-      // Each line as a share of that period's income, with the change in percentage points from the period before.
-      if (isBal){ h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cols.map(() => '<td class="mute">-</td>').join('')}<td class="mute">-</td></tr>`; return; }
-      const goodUp = sec==='INCOME' || ['gp','np','k_net'].includes(k);
-      const inc = c => agg(OUT.R.t_inc, c), pc = c => { const i = inc(c); return i >= 500 ? agg(OUT.R[k], c) / i : null; };
-      let prev = null;
-      cells = cols.map(c => { const p = pc(c), proj = !c.idx.every(isC);
-        let ch = '';
-        if (p!=null && prev!=null){ const d = (p - prev) * 100;
-          ch = Math.abs(d) < 0.05 ? '' : `<small class="${(d>0) === goodUp ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; }
-        if (p!=null) prev = p;
-        return p==null ? '<td class="mute">-</td>' : `<td class="pi${proj ? ' proj' : ''}">${Math.abs(p) < 0.0005 ? '-' : (p*100).toFixed(1) + '%'}${ch}</td>`; }).join('');
-      const yi = OUT.R.t_inc.reduce((a,b)=>a+b,0), yv = arr.reduce((a,b)=>a+b,0);
-      h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td><b>${yi ? (yv/yi*100).toFixed(1) + '%' : '-'}</b></td></tr>`;
-      return;
-    }
-    if (vm==='V'){
-      const d = c => c.idx.every(isC) ? agg(OUT.R[k], c) - agg(PROJ.R[k], c) : null;
-      cells = cols.map(c => { const v = d(c); return v==null ? '<td></td>' : `<td class="${v<-0.004?'neg':v>0.004?'pos':''}">${cls==='cnt'?Math.round(v):f2(v)}</td>`; }).join('');
-      const closedIdx = OUT.W.map((w,j)=>j).filter(isC);
-      tot = closedIdx.length ? (isBal ? null : closedIdx.reduce((s,j)=>s+OUT.R[k][j]-PROJ.R[k][j],0)) : null;
-      h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td>${tot==null?'':`<b>${f2(tot)}</b>`}</td></tr>`;
-      return;
-    }
-    cells = cols.map(c => {
-      const v = agg(arr, c);
-      if (vm==='A' && !byM && isC(c.j)){
-        if (isEdit(cls)){ const sv = ACT[c.j].v && ACT[c.j].v[k]; return `<td><input class="av" id="c_a_${c.j}_${k}" data-j="${c.j}" data-k="${k}" value="${sv==null?'':sv}" inputmode="decimal" aria-label="${esc(lab)} actual">${hasDet('27', c.idx, k) ? detBtn('27', c.idx, k, 'charges', lab) : ''}</td>`; }
-        if (cls==='bal'||k==='k_bal'){ if (k==='k_bal') return `<td class="${v<-0.004?'neg':''}">${f2(v)}</td>`;
-          const bv = ACT[c.j].bal && ACT[c.j].bal[k]; return `<td><input class="av" id="c_b_${c.j}_${k}" data-j="${c.j}" data-b="${k}" value="${bv==null?'':bv}" placeholder="${f2(v)}" inputmode="decimal" aria-label="${esc(lab)} bank balance"></td>`; }
+    const [k,, cls] = r, lab = cfLabel(y, r), cnt = k==='hc', bal = cfBal(k), good = cls==='O' ? 0 : (sec==='INCOME' || bal || ['gp','np','k_net'].includes(k)) ? 1 : -1;
+    const trc = cls==='bal' ? (k==='b_chk' ? 'tot' : 'R') : cls==='cnt' ? '' : (cls || ''), show = v => v==null ? '<span class="mute">-</span>' : cnt ? String(Math.round(v)) : f2(v), pct = p => p==null ? '<span class="mute">-</span>' : Math.abs(p)<0.0005 ? '-' : (p*100).toFixed(1) + '%';
+    const tone = d => !good ? '' : (d>0)===(good>0) ? 'pos' : 'neg';
+    let prev = null;
+    h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>` + cols.map(c => {
+      const o = c.open && !c.total ? ' proj' : '', B = c.total ? s => `<b>${s}</b>` : s => s;
+      if (pc){
+        const a = R.pctCur(k, c), b = R.pctWas(k, c); let ch = '';
+        if (nSub===1 && !c.total){ if (a!=null && prev!=null){ const d = (a - prev)*100; if (Math.abs(d)>=0.05) ch = `<small class="${tone(d)==='pos' ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; } if (a!=null) prev = a; }
+        const d = a==null || b==null ? null : (a-b)*100;
+        return `<td class="pi g1${o}">${B(pct(a))}${ch}</td>` + (nSub>1 ? `<td class="cmp">${pct(b)}</td><td class="${d==null || Math.abs(d)<0.05 ? 'mute' : tone(d)}">${d==null || Math.abs(d)<0.05 ? '-' : (d>0?'+':'') + d.toFixed(1)}</td>` : '');
       }
-      const proj = vm==='A' && !byM && !isC(c.j) && isEdit(cls);
-      return `<td class="${v<-0.004?'neg':''} ${proj?'proj':''}">${cls==='cnt'?String(v):(vm==='A' && hasDet('27', c.idx, k)) ? detBtn('27', c.idx, k, f2(v), lab) : f2(v)}</td>`; }).join('');
-    tot = isBal ? arr[arr.length-1] : arr.reduce((a,b)=>a+b,0);
-    h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td class="${tot<-0.004?'neg':''}"><b>${cls==='cnt'?String(tot):f2(tot)}</b></td></tr>`;
+      const v = R.cur(k, c);
+      if (edit && !c.total && !c.open){
+        if (isEdit(cls)){ const sv = ACT[c.j].v && ACT[c.j].v[k]; return `<td class="g1"><input class="av" id="c_a_${c.j}_${k}" data-j="${c.j}" data-k="${k}" value="${sv==null?'':sv}" inputmode="decimal" aria-label="${esc(lab)} actual">${hasDet('27', c.idx, k) ? detBtn('27', c.idx, k, 'charges', lab) : ''}</td>`; }
+        if (cls==='bal'){ const bv = ACT[c.j].bal && ACT[c.j].bal[k]; return `<td class="g1"><input class="av" id="c_b_${c.j}_${k}" data-j="${c.j}" data-b="${k}" value="${bv==null?'':bv}" placeholder="${f2(v)}" inputmode="decimal" aria-label="${esc(lab)} bank balance"></td>`; }
+      }
+      const cell = `<td class="g1${v<-0.004?' neg':''}${o}">${B(!bal && hasDet(y, c.idx, k) ? detBtn(y, c.idx, k, show(v), lab) : show(v))}</td>`;
+      if (nSub===1) return cell;
+      const w = R.was(k, c), d = v==null || w==null ? null : v-w, k6 = c.cmp && !c.cmp.proj ? (c.cmp.y===y ? k : k.startsWith('o:') ? k.slice(2) : (cfKeys26(k) || []).length===1 ? cfKeys26(k)[0] : null) : null;
+      const ws = k6 && !bal && hasDet(c.cmp.y, c.cmp.idx, k6) ? detBtn(c.cmp.y, c.cmp.idx, k6, show(w), lab) : show(w), z = d==null || Math.abs(d)<0.005;
+      return cell + `<td class="cmp">${ws}</td><td class="${z ? 'mute' : tone(d)}">${z ? '-' : show(d)}</td><td class="${z ? 'mute' : tone(d)}">${z || Math.abs(w)<0.005 ? '-' : (d>0?'+':'') + (d/Math.abs(w)*100).toFixed(1) + '%'}</td>`;
+    }).join('') + '</tr>';
   });
-  const keep = document.activeElement && document.activeElement.id;
+  const keep = document.activeElement && document.activeElement.id || '';
   $('cf').innerHTML = h + '</tbody>';
-  if (keep && keep.startsWith('a_') || keep && keep.startsWith('b_')){ const el = $(keep); if (el){ el.focus(); el.select && el.select(); } }
-  $('perW').setAttribute('aria-pressed', !byM); $('perM').setAttribute('aria-pressed', byM);
-  ['A','P','V','I'].forEach(x => $('vm'+x).setAttribute('aria-pressed', vm===x));
-  const nC = Object.values(ACT).filter(a => a && a.closed).length;
-  if (!$('aStatus').dataset.err) $('aStatus').textContent = (actMode==='db' ? '' : actMode==='loading' ? 'Loading saved actuals... ' : 'Actuals are not saving in this view (sign in to save). ')
-    + (nC ? `${nC} week${nC>1?'s':''} closed. Forecast runs from week ${OUT.lastClosed+2} on.` : 'No weeks closed yet. Tick Actual on a week to start.');
+  if (/^c_[ab]_/.test(keep)){ const el = document.getElementById(keep); if (el){ el.focus(); el.select && el.select(); } }
+  if ($('aStatus').dataset.err) return;
+  const lc = R.W.filter(w => w.closed).pop();
+  $('aStatus').textContent = (y==='27' && actMode!=='db' ? (actMode==='loading' ? 'Loading saved actuals... ' : 'Actuals are not saving in this view (sign in to save). ') : '')
+    + (lc ? `Reconciled through ${lc.lab}.` : 'No weeks reconciled yet. Tick Actual on a week to start.') + (y==='26' && Y26.weekly.note ? ' ' + Y26.weekly.note : '')
+    + (cmp==='P' && y==='26' ? ' Projections were not kept for weeks before Dec 21, so those show a dash.' : '') + (cmp!=='N' && cmp!=='P' && y==='27' ? ' For a fair comparison, 2026 money out leaves out transfers between your own accounts, the same as 2027.' : '');
 }
 
 function renderTeam(){
@@ -1670,7 +1691,7 @@ async function initDb(){
         const ae = document.activeElement; const typing = ae && ae.classList && ae.classList.contains('av');
         ACT = n; if (!typing) renderAll(); },
       () => { clearTimeout(t); actMode = 'local'; renderAll(); });
-    DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT){ renderYoY(); if (cfYr==='26') renderWeekly(); } }, () => {});
+    DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT){ renderYoY(); renderWeekly(); if (CF.y==='26') scrollCf(); } }, () => {});
     // Everyone works from the latest shared plan (Jessie's and Gabe's changes, on any device). A leader shares changes only after loading it.
     DB.doc('exec/plan').get().then(s => { if (!s.exists){ planSynced = true; return; }
       try { const st = JSON.parse(s.data().json); shared = s.data().json; S = Object.assign(fitBills(st), {cv: S.cv, period: S.period, zoom: S.zoom, areas: S.areas, ownerF: S.ownerF});
@@ -1848,9 +1869,9 @@ document.querySelector('#cashView nav.tabs').addEventListener('click', e => { co
 window.addEventListener('resize', () => { if (!document.getElementById('cashView').hidden && !$('v-overview').hidden) drawChart(); });
 $('projOn').onchange = e => writeProject('gc250', {include: e.target.checked ? 1 : 0});
 $('reset').onclick = () => { const keep = {zoom:S.zoom, areas:S.areas, ownerF:S.ownerF}; S = Object.assign(freshState(), keep); renderWhatIf(); renderAll(); };
-$('yr26').onclick = () => setCfYr('26'); $('yr27').onclick = () => setCfYr('27');
-$('perW').onclick = () => { S.period = 'W'; renderWeekly(); save(); };
-$('perM').onclick = () => { S.period = 'M'; renderWeekly(); save(); };
+$('yr26').onclick = () => setCf({y:'26'}); $('yr27').onclick = () => setCf({y:'27'});
+$('perW').onclick = () => setCf({per:'W'});
+$('perM').onclick = () => setCf({per:'M'});
 const toggleSec = tr => { folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
 $('cf').addEventListener('click', e => { const b = e.target.closest('button.cd'); if (b) return showDet(b); const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
 $('det').addEventListener('click', e => { if (e.target===$('det') || e.target.closest('[data-x]')) $('det').close(); });
@@ -1950,10 +1971,9 @@ $('addProj').onclick = async () => {
 };
 PROJECTS = planProjects(); projMode = 'loading';
 // weekly actuals
-$('vmA').onclick = () => { S.vmode = 'A'; renderWeekly(); save(); };
-$('vmP').onclick = () => { S.vmode = 'P'; renderWeekly(); save(); };
-$('vmV').onclick = () => { S.vmode = 'V'; renderWeekly(); save(); };
-$('vmI').onclick = () => { S.vmode = 'I'; renderWeekly(); save(); };
+$('perQ').onclick = () => setCf({per:'Q'});
+$('shD').onclick = () => setCf({show:'D'}); $('shI').onclick = () => setCf({show:'I'});
+$('cmp').onchange = e => setCf({cmp: e.target.value}); $('rng').onchange = e => setCf({rng: e.target.value});
 $('cf').addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.close!=null){ const j = +t.dataset.close;
@@ -1971,16 +1991,14 @@ $('cf').addEventListener('change', async e => {
 $('cf').addEventListener('keydown', e => { if (e.target.classList.contains('av') && e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
 // CSV export of the weekly cash flow (actuals where closed, forecast elsewhere)
 $('csvBtn').onclick = async () => {
-  const W = OUT.W, isC = j => ACT[j] && ACT[j].closed, y26 = cfYr==='26' && Y26 && Y26.weekly;
-  const lines = y26 ? (cs => [['Category'].concat(cs.map(c => `${c.lab} ${c.open?'(P)':'(A)'}`), ['TOTAL 2026'])].concat(Y26.weekly.rows.map(r => { if (r[0]==='sec') return [r[1]];
-      const a = Y26.weekly.v[r[0]]; return [r[1]].concat(cs.map(c => agg26(r,c).toFixed(2)), [(isBal26(r) ? a[a.length-1] : a.reduce((x,y)=>x+y,0)).toFixed(2)]); })))(cols26(S.period==='M')) : [['Category / Week'].concat(W.map((w,j) => `${ymd(w.ws)} ${isC(j)?'(A)':'(P)'}`), ['TOTAL 2027'])];
-  if (!y26) LAYOUT.forEach(r => { if (r[0]==='sec'){ lines.push([r[1]]); return; } const arr = OUT.R[r[0]]; if (!arr) return;
-    const bal = r[2]==='bal' || r[0]==='k_bal' || r[2]==='cnt';
-    lines.push([r[1]].concat(arr.map(v => (Math.round(v*100)/100).toFixed(2)), [(bal ? arr[arr.length-1] : arr.reduce((a,b)=>a+b,0)).toFixed(2)])); });
+  if (CF.y==='26' && !cfOk26()) return;
+  const R = cfReport(), pc = CF.show==='I', C = R.cmp!=='N', n = v => v==null ? '' : pc ? (v*100).toFixed(1) + '%' : v.toFixed(2);
+  const lines = [['Category'].concat(R.cols.flatMap(c => [(c.total ? 'TOTAL 20' + R.y : c.lab + (c.open ? ' (P)' : ' (A)'))].concat(C ? [c.cmp ? c.cmp.lab + (c.cmp.proj ? ' ' + c.lab : '') : '', 'Change'] : [])))].concat(R.rows.map(r => r[0]==='sec' ? [r[1]] : [r[1]].concat(R.cols.flatMap(c => {
+    const a = pc ? R.pctCur(r[0], c) : R.cur(r[0], c), b = C ? (pc ? R.pctWas(r[0], c) : R.was(r[0], c)) : null; return [n(a)].concat(C ? [n(b), n(a==null || b==null ? null : a-b)] : []); }))));
   const csv = lines.map(l => l.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g,'""') + '"' : x).join(',')).join('\n');
   let dl = null; try { dl = await claude.use('downloads'); } catch(err){}
   if (!dl){ $('aStatus').textContent = 'Downloads are not available in this view.'; return; }
-  try { await dl.save({filename: `Supersun 20${y26 ? '26' : '27'} ${y26 && S.period==='M' ? 'monthly' : 'weekly'} cash flow.csv`, data: csv}); } catch(err){ if (err && err.code!=='declined') $('aStatus').textContent = 'The download did not go through (' + (err.code||'error') + ').'; }
+  try { await dl.save({filename: `Supersun 20${R.y} ${{W:'weekly',M:'monthly',Q:'quarterly'}[CF.per]} cash flow.csv`, data: csv}); } catch(err){ if (err && err.code!=='declined') $('aStatus').textContent = 'The download did not go through (' + (err.code||'error') + ').'; }
 };
 
 renderWhatIf(); renderAll(); show(); initDb();
