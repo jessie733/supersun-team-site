@@ -269,6 +269,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .cf th.wk b{display:block;color:var(--ink);font-weight:600}
 #cashView .cf input.av{width:96px;text-align:right;font:inherit;font-size:12.5px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);font-variant-numeric:tabular-nums}
 #cashView .cf td.proj{color:var(--muted);font-style:italic}
+#cashView .cf button.cd{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:3px;padding:2px 0}
+#cashView .cf button.cd:hover{text-decoration-style:solid}
+#cashView .cf button.cd:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:3px}
+#cashView .cf input.av + button.cd{display:block;margin-left:auto;font-size:11px;color:var(--muted)}
+#c_det{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px;width:min(560px,calc(100vw - 24px));max-height:85vh;overflow:auto}
+#c_det::backdrop{background:rgba(15,23,42,.45)}
+#c_det h3{margin:0 0 2px;font-size:17px}
+#c_det .dr{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line)}
+#c_det .dr small{display:block;color:var(--muted);overflow-wrap:anywhere}
+#c_det .dr b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#c_det .dn{color:var(--muted);font-size:13px;margin:0 0 10px}
 #cashView .cf th.closed{background:var(--hi)}
 #cashView .cf th.wk label{display:flex;gap:4px;justify-content:center;align-items:center;font-size:11px;color:var(--navy);font-weight:600;margin-top:2px;cursor:pointer}
 #cashView .cf td.pos{color:var(--good)}
@@ -438,8 +449,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
   <section id="c_v-weekly" hidden>
     <h2 id="c_cfTitle">Weekly cash flow 2027</h2>
-    <p class="lede" id="c_cfLede26" hidden>Your 2026 cash flow, line by line. Switch between <b>Weeks</b> and <b>Months</b> above the table. <b>(A)</b> is reconciled to the bank, <b>(P)</b> and grey italics are still a forecast. A week counts in the month it starts. The last days of December stop at Dec 31; bills that pull Jan 1 to 3 are in the 2027 plan.</p>
-    <p class="lede" id="c_cfLede27">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast. <b>% of income</b> shows each line as a share of that week's or month's income; the small &#9650;/&#9660; is the change in percentage points from the period before (red = cost share rising). Grey italic = not closed yet, so it's the projection.</p>
+    <p class="lede" id="c_cfLede26" hidden>Your 2026 cash flow, line by line. Switch between <b>Weeks</b> and <b>Months</b> above the table. <b>(A)</b> is reconciled to the bank, <b>(P)</b> and grey italics are still a forecast. A week counts in the month it starts. The last days of December stop at Dec 31; bills that pull Jan 1 to 3 are in the 2027 plan. Click any underlined number to see the charges behind it.</p>
+    <p class="lede" id="c_cfLede27">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast. <b>% of income</b> shows each line as a share of that week's or month's income; the small &#9650;/&#9660; is the change in percentage points from the period before (red = cost share rising). Grey italic = not closed yet, so it's the projection. On a reconciled week, click <b>charges</b> under a number to see what went into it.</p>
     <div class="gtools">
       <div class="seg" role="group" aria-label="Year"><button id="c_yr26" type="button">2026</button><button id="c_yr27" type="button">2027</button></div>
       <div class="seg" role="group" aria-label="View" id="c_vmSeg"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button><button id="c_vmI" type="button">% of income</button></div>
@@ -448,6 +459,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
     <p class="status" id="c_aStatus"></p>
     <div class="scroll" style="max-height:75vh"><table class="cf" id="c_cf"></table></div>
+    <dialog id="c_det" aria-labelledby="c_detT"></dialog>
   </section>
 
   <section id="c_v-team" hidden>
@@ -1494,6 +1506,22 @@ const cols26 = byM => { const C = Y26.weekly.cols;
   return byM ? MON.map((l,m) => { const idx = C.map((c,j) => c[1]===m+1 ? j : -1).filter(j => j>=0); return {lab: l, idx, open: idx.some(j => !C[j][2])}; })
              : C.map((c,j) => ({lab: c[0], idx: [j], open: !c[2]})); };
 const agg26 = (r, c) => { const a = Y26.weekly.v[r[0]]; return isBal26(r) ? a[c.idx[c.idx.length-1]] : c.idx.reduce((s,j) => s + a[j], 0); };
+// Charges behind a number. 2026: weekly.d[week][line]; 2027: actuals doc .d[line]. Each charge = {t:date, n:name, b:bank text, a:amount, p:pending, q:note}.
+const detOf = (y, j, k) => { const w = y==='26' ? (Y26 && Y26.weekly && Y26.weekly.d || {})[j] : ACT[j] && ACT[j].d; return (w && w[k]) || []; };
+const hasDet = (y, idx, k) => idx.some(j => detOf(y, j, k).length);
+const detBtn = (y, idx, k, txt, lab) => `<button type="button" class="cd" data-y="${y}" data-i="${idx.join(',')}" data-dk="${esc(k)}" aria-label="${esc(lab)}, ${txt}, see charges">${txt}</button>`;
+function showDet(b){
+  const y = b.dataset.y, k = b.dataset.dk, idx = b.dataset.i.split(',').map(Number), m = v => v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const rows = y==='26' ? Y26.weekly.rows : LAYOUT, rw = rows.find(r => r[0]===k), wl = j => y==='26' ? Y26.weekly.cols[j][0] : weekLab(OUT.W[j], j, true).replace(/<[^>]+>|\([AP]\)/g,'');
+  const val = j => y==='26' ? Y26.weekly.v[k][j] : OUT.R[k][j], tot = idx.reduce((s,j) => s + val(j), 0);
+  const D = idx.flatMap(j => detOf(y, j, k)), sum = D.reduce((s,d) => s + num(d.a), 0), gap = Math.round((tot - sum)*100)/100;
+  const none = idx.filter(j => !detOf(y, j, k).length && Math.abs(val(j)) > 0.004);
+  $('det').innerHTML = `<h3 id="c_detT">${esc(rw ? rw[1] : k)}</h3><p class="dn">${esc(idx.length>1 ? `${wl(idx[0])} to ${wl(idx[idx.length-1])}` : wl(idx[0]))}, ${D.length} charge${D.length===1?'':'s'}</p>` +
+    D.map(d => `<div class="dr"><span>${esc(d.n)}<small>${esc([d.t, d.p ? 'pending' : '', d.b].filter(Boolean).join(' \u00b7 '))}</small>${d.q ? `<small>${esc(d.q)}</small>` : ''}</span><b>${m(num(d.a))}</b></div>`).join('') +
+    (Math.abs(gap) > 0.004 ? `<div class="dr"><span>${none.length ? 'Weeks without saved charges' : 'Not itemized'}</span><b>${m(gap)}</b></div>` : '') +
+    `<div class="dr"><b>Total</b><b>${m(tot)}</b></div><p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>`;
+  $('det').showModal();
+}
 function render26(){
   const byM = S.period==='M', D26 = Y26 && Y26.weekly;
   $('perW').setAttribute('aria-pressed', !byM); $('perM').setAttribute('aria-pressed', byM);
@@ -1505,7 +1533,7 @@ function render26(){
     if (folded[sec] && !['tot','key'].includes(r[2])) return;
     const bal = isBal26(r), a = D26.v[r[0]], tot = bal ? a[a.length-1] : a.reduce((x,y) => x+y, 0);
     const trc = r[2]==='bal' ? (r[0]==='b_chk' ? 'tot' : 'R') : (r[2] || '');
-    h += `<tr class="${trc}"><td title="${esc(r[1])}">${esc(r[1])}</td>` + cols.map(c => { const v = agg26(r, c); return `<td class="${v<-0.004?'neg':''}${c.open?' proj':''}">${f2(v)}</td>`; }).join('') + `<td class="${tot<-0.004?'neg':''}"><b>${f2(tot)}</b></td></tr>`;
+    h += `<tr class="${trc}"><td title="${esc(r[1])}">${esc(r[1])}</td>` + cols.map(c => { const v = agg26(r, c); return `<td class="${v<-0.004?'neg':''}${c.open?' proj':''}">${hasDet('26', c.idx, r[0]) ? detBtn('26', c.idx, r[0], f2(v), r[1]) : f2(v)}</td>`; }).join('') + `<td class="${tot<-0.004?'neg':''}"><b>${f2(tot)}</b></td></tr>`;
   });
   $('cf').innerHTML = h + '</tbody>';
   const last = D26.cols.filter(c => c[2]).pop();
@@ -1565,12 +1593,12 @@ function renderWeekly(){
     cells = cols.map(c => {
       const v = agg(arr, c);
       if (vm==='A' && !byM && isC(c.j)){
-        if (isEdit(cls)){ const sv = ACT[c.j].v && ACT[c.j].v[k]; return `<td><input class="av" id="c_a_${c.j}_${k}" data-j="${c.j}" data-k="${k}" value="${sv==null?'':sv}" inputmode="decimal" aria-label="${esc(lab)} actual"></td>`; }
+        if (isEdit(cls)){ const sv = ACT[c.j].v && ACT[c.j].v[k]; return `<td><input class="av" id="c_a_${c.j}_${k}" data-j="${c.j}" data-k="${k}" value="${sv==null?'':sv}" inputmode="decimal" aria-label="${esc(lab)} actual">${hasDet('27', c.idx, k) ? detBtn('27', c.idx, k, 'charges', lab) : ''}</td>`; }
         if (cls==='bal'||k==='k_bal'){ if (k==='k_bal') return `<td class="${v<-0.004?'neg':''}">${f2(v)}</td>`;
           const bv = ACT[c.j].bal && ACT[c.j].bal[k]; return `<td><input class="av" id="c_b_${c.j}_${k}" data-j="${c.j}" data-b="${k}" value="${bv==null?'':bv}" placeholder="${f2(v)}" inputmode="decimal" aria-label="${esc(lab)} bank balance"></td>`; }
       }
       const proj = vm==='A' && !byM && !isC(c.j) && isEdit(cls);
-      return `<td class="${v<-0.004?'neg':''} ${proj?'proj':''}">${cls==='cnt'?String(v):f2(v)}</td>`; }).join('');
+      return `<td class="${v<-0.004?'neg':''} ${proj?'proj':''}">${cls==='cnt'?String(v):(vm==='A' && hasDet('27', c.idx, k)) ? detBtn('27', c.idx, k, f2(v), lab) : f2(v)}</td>`; }).join('');
     tot = isBal ? arr[arr.length-1] : arr.reduce((a,b)=>a+b,0);
     h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>${cells}<td class="${tot<-0.004?'neg':''}"><b>${cls==='cnt'?String(tot):f2(tot)}</b></td></tr>`;
   });
@@ -1776,7 +1804,7 @@ const wid = j => 'w' + String(j+1).padStart(2,'0');
 async function saveWeek(j){
   const d = ACT[j]; if (!d) return;
   if (actMode!=='db'){ try { localStorage.setItem('ss27act', JSON.stringify(ACT)); } catch(e){} return; }
-  try { await DB.collection('actuals').doc(wid(j)).set({closed: !!d.closed, v: d.v||{}, bal: d.bal||{}}); $('aStatus').dataset.err = ''; }
+  try { await DB.collection('actuals').doc(wid(j)).set({closed: !!d.closed, v: d.v||{}, bal: d.bal||{}, ...(d.d ? {d: d.d} : {})}); $('aStatus').dataset.err = ''; }
   catch(e){ $('aStatus').dataset.err = '1'; $('aStatus').textContent = 'That entry did not save: ' + (e && e.code || 'error') + '. It is still on screen.'; }
 }
 function renderProjects(){
@@ -1824,7 +1852,8 @@ $('yr26').onclick = () => setCfYr('26'); $('yr27').onclick = () => setCfYr('27')
 $('perW').onclick = () => { S.period = 'W'; renderWeekly(); save(); };
 $('perM').onclick = () => { S.period = 'M'; renderWeekly(); save(); };
 const toggleSec = tr => { folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
-$('cf').addEventListener('click', e => { const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
+$('cf').addEventListener('click', e => { const b = e.target.closest('button.cd'); if (b) return showDet(b); const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
+$('det').addEventListener('click', e => { if (e.target===$('det') || e.target.closest('[data-x]')) $('det').close(); });
 $('cf').addEventListener('keydown', e => { const tr = e.target.closest('tr.sec'); if (tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggleSec(tr); } });
 $('teamT').addEventListener('change', e => {
   const t = e.target, i = +t.dataset.i, f = t.dataset.f, p = S.people[i]; if (!f) return;
@@ -1929,7 +1958,7 @@ $('cf').addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.close!=null){ const j = +t.dataset.close;
     if (t.checked){ const v = {}; LAYOUT.forEach(r => { if (r[0]!=='sec' && isEditCls(r[2]) && OUT.R[r[0]]) v[r[0]] = Math.round(OUT.R[r[0]][j]*100)/100; });
-      ACT[j] = {closed: true, v: (ACT[j] && ACT[j].v && Object.keys(ACT[j].v).length) ? ACT[j].v : v, bal: (ACT[j] && ACT[j].bal) || {}}; }
+      ACT[j] = {closed: true, v: (ACT[j] && ACT[j].v && Object.keys(ACT[j].v).length) ? ACT[j].v : v, bal: (ACT[j] && ACT[j].bal) || {}, ...(ACT[j] && ACT[j].d ? {d: ACT[j].d} : {})}; }
     else if (ACT[j]) ACT[j].closed = false;
     renderAll(); await saveWeek(j); return; }
   if (t.dataset.k || t.dataset.b){ const j = +t.dataset.j; const raw = t.value.replace(/[$,\s]/g,''); const val = raw==='' ? null : (isNaN(+raw) ? null : +raw);
