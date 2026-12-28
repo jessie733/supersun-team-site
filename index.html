@@ -1550,7 +1550,8 @@ function cfReport(){
     : cmp==='Y' && old && old[i] ? {y: '26', idx: old[i].idx, lab: old[i].lab + ', 2026'} : null; });
   const cols = all.filter(c => CF.per==='Q' ? (!rq && !rm) || c.mo===(rq || Math.ceil(rm/3))*3-2 : inR(c.mo));
   const ti = [...new Set(cols.flatMap(c => c.idx))], ot = cols.flatMap(c => cmp==='Y' && c.cmp ? c.cmp.idx : []);
-  const total = {lab: 'TOTAL', idx: ti, open: ti.some(j => !W[j].closed), total: true,
+  const rl = CF.per==='Q' && rm ? 'Q' + Math.ceil(rm/3) : rq ? 'Q' + rq : rm ? MON[rm-1] : '', tl = 'TOTAL ' + (rl ? rl + ' ' : '') + '20' + y;
+  const total = {lab: tl, idx: ti, open: ti.some(j => !W[j].closed), total: true,
     cmp: cmp==='P' ? {y, idx: ti, lab: 'Projected', proj: true} : cmp==='Y' ? {y: '26', idx: ot, lab: '2026'} : null};
   let rows = (y==='26' ? Y26.weekly.rows : LAYOUT.filter(r => r[0]==='sec' || OUT.R[r[0]])).map(r => r.slice());
   if (y==='27' && old && (cmp==='Y' || cmp==='L')){       // lines that only existed in 2026, so the column still adds up
@@ -1560,7 +1561,7 @@ function cfReport(){
   }
   const cur = (k, c) => k.startsWith('o:') ? 0 : cfVal(y, k, c.idx), was = (k, c) => !c.cmp ? null : c.cmp.y===y ? (k.startsWith('o:') ? 0 : cfVal(y, k, c.cmp.idx, c.cmp.proj)) : cfVal26(k, c.cmp.idx);
   const pct = (k, c, f) => { if (cfBal(k)) return null; const i = f('t_inc', c), v = f(k, c); return i==null || v==null || i<500 ? null : v/i; };
-  return {y, cmp, cols: cols.concat([total]), rows, cur, was, pctCur: (k,c) => pct(k,c,cur), pctWas: (k,c) => pct(k,c,was), W};
+  return {y, cmp, cols: cols.length>1 ? cols.concat([total]) : cols, rows, cur, was, pctCur: (k,c) => pct(k,c,cur), pctWas: (k,c) => pct(k,c,was), W};
 }
 const cfLabel = (y, r) => { const s0 = y==='27' && {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[r[0]];
   return s0 ? `${r[1].replace(' - Bus Complete x7311 (end of week)', ' x7311')} - started at ${fmt$(num(S.inputs[s0]))}` : r[1]; };
@@ -1593,7 +1594,7 @@ function renderWeekly(){
   const closedCols = cols.filter(c => !c.total && !c.open), now = closedCols[closedCols.length-1];
   let h = `<thead><tr><th>Category / ${{W:'Week', M:'Month', Q:'Quarter'}[CF.per]}</th>` + cols.map(c => {
     const box = y==='27' && wk && !c.total ? `<label><input type="checkbox" data-close="${c.j}" ${c.open?'':'checked'}> Actual</label>` : '';
-    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${c.total ? 'TOTAL 20' + y : esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${box}</th>` +
+    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${box}</th>` +
       (nSub>1 ? `<th class="wk"><b>${c.cmp ? esc(c.cmp.lab) : '-'}</b>${c.cmp && c.cmp.proj ? esc(c.total ? 'total' : c.lab) : ''}</th><th class="wk"><b>${pc ? 'Change' : '$ change'}</b>${pc ? 'points' : ''}</th>${pc ? '' : '<th class="wk"><b>% change</b></th>'}` : ''); }).join('') + '</tr></thead><tbody>';
   let sec = null;
   R.rows.forEach(r => {
@@ -1993,7 +1994,7 @@ $('cf').addEventListener('keydown', e => { if (e.target.classList.contains('av')
 $('csvBtn').onclick = async () => {
   if (CF.y==='26' && !cfOk26()) return;
   const R = cfReport(), pc = CF.show==='I', C = R.cmp!=='N', n = v => v==null ? '' : pc ? (v*100).toFixed(1) + '%' : v.toFixed(2);
-  const lines = [['Category'].concat(R.cols.flatMap(c => [(c.total ? 'TOTAL 20' + R.y : c.lab + (c.open ? ' (P)' : ' (A)'))].concat(C ? [c.cmp ? c.cmp.lab + (c.cmp.proj ? ' ' + c.lab : '') : '', 'Change'] : [])))].concat(R.rows.map(r => r[0]==='sec' ? [r[1]] : [r[1]].concat(R.cols.flatMap(c => {
+  const lines = [['Category'].concat(R.cols.flatMap(c => [(c.total ? c.lab : c.lab + (c.open ? ' (P)' : ' (A)'))].concat(C ? [c.cmp ? c.cmp.lab + (c.cmp.proj ? ' ' + c.lab : '') : '', 'Change'] : [])))].concat(R.rows.map(r => r[0]==='sec' ? [r[1]] : [r[1]].concat(R.cols.flatMap(c => {
     const a = pc ? R.pctCur(r[0], c) : R.cur(r[0], c), b = C ? (pc ? R.pctWas(r[0], c) : R.was(r[0], c)) : null; return [n(a)].concat(C ? [n(b), n(a==null || b==null ? null : a-b)] : []); }))));
   const csv = lines.map(l => l.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g,'""') + '"' : x).join(',')).join('\n');
   let dl = null; try { dl = await claude.use('downloads'); } catch(err){}
