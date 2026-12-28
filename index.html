@@ -288,8 +288,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .cf.vs td.g1{min-width:118px;font-size:14px} #cashView .cf.vs tr:not(.sec) td:first-child{font-size:13.5px}
 #cashView .cf button.vsb{all:unset;box-sizing:border-box;display:block;width:100%;text-align:right;cursor:pointer;border-radius:5px}
 #cashView .cf button.vsb:hover{background:var(--hi)} #cashView .cf button.vsb:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-#cashView .chip{display:inline-block;font-size:11px;font-weight:600;padding:0 5px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
-#cashView .chip.pos{color:var(--good);border-color:currentColor} #cashView .chip.neg{color:var(--bad);border-color:currentColor}
+#cashView .vchip{display:inline-block;font-size:11px;font-weight:600;padding:0 5px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+#cashView .vchip.pos{color:var(--good);border-color:currentColor} #cashView .vchip.neg{color:var(--bad);border-color:currentColor}
 #cashView .cfnote{font-size:13px;color:var(--muted);margin:0 0 6px;max-width:none}
 @media (max-width:700px){#cashView .cf.vs td:first-child,#cashView .cf.vs th:first-child{max-width:132px;white-space:normal} #cashView .cf.vs td.g1{min-width:104px} #cashView .cf.vs td,#cashView .cf.vs th{padding:6px 8px}}
 #c_det h4{margin:14px 0 4px;font-size:13.5px}
@@ -310,9 +310,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .solver .res{flex-basis:100%;font-size:13.5px}
 #cashView svg text{fill:var(--muted);font-family:var(--f-body);font-size:11px}
 #cashView .gtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0 10px}
-#cashView .chips{display:flex;flex-wrap:wrap;gap:6px}
-#cashView .chips button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:3px 10px;border-radius:99px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
-#cashView .chips button[aria-pressed="false"]{opacity:.4}
+#cashView .vchips{display:flex;flex-wrap:wrap;gap:6px}
+#cashView .vchips button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:3px 10px;border-radius:99px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+#cashView .vchips button[aria-pressed="false"]{opacity:.4}
 #cashView .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
 #cashView .gantt{display:grid;min-width:1000px}
 #cashView .gantt .hd{font-family:var(--f-display);font-weight:600;font-size:13px;color:var(--navy);padding:4px 6px 6px;border-bottom:2px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;line-height:1.2}
@@ -337,7 +337,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .gantt .cells b.tk{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:4px;background:var(--navy);opacity:.85}
 #cashView .gantt .cells b.tk.done{opacity:.3}
 #cashView .gantt .addrow{grid-column:1/-1;padding:6px 8px 8px 28px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg)}
-#cashView .chip{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff;font-weight:600;white-space:nowrap}
+#cashView .vchip{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff;font-weight:600;white-space:nowrap}
 #cashView .editor{background:var(--panel);border:1px solid var(--sun);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}
 #cashView .editor label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 #cashView .editor .wide{grid-column:1/-1}
@@ -1612,10 +1612,10 @@ function setCf(o){ if (o.y && o.y!==CF.y) CF.rng = 'Y';   // a new year starts o
 let CFR = null;
 // The little up/down tag. Percent when it means something; dollars when the sign flips; "new" when there was nothing before.
 function cfChip(v, w, tone){
-  const d = num(v) - w; if (Math.abs(d)<0.5) return '<span class="chip">same</span>';
-  if (Math.abs(w)<0.5) return `<span class="chip ${tone(d)}">new</span>`;
+  const d = num(v) - w; if (Math.abs(d)<0.5) return '<span class="vchip">same</span>';
+  if (Math.abs(w)<0.5) return `<span class="vchip ${tone(d)}">new</span>`;
   const p = d/Math.abs(w)*100, flip = (num(v)<0) !== (w<0) && Math.abs(num(v))>=0.5, ar = d>0 ? '\u25B2' : '\u25BC';
-  return `<span class="chip ${Math.abs(p)<5 ? '' : tone(d)}">${ar} ${flip ? '$' + Math.abs(Math.round(d)).toLocaleString('en-US') : Math.abs(p)>999 ? '999%+' : Math.abs(p)<1 ? '<1%' : Math.round(Math.abs(p)) + '%'}</span>`;
+  return `<span class="vchip ${Math.abs(p)<5 ? '' : tone(d)}">${ar} ${flip ? '$' + Math.abs(Math.round(d)).toLocaleString('en-US') : Math.abs(p)>999 ? '999%+' : Math.abs(p)<1 ? '<1%' : Math.round(Math.abs(p)) + '%'}</span>`;
 }
 // Tap a compared number: both amounts, the change, and the charges on each side.
 function showVs(b){
@@ -1662,7 +1662,7 @@ function renderWeekly(){
         const a = R.pctCur(k, c), b = R.pctWas(k, c); let ch = '';
         if (!vs && !c.total){ if (a!=null && prev!=null){ const d = (a - prev)*100; if (Math.abs(d)>=0.05) ch = `<small class="${tone(d)==='pos' ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; } if (a!=null) prev = a; }
         const d = a==null || b==null ? null : (a-b)*100;
-        return `<td class="pi g1${o}">${B(pct(a))}${ch}${vs && c.cmp && (a!=null || b!=null) ? `<span class="vsl">${pct(b)}${d==null || Math.abs(d)<0.05 ? '' : ` <span class="chip ${Math.abs(d)<0.5 ? '' : tone(d)}">${d>0 ? '\u25B2' : '\u25BC'} ${Math.abs(d).toFixed(1)} pts</span>`}</span>` : ''}</td>`;
+        return `<td class="pi g1${o}">${B(pct(a))}${ch}${vs && c.cmp && (a!=null || b!=null) ? `<span class="vsl">${pct(b)}${d==null || Math.abs(d)<0.05 ? '' : ` <span class="vchip ${Math.abs(d)<0.5 ? '' : tone(d)}">${d>0 ? '\u25B2' : '\u25BC'} ${Math.abs(d).toFixed(1)} pts</span>`}</span>` : ''}</td>`;
       }
       const v = R.cur(k, c);
       if (edit && !c.total && !c.open){
@@ -1672,7 +1672,7 @@ function renderWeekly(){
       if (!vs) return `<td class="g1${v<-0.004?' neg':''}${o}">${B(!bal && hasDet(y, c.idx, k) ? detBtn(y, c.idx, k, show(v), lab) : show(v))}</td>`;
       const w = R.was(k, c), n0 = x => cnt ? String(Math.round(x)) : Math.abs(x)<0.5 ? '-' : Math.round(x).toLocaleString('en-US');
       if (Math.abs(num(v))<0.5 && Math.abs(num(w))<0.5) return `<td class="g1 mute">-</td>`;
-      return `<td class="g1${v<-0.004?' neg':''}${o}"><button type="button" class="vsb" data-vk="${esc(k)}" data-vc="${cols.indexOf(c)}">${v==null ? '-' : n0(v)}${c.cmp && w!=null ? `<span class="vsl">${n0(w)} ${cfChip(v, w, tone)}</span>` : ''}</button></td>`;
+      return `<td class="g1${v<-0.004?' neg':''}${o}"><button type="button" class="vsb" data-vk="${esc(k)}" data-vc="${cols.indexOf(c)}">${v==null ? '-' : n0(v)}${c.cmp && w!=null ? `<span class="vsl">${Math.abs(w)<0.5 ? '' : n0(w)} ${cfChip(v, w, tone)}</span>` : ''}</button></td>`;
     }).join('') + '</tr>';
   });
   const keep = document.activeElement && document.activeElement.id || '';
