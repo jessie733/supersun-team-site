@@ -1253,7 +1253,7 @@ function compute(over, act){
         // 'a month' pays once, in the week the month ends, unless that month's payment was moved (h.mv: {'2027-02': date})
         let due = 0;
         if (h.per==='mo') for (let m=0;m<12;m++){ const e = Date.UTC(2027, m+1, 0), mv = (h.mv||{})[ymd(e).slice(0,7)], d = mv ? D(mv) : e; if (e<=T && d>=w.ws && d<=w.we) due += (h.skip||[]).includes(ymd(e).slice(0,7)) ? 0 : num(h.min); }   // h.skip: months whose minimum another payment covers
-        if (!closed(j)) row(h.k)[j] = h.per==='mo' ? Math.min(owed + n, due) : Math.min(n, num(h.min));
+        if (!closed(j)) row(h.k)[j] = h.per==='mo' ? Math.min(owed + n, due) : (h.skip||[]).includes('2027-' + String(w.mo).padStart(2,'0')) ? 0 : Math.min(n, num(h.min));
         owed = Math.max(0, owed + n - row(h.k)[j]); } }); });
   // One-time scheduled payments: inputs.extras = [{k:line, d:'2027-01-06', a:amount, n:name}]. Once the week is closed, the actuals take over.
   (I.extras || []).forEach(x => { const t = D(x.d), j = W.findIndex(w => t>=w.ws && t<=w.we); if (j>=0 && R[x.k] && !closed(j)) R[x.k][j] += num(x.a); });
