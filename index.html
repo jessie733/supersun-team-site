@@ -1232,6 +1232,8 @@ function compute(over, act){
         if (h.per==='mo') for (let m=0;m<12;m++){ const e = Date.UTC(2027, m+1, 0), mv = (h.mv||{})[ymd(e).slice(0,7)], d = mv ? D(mv) : e; if (e<=T && d>=w.ws && d<=w.we) due += num(h.min); }
         if (!closed(j)) row(h.k)[j] = h.per==='mo' ? Math.min(owed + n, due) : Math.min(n, num(h.min));
         owed = Math.max(0, owed + n - row(h.k)[j]); } }); });
+  // One-time scheduled payments: inputs.extras = [{k:line, d:'2027-01-06', a:amount, n:name}]. Once the week is closed, the actuals take over.
+  (I.extras || []).forEach(x => { const t = D(x.d), j = W.findIndex(w => t>=w.ws && t<=w.we); if (j>=0 && R[x.k] && !closed(j)) R[x.k][j] += num(x.a); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
   // New Business Development Rep pay per result (estimate), paid weekly for jobs completed and collected the week before.
   // Weekly ladder: jobs 1-15 $100 each, 16-25 $250 each, 26+ $350 each. Months 1-3 shadowing: only self-generated jobs pay
@@ -1566,7 +1568,9 @@ function cfReport(){
 const cfLabel = (y, r) => { const s0 = y==='27' && {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[r[0]];
   return s0 ? `${r[1].replace(' - Bus Complete x7311 (end of week)', ' x7311')} - started at ${fmt$(num(S.inputs[s0]))}` : r[1]; };
 // Charges behind a number. 2026: weekly.d[week][line]; 2027: actuals doc .d[line]. Each charge = {t:date, n:name, b:bank text, a:amount, p:pending, q:note}.
-const detOf = (y, j, k) => { const w = y==='26' ? (Y26 && Y26.weekly && Y26.weekly.d || {})[j] : ACT[j] && ACT[j].d; return (w && w[k]) || []; };
+const detOf = (y, j, k) => { const w = y==='26' ? (Y26 && Y26.weekly && Y26.weekly.d || {})[j] : ACT[j] && ACT[j].d;
+  if (y==='27' && !isC27(j)) return (S.inputs.extras || []).filter(x => x.k===k && D(x.d)>=OUT.W[j].ws && D(x.d)<=OUT.W[j].we).map(x => ({t: md(D(x.d)), n: x.n, b: 'scheduled', a: x.a}));
+  return (w && w[k]) || []; };
 const hasDet = (y, idx, k) => idx.some(j => detOf(y, j, k).length);
 const detBtn = (y, idx, k, txt, lab) => `<button type="button" class="cd" data-y="${y}" data-i="${idx.join(',')}" data-dk="${esc(k)}" aria-label="${esc(lab)}, ${txt}, see charges">${txt}</button>`;
 function showDet(b){
