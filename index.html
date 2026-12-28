@@ -1642,7 +1642,7 @@ function renderWeekly(){
   if (y==='26' && !cfOk26()){ $('cf').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
   const R = cfReport(), {cols, cmp} = R, pc = CF.show==='I', wk = CF.per==='W', edit = y==='27' && wk && !pc && cmp==='N', vs = cmp!=='N';
   CFR = R; $('cf').classList.toggle('vs', vs); $('cmpNote').hidden = !vs;
-  if (vs) $('cmpNote').innerHTML = `Big number: this period. Small number under it: ${esc({P:'projected', L:$('cmp').selectedOptions[0].textContent.toLowerCase(), Y:'last year'}[cmp])}. <span class="chip pos">Green</span> is good for the business, <span class="chip neg">red</span> is not, <span class="chip">grey</span> is a change under 5%. Tap a number for the full math. Lines with nothing in them are left out.`;
+  if (vs) $('cmpNote').innerHTML = `Big number: this period. Small number under it: ${esc({P:'projected', L:$('cmp').selectedOptions[0].textContent.toLowerCase(), Y:'last year'}[cmp])}. <span class="vchip pos">Green</span> is good for the business, <span class="vchip neg">red</span> is not, <span class="vchip">grey</span> is a change under 5%. Tap a number for the full math. Lines with nothing in them are left out.`;
   const closedCols = cols.filter(c => !c.total && !c.open), now = closedCols[closedCols.length-1];
   let h = `<thead><tr><th>Category / ${{W:'Week', M:'Month', Q:'Quarter'}[CF.per]}</th>` + cols.map(c => {
     const box = y==='27' && wk && !c.total ? `<label><input type="checkbox" data-close="${c.j}" ${c.open?'':'checked'}> Actual</label>` : '';
