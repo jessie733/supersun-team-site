@@ -283,7 +283,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView .cf th.closed{background:var(--hi)}
 #cashView .cf th.wk label{display:flex;gap:4px;justify-content:center;align-items:center;font-size:11px;color:var(--navy);font-weight:600;margin-top:2px;cursor:pointer}
 #cashView .cf td.pos{color:var(--good)}
-#cashView .cf td.cmp{color:var(--muted)}
+#cashView .cf .vsl{display:block;font-size:11.5px;font-weight:400;font-style:normal;color:var(--muted);line-height:1.5;margin-top:1px}
+#cashView .cf.vs td,#cashView .cf.vs th{padding:6px 12px}
+#cashView .cf.vs td.g1{min-width:118px;font-size:14px} #cashView .cf.vs tr:not(.sec) td:first-child{font-size:13.5px}
+#cashView .cf button.vsb{all:unset;box-sizing:border-box;display:block;width:100%;text-align:right;cursor:pointer;border-radius:5px}
+#cashView .cf button.vsb:hover{background:var(--hi)} #cashView .cf button.vsb:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#cashView .chip{display:inline-block;font-size:11px;font-weight:600;padding:0 5px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+#cashView .chip.pos{color:var(--good);border-color:currentColor} #cashView .chip.neg{color:var(--bad);border-color:currentColor}
+#cashView .cfnote{font-size:13px;color:var(--muted);margin:0 0 6px;max-width:none}
+@media (max-width:700px){#cashView .cf.vs td:first-child,#cashView .cf.vs th:first-child{max-width:132px;white-space:normal} #cashView .cf.vs td.g1{min-width:104px} #cashView .cf.vs td,#cashView .cf.vs th{padding:6px 8px}}
+#c_det h4{margin:14px 0 4px;font-size:13.5px}
 #cashView .cf .g1{border-left:1px solid var(--line)}
 #cashView .legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12.5px;color:var(--muted);margin:8px 0}
 #cashView .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
@@ -460,6 +469,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <div class="seg" role="group" aria-label="Show"><button id="c_shD" type="button">Dollars</button><button id="c_shI" type="button">% of income</button></div>
       <button class="ghost" type="button" id="c_csvBtn">Download CSV</button>
       <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
+    <p class="cfnote" id="c_rngNote" hidden></p>
+    <p class="cfnote" id="c_cmpNote" hidden></p>
     <p class="status" id="c_aStatus"></p>
     <div class="scroll" style="max-height:75vh"><table class="cf" id="c_cf"></table></div>
     <dialog id="c_det" aria-labelledby="c_detT"></dialog>
@@ -1596,48 +1607,72 @@ function showDet(b){
     `<div class="dr"><b>Total</b><b>${f2(tot)}</b></div><p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>`;
   $('det').showModal();
 }
-function setCf(o){ Object.assign(CF, o); if (CF.y==='26' && CF.cmp==='Y') CF.cmp = 'N'; try { localStorage.setItem('ss_cf', JSON.stringify(CF)); } catch(e){} renderWeekly(); scrollCf(); }
+function setCf(o){ if (o.y && o.y!==CF.y) CF.rng = 'Y';   // a new year starts on the full year
+  Object.assign(CF, o); if (CF.y==='26' && CF.cmp==='Y') CF.cmp = 'N'; try { localStorage.setItem('ss_cf', JSON.stringify(CF)); } catch(e){} renderWeekly(); scrollCf(); }
+let CFR = null;
+// The little up/down tag. Percent when it means something; dollars when the sign flips; "new" when there was nothing before.
+function cfChip(v, w, tone){
+  const d = num(v) - w; if (Math.abs(d)<0.5) return '<span class="chip">same</span>';
+  if (Math.abs(w)<0.5) return `<span class="chip ${tone(d)}">new</span>`;
+  const p = d/Math.abs(w)*100, flip = (num(v)<0) !== (w<0) && Math.abs(num(v))>=0.5, ar = d>0 ? '\u25B2' : '\u25BC';
+  return `<span class="chip ${Math.abs(p)<5 ? '' : tone(d)}">${ar} ${flip ? '$' + Math.abs(Math.round(d)).toLocaleString('en-US') : Math.abs(p)>999 ? '999%+' : Math.abs(p)<1 ? '<1%' : Math.round(Math.abs(p)) + '%'}</span>`;
+}
+// Tap a compared number: both amounts, the change, and the charges on each side.
+function showVs(b){
+  const R = CFR, k = b.dataset.vk, c = R.cols[+b.dataset.vc], rw = R.rows.find(r => r[0]===k), v = num(R.cur(k, c)), w = R.was(k, c), k0 = k.replace(/^o:/, ''), d = w==null ? null : v - w;
+  const line = (l, x, sm) => `<div class="dr"><span>${esc(l)}${sm ? `<small>${esc(sm)}</small>` : ''}</span><b>${x}</b></div>`;
+  const list = (y, idx, key, t) => { const D = cfBal(key) || !idx ? [] : idx.flatMap(j => detOf(y, j, key)); return D.length ? `<h4>${esc(t)}: charges</h4>` + D.map(x => line(x.n, f2(num(x.a)), [x.t, x.p ? 'pending' : '', x.b].filter(Boolean).join(' \u00b7 '))).join('') : ''; };
+  const wl = c.cmp ? (c.cmp.proj ? 'Projected' : c.cmp.lab) : '', cl = c.lab + (c.total ? '' : c.open ? ' (projected)' : ' (actual)');
+  let h = `<h3 id="c_detT">${esc(cfLabel(R.y, rw))}</h3><p class="dn">${esc(c.total ? c.lab : c.lab + ', 20' + R.y)}</p>` + line(cl, f2(v));
+  if (d!=null) h += line(wl, f2(w)) + line('Change', `${d>0 ? '+' : ''}${f2(d)}${Math.abs(w)>=0.5 && Math.abs(d)>=0.005 ? ` (${d>0 ? '+' : ''}${(d/Math.abs(w)*100).toFixed(1)}%)` : ''}`);
+  if (!k.startsWith('o:')) h += list(R.y, c.idx, k, c.lab);
+  if (c.cmp && !c.cmp.proj){ const ks = c.cmp.y===R.y ? [k0] : k.startsWith('o:') ? [k0] : cfKeys26(k) || []; ks.forEach(x => { h += list(c.cmp.y, c.cmp.idx, x, wl); }); }
+  $('det').innerHTML = h + '<p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>'; $('det').showModal();
+}
 // Start at the newest reconciled period.
 function scrollCf(){ const w = $('cf').parentElement, t = $('cf').querySelector('th[data-now]'), a = $('cf').querySelector('th'); w.scrollLeft = t && a ? Math.max(0, t.offsetLeft - a.offsetWidth) : 0; }
 function renderWeekly(){
   const y = CF.y; ['26','27'].forEach(v => $('yr'+v).setAttribute('aria-pressed', y===v)); ['W','M','Q'].forEach(v => $('per'+v).setAttribute('aria-pressed', CF.per===v)); ['D','I'].forEach(v => $('sh'+v).setAttribute('aria-pressed', CF.show===v));
   if (!$('rng').options.length) $('rng').innerHTML = '<option value="Y">Full year</option>' + [1,2,3,4].map(q => `<option value="Q${q}">Quarter ${q}</option>`).join('') + MON.map((l,m) => `<option value="M${m+1}">${l}</option>`).join('');
-  $('rng').value = CF.rng; $('cmp').value = CF.cmp; const ly = $('cmp').querySelector('[value=Y]'); ly.disabled = y==='26'; ly.textContent = y==='26' ? 'Last year (2025 not loaded)' : 'Last year (2026)';
+  $('rng').value = CF.rng; $('rngNote').hidden = CF.rng==='Y';
+  if (CF.rng!=='Y') $('rngNote').innerHTML = `<b>Showing ${esc($('rng').selectedOptions[0].textContent)} only.</b> <button type="button" class="link" id="c_rngAll">Show the full year</button>`;
+  $('cmp').value = CF.cmp; const ly = $('cmp').querySelector('[value=Y]'); ly.disabled = y==='26'; ly.textContent = y==='26' ? 'Last year (2025 not loaded)' : 'Last year (2026)';
   $('cmp').querySelector('[value=L]').textContent = {W:'Previous week', M:'Previous month', Q:'Previous quarter'}[CF.per];
   $('cfTitle').textContent = `${{W:'Weekly', M:'Monthly', Q:'Quarterly'}[CF.per]} cash flow 20${y}`;
   if (y==='26' && !cfOk26()){ $('cf').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
-  const R = cfReport(), {cols, cmp} = R, pc = CF.show==='I', wk = CF.per==='W', edit = y==='27' && wk && !pc && cmp==='N', nSub = cmp==='N' ? 1 : pc ? 3 : 4;
+  const R = cfReport(), {cols, cmp} = R, pc = CF.show==='I', wk = CF.per==='W', edit = y==='27' && wk && !pc && cmp==='N', vs = cmp!=='N';
+  CFR = R; $('cf').classList.toggle('vs', vs); $('cmpNote').hidden = !vs;
+  if (vs) $('cmpNote').innerHTML = `Big number: this period. Small number under it: ${esc({P:'projected', L:$('cmp').selectedOptions[0].textContent.toLowerCase(), Y:'last year'}[cmp])}. <span class="chip pos">Green</span> is good for the business, <span class="chip neg">red</span> is not, <span class="chip">grey</span> is a change under 5%. Tap a number for the full math. Lines with nothing in them are left out.`;
   const closedCols = cols.filter(c => !c.total && !c.open), now = closedCols[closedCols.length-1];
   let h = `<thead><tr><th>Category / ${{W:'Week', M:'Month', Q:'Quarter'}[CF.per]}</th>` + cols.map(c => {
     const box = y==='27' && wk && !c.total ? `<label><input type="checkbox" data-close="${c.j}" ${c.open?'':'checked'}> Actual</label>` : '';
-    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${box}</th>` +
-      (nSub>1 ? `<th class="wk"><b>${c.cmp ? esc(c.cmp.lab) : '-'}</b>${c.cmp && c.cmp.proj ? esc(c.total ? 'total' : c.lab) : ''}</th><th class="wk"><b>${pc ? 'Change' : '$ change'}</b>${pc ? 'points' : ''}</th>${pc ? '' : '<th class="wk"><b>% change</b></th>'}` : ''); }).join('') + '</tr></thead><tbody>';
+    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${vs ? `<span class="vsl">${c.cmp ? 'vs ' + esc(c.cmp.proj ? 'projected' : c.cmp.lab) : ''}</span>` : box}</th>`; }).join('') + '</tr></thead><tbody>';
   let sec = null;
   R.rows.forEach(r => {
-    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td><td colspan="${cols.length*nSub}"></td></tr>`; return; }
+    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td><td colspan="${cols.length}"></td></tr>`; return; }
     if (folded[sec] && !['tot','key'].includes(r[2])) return;
     const [k,, cls] = r, lab = cfLabel(y, r), cnt = k==='hc', bal = cfBal(k), good = cls==='O' ? 0 : (sec==='INCOME' || bal || ['gp','np','k_net'].includes(k)) ? 1 : -1;
     const trc = cls==='bal' ? (k==='b_chk' ? 'tot' : 'R') : cls==='cnt' ? '' : (cls || ''), show = v => v==null ? '<span class="mute">-</span>' : cnt ? String(Math.round(v)) : f2(v), pct = p => p==null ? '<span class="mute">-</span>' : Math.abs(p)<0.0005 ? '-' : (p*100).toFixed(1) + '%';
+    if (vs && !['tot','key','bal'].includes(cls) && !cols.some(c => Math.abs(num(R.cur(k, c)))>0.004 || Math.abs(num(R.was(k, c)))>0.004)) return;
     const tone = d => !good ? '' : (d>0)===(good>0) ? 'pos' : 'neg';
     let prev = null;
     h += `<tr class="${trc}"><td title="${esc(lab)}">${esc(lab)}</td>` + cols.map(c => {
       const o = c.open && !c.total ? ' proj' : '', B = c.total ? s => `<b>${s}</b>` : s => s;
       if (pc){
         const a = R.pctCur(k, c), b = R.pctWas(k, c); let ch = '';
-        if (nSub===1 && !c.total){ if (a!=null && prev!=null){ const d = (a - prev)*100; if (Math.abs(d)>=0.05) ch = `<small class="${tone(d)==='pos' ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; } if (a!=null) prev = a; }
+        if (!vs && !c.total){ if (a!=null && prev!=null){ const d = (a - prev)*100; if (Math.abs(d)>=0.05) ch = `<small class="${tone(d)==='pos' ? 'up' : 'dn'}">${d>0 ? '\u25B2' : '\u25BC'}${Math.abs(d).toFixed(1)}</small>`; } if (a!=null) prev = a; }
         const d = a==null || b==null ? null : (a-b)*100;
-        return `<td class="pi g1${o}">${B(pct(a))}${ch}</td>` + (nSub>1 ? `<td class="cmp">${pct(b)}</td><td class="${d==null || Math.abs(d)<0.05 ? 'mute' : tone(d)}">${d==null || Math.abs(d)<0.05 ? '-' : (d>0?'+':'') + d.toFixed(1)}</td>` : '');
+        return `<td class="pi g1${o}">${B(pct(a))}${ch}${vs && c.cmp && (a!=null || b!=null) ? `<span class="vsl">${pct(b)}${d==null || Math.abs(d)<0.05 ? '' : ` <span class="chip ${Math.abs(d)<0.5 ? '' : tone(d)}">${d>0 ? '\u25B2' : '\u25BC'} ${Math.abs(d).toFixed(1)} pts</span>`}</span>` : ''}</td>`;
       }
       const v = R.cur(k, c);
       if (edit && !c.total && !c.open){
         if (isEdit(cls)){ const sv = ACT[c.j].v && ACT[c.j].v[k]; return `<td class="g1"><input class="av" id="c_a_${c.j}_${k}" data-j="${c.j}" data-k="${k}" value="${sv==null?'':sv}" inputmode="decimal" aria-label="${esc(lab)} actual">${hasDet('27', c.idx, k) ? detBtn('27', c.idx, k, 'charges', lab) : ''}</td>`; }
         if (cls==='bal'){ const bv = ACT[c.j].bal && ACT[c.j].bal[k]; return `<td class="g1"><input class="av" id="c_b_${c.j}_${k}" data-j="${c.j}" data-b="${k}" value="${bv==null?'':bv}" placeholder="${f2(v)}" inputmode="decimal" aria-label="${esc(lab)} bank balance"></td>`; }
       }
-      const cell = `<td class="g1${v<-0.004?' neg':''}${o}">${B(!bal && hasDet(y, c.idx, k) ? detBtn(y, c.idx, k, show(v), lab) : show(v))}</td>`;
-      if (nSub===1) return cell;
-      const w = R.was(k, c), d = v==null || w==null ? null : v-w, k6 = c.cmp && !c.cmp.proj ? (c.cmp.y===y ? k : k.startsWith('o:') ? k.slice(2) : (cfKeys26(k) || []).length===1 ? cfKeys26(k)[0] : null) : null;
-      const ws = k6 && !bal && hasDet(c.cmp.y, c.cmp.idx, k6) ? detBtn(c.cmp.y, c.cmp.idx, k6, show(w), lab) : show(w), z = d==null || Math.abs(d)<0.005;
-      return cell + `<td class="cmp">${ws}</td><td class="${z ? 'mute' : tone(d)}">${z ? '-' : show(d)}</td><td class="${z ? 'mute' : tone(d)}">${z || Math.abs(w)<0.005 ? '-' : (d>0?'+':'') + (d/Math.abs(w)*100).toFixed(1) + '%'}</td>`;
+      if (!vs) return `<td class="g1${v<-0.004?' neg':''}${o}">${B(!bal && hasDet(y, c.idx, k) ? detBtn(y, c.idx, k, show(v), lab) : show(v))}</td>`;
+      const w = R.was(k, c), n0 = x => cnt ? String(Math.round(x)) : Math.abs(x)<0.5 ? '-' : Math.round(x).toLocaleString('en-US');
+      if (Math.abs(num(v))<0.5 && Math.abs(num(w))<0.5) return `<td class="g1 mute">-</td>`;
+      return `<td class="g1${v<-0.004?' neg':''}${o}"><button type="button" class="vsb" data-vk="${esc(k)}" data-vc="${cols.indexOf(c)}">${v==null ? '-' : n0(v)}${c.cmp && w!=null ? `<span class="vsl">${n0(w)} ${cfChip(v, w, tone)}</span>` : ''}</button></td>`;
     }).join('') + '</tr>';
   });
   const keep = document.activeElement && document.activeElement.id || '';
@@ -1890,7 +1925,7 @@ $('yr26').onclick = () => setCf({y:'26'}); $('yr27').onclick = () => setCf({y:'2
 $('perW').onclick = () => setCf({per:'W'});
 $('perM').onclick = () => setCf({per:'M'});
 const toggleSec = tr => { folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
-$('cf').addEventListener('click', e => { const b = e.target.closest('button.cd'); if (b) return showDet(b); const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
+$('cf').addEventListener('click', e => { const vb = e.target.closest('button.vsb'); if (vb) return showVs(vb); const b = e.target.closest('button.cd'); if (b) return showDet(b); const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
 $('det').addEventListener('click', e => { if (e.target===$('det') || e.target.closest('[data-x]')) $('det').close(); });
 $('cf').addEventListener('keydown', e => { const tr = e.target.closest('tr.sec'); if (tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggleSec(tr); } });
 $('teamT').addEventListener('change', e => {
@@ -1990,7 +2025,7 @@ PROJECTS = planProjects(); projMode = 'loading';
 // weekly actuals
 $('perQ').onclick = () => setCf({per:'Q'});
 $('shD').onclick = () => setCf({show:'D'}); $('shI').onclick = () => setCf({show:'I'});
-$('cmp').onchange = e => setCf({cmp: e.target.value}); $('rng').onchange = e => setCf({rng: e.target.value});
+$('cmp').onchange = e => setCf({cmp: e.target.value}); $('rng').onchange = e => setCf({rng: e.target.value}); $('rngNote').onclick = e => { if (e.target.id==='c_rngAll') setCf({rng:'Y'}); };
 $('cf').addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.close!=null){ const j = +t.dataset.close;
