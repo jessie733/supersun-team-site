@@ -407,7 +407,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <label class="tog"><input type="checkbox" id="c_projOn"> <span id="c_projLab">Big GC project</span></label>
       <button class="ghost" id="c_reset" type="button">Reset to plan</button>
     </div>
-  <nav class="tabs" aria-label="Cash plan views"><button type="button" data-cv="overview">Overview</button><button type="button" data-cv="weekly">Weekly cash flow</button><button type="button" data-cv="team">Team &amp; hiring</button><button type="button" data-cv="projects">Big projects</button><button type="button" data-cv="whatif">What-ifs &amp; pricing</button></nav>
+  <nav class="tabs" aria-label="Cash plan views"><button type="button" data-cv="overview">Overview</button><button type="button" data-cv="weekly">Cash flow (2026 + 2027)</button><button type="button" data-cv="team">Team &amp; hiring</button><button type="button" data-cv="projects">Big projects</button><button type="button" data-cv="whatif">What-ifs &amp; pricing</button></nav>
   <p class="status" id="c_loadNote"></p>
   
   <section id="c_v-overview">
@@ -437,10 +437,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   </section>
 
   <section id="c_v-weekly" hidden>
-    <h2>Weekly cash flow 2027</h2>
-    <p class="lede">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast. <b>% of income</b> shows each line as a share of that week's or month's income; the small &#9650;/&#9660; is the change in percentage points from the period before (red = cost share rising). Grey italic = not closed yet, so it's the projection.</p>
+    <h2 id="c_cfTitle">Weekly cash flow 2027</h2>
+    <p class="lede" id="c_cfLede26" hidden>Your 2026 cash flow, line by line. Switch between <b>Weeks</b> and <b>Months</b> above the table. <b>(A)</b> is reconciled to the bank, <b>(P)</b> and grey italics are still a forecast. A week counts in the month it starts. The last days of December stop at Dec 31; bills that pull Jan 1 to 3 are in the 2027 plan.</p>
+    <p class="lede" id="c_cfLede27">Same lines and colors as your 2026 sheet. <b>Actual</b> is where you work each week: tick <b>Actual</b> on a week to close it (it fills in with the projection), then type the real numbers over it. Closed weeks drive the balances and every forecast after them. Bank balance rows are optional; type a real ending balance to re-anchor the forecast. <b>% of income</b> shows each line as a share of that week's or month's income; the small &#9650;/&#9660; is the change in percentage points from the period before (red = cost share rising). Grey italic = not closed yet, so it's the projection.</p>
     <div class="gtools">
-      <div class="seg" role="group" aria-label="View"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button><button id="c_vmI" type="button">% of income</button></div>
+      <div class="seg" role="group" aria-label="Year"><button id="c_yr26" type="button">2026</button><button id="c_yr27" type="button">2027</button></div>
+      <div class="seg" role="group" aria-label="View" id="c_vmSeg"><button id="c_vmA" type="button">Actual</button><button id="c_vmP" type="button">Projected</button><button id="c_vmV" type="button">Actual vs projected</button><button id="c_vmI" type="button">% of income</button></div>
       <div class="seg" role="group" aria-label="Period"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button></div>
       <button class="ghost" type="button" id="c_csvBtn">Download CSV</button>
       <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
@@ -1434,7 +1436,7 @@ const YL = [
    ['Reimbursements',['6675'],['e6675']], ['Small tools',['6680'],['e6680']], ['Uniforms',['6685'],['e6685','e6685n']], ['New-hire one-time costs',[],['e6690']], ['Bank fees',['6830'],['e6830']], ['Business licenses',['6835'],['e6835']], ['Business insurance',['6840','6840a'],['e6840','e6840a']],
  ['sec','PROFESSIONAL FEES'], ['Business coaching',['6655'],['e6655']], ['Marketing advisor',['6665'],['e6665']], ['Bookkeeping',['6846'],['e6846']], ['CFO services',['6847'],['e6847']], ['CPA services',['6848'],['e6848']], ['Data consulting',['6849'],['e6849']], ['Legal fees',['6850'],['e6850']], ['Other professional fees',['6845'],['e6845']],
  ['sec','UTILITIES'], ['Disposal & waste',['6905'],['e6905']], ['Phone service',['6920'],['e6920']],
- ['sec','CASH ONLY, NOT ON P&L'], ['Owner draws + personal transfers',['3125'],['e3125','x3126']], ['Credit card payments',['2100'],['e2100','e2101']], ['Estimated tax payments',[],['x2200']], ['Rent paid to Jessie & Gabe',['RENT'],['eRENT']],
+ ['sec','CASH ONLY, NOT ON P&L'], ['Owner draws + personal transfers',['3125'],['e3125','x3126']], ['Credit card payments',['2100','2101'],['e2100','e2101']], ['Estimated tax payments',[],['x2200']], ['Rent paid to Jessie & Gabe',['RENT'],['eRENT']],
 ];
 let ylM = 'Y', ylOpen = -1;
 function renderYL(){
@@ -1485,7 +1487,37 @@ let folded = {};
 function weekLab(w, j, closedW){ const a = new Date(w.ws), b = new Date(w.we), mo = d => d.toLocaleString('en-US',{month:'short',timeZone:'UTC'});
   return `<b>${mo(a)} ${a.getUTCDate()}-${a.getUTCMonth()===b.getUTCMonth()?'':mo(b)+' '}${b.getUTCDate()}</b>${closedW?'(A)':'(P)'}`; }
 const isEdit = cls => !['tot','key','bal','cnt'].includes(cls);
+let cfYr = '27'; try { if (localStorage.getItem('ss_cfyr')==='26') cfYr = '26'; } catch(e){}
+// 2026: same table, view only. Data is exec/actuals2026.weekly = {cols:[[label, month, closed]], rows:[[key,label,class]], v:{key:[53 weeks]}}.
+const isBal26 = r => r[2]==='bal' || r[0]==='k_bal';
+const cols26 = byM => { const C = Y26.weekly.cols;
+  return byM ? MON.map((l,m) => { const idx = C.map((c,j) => c[1]===m+1 ? j : -1).filter(j => j>=0); return {lab: l, idx, open: idx.some(j => !C[j][2])}; })
+             : C.map((c,j) => ({lab: c[0], idx: [j], open: !c[2]})); };
+const agg26 = (r, c) => { const a = Y26.weekly.v[r[0]]; return isBal26(r) ? a[c.idx[c.idx.length-1]] : c.idx.reduce((s,j) => s + a[j], 0); };
+function render26(){
+  const byM = S.period==='M', D26 = Y26 && Y26.weekly;
+  $('perW').setAttribute('aria-pressed', !byM); $('perM').setAttribute('aria-pressed', byM);
+  if (!D26){ $('cf').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
+  const cols = cols26(byM), f2 = v => Math.abs(v)<0.005 ? '-' : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  let sec = null, h = `<thead><tr><th>Category / ${byM ? 'Month' : 'Week'}</th>` + cols.map(c => `<th class="wk"><b>${esc(c.lab)}</b>${c.open ? '(P)' : '(A)'}</th>`).join('') + '<th>TOTAL 2026</th></tr></thead><tbody>';
+  D26.rows.forEach(r => {
+    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td>` + cols.map(()=>'<td></td>').join('') + '<td></td></tr>'; return; }
+    if (folded[sec] && !['tot','key'].includes(r[2])) return;
+    const bal = isBal26(r), a = D26.v[r[0]], tot = bal ? a[a.length-1] : a.reduce((x,y) => x+y, 0);
+    const trc = r[2]==='bal' ? (r[0]==='b_chk' ? 'tot' : 'R') : (r[2] || '');
+    h += `<tr class="${trc}"><td title="${esc(r[1])}">${esc(r[1])}</td>` + cols.map(c => { const v = agg26(r, c); return `<td class="${v<-0.004?'neg':''}${c.open?' proj':''}">${f2(v)}</td>`; }).join('') + `<td class="${tot<-0.004?'neg':''}"><b>${f2(tot)}</b></td></tr>`;
+  });
+  $('cf').innerHTML = h + '</tbody>';
+  const last = D26.cols.filter(c => c[2]).pop();
+  $('aStatus').textContent = `Reconciled through ${last ? last[0] : '-'}.` + (D26.note ? ' ' + D26.note : '');
+}
+function setCfYr(y){ cfYr = y; try { localStorage.setItem('ss_cfyr', y); } catch(e){} renderWeekly();
+  const w = $('cf').parentElement; w.scrollLeft = y==='26' ? w.scrollWidth : 0; }
 function renderWeekly(){
+  const y26 = cfYr==='26';
+  $('yr26').setAttribute('aria-pressed', y26); $('yr27').setAttribute('aria-pressed', !y26);
+  $('cfTitle').textContent = `${S.period==='M' ? 'Monthly' : 'Weekly'} cash flow 20${cfYr}`; $('cfLede26').hidden = !y26; $('cfLede27').hidden = y26; $('vmSeg').hidden = y26;
+  if (y26) return render26();
   const byM = S.period==='M', vm = S.vmode || 'A';
   const P0 = (vm!=='A') ? PROJ : null;
   const src = vm==='P' ? PROJ : OUT;
@@ -1610,7 +1642,7 @@ async function initDb(){
         const ae = document.activeElement; const typing = ae && ae.classList && ae.classList.contains('av');
         ACT = n; if (!typing) renderAll(); },
       () => { clearTimeout(t); actMode = 'local'; renderAll(); });
-    DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT) renderYoY(); }, () => {});
+    DB.doc('exec/actuals2026').onSnapshot(s => { Y26 = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; if (OUT){ renderYoY(); if (cfYr==='26') renderWeekly(); } }, () => {});
     // Everyone works from the latest shared plan (Jessie's and Gabe's changes, on any device). A leader shares changes only after loading it.
     DB.doc('exec/plan').get().then(s => { if (!s.exists){ planSynced = true; return; }
       try { const st = JSON.parse(s.data().json); shared = s.data().json; S = Object.assign(fitBills(st), {cv: S.cv, period: S.period, zoom: S.zoom, areas: S.areas, ownerF: S.ownerF});
@@ -1788,6 +1820,7 @@ document.querySelector('#cashView nav.tabs').addEventListener('click', e => { co
 window.addEventListener('resize', () => { if (!document.getElementById('cashView').hidden && !$('v-overview').hidden) drawChart(); });
 $('projOn').onchange = e => writeProject('gc250', {include: e.target.checked ? 1 : 0});
 $('reset').onclick = () => { const keep = {zoom:S.zoom, areas:S.areas, ownerF:S.ownerF}; S = Object.assign(freshState(), keep); renderWhatIf(); renderAll(); };
+$('yr26').onclick = () => setCfYr('26'); $('yr27').onclick = () => setCfYr('27');
 $('perW').onclick = () => { S.period = 'W'; renderWeekly(); save(); };
 $('perM').onclick = () => { S.period = 'M'; renderWeekly(); save(); };
 const toggleSec = tr => { folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
@@ -1909,15 +1942,16 @@ $('cf').addEventListener('change', async e => {
 $('cf').addEventListener('keydown', e => { if (e.target.classList.contains('av') && e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
 // CSV export of the weekly cash flow (actuals where closed, forecast elsewhere)
 $('csvBtn').onclick = async () => {
-  const W = OUT.W, isC = j => ACT[j] && ACT[j].closed;
-  const lines = [['Category / Week'].concat(W.map((w,j) => `${ymd(w.ws)} ${isC(j)?'(A)':'(P)'}`), ['TOTAL 2027'])];
-  LAYOUT.forEach(r => { if (r[0]==='sec'){ lines.push([r[1]]); return; } const arr = OUT.R[r[0]]; if (!arr) return;
+  const W = OUT.W, isC = j => ACT[j] && ACT[j].closed, y26 = cfYr==='26' && Y26 && Y26.weekly;
+  const lines = y26 ? (cs => [['Category'].concat(cs.map(c => `${c.lab} ${c.open?'(P)':'(A)'}`), ['TOTAL 2026'])].concat(Y26.weekly.rows.map(r => { if (r[0]==='sec') return [r[1]];
+      const a = Y26.weekly.v[r[0]]; return [r[1]].concat(cs.map(c => agg26(r,c).toFixed(2)), [(isBal26(r) ? a[a.length-1] : a.reduce((x,y)=>x+y,0)).toFixed(2)]); })))(cols26(S.period==='M')) : [['Category / Week'].concat(W.map((w,j) => `${ymd(w.ws)} ${isC(j)?'(A)':'(P)'}`), ['TOTAL 2027'])];
+  if (!y26) LAYOUT.forEach(r => { if (r[0]==='sec'){ lines.push([r[1]]); return; } const arr = OUT.R[r[0]]; if (!arr) return;
     const bal = r[2]==='bal' || r[0]==='k_bal' || r[2]==='cnt';
     lines.push([r[1]].concat(arr.map(v => (Math.round(v*100)/100).toFixed(2)), [(bal ? arr[arr.length-1] : arr.reduce((a,b)=>a+b,0)).toFixed(2)])); });
   const csv = lines.map(l => l.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g,'""') + '"' : x).join(',')).join('\n');
   let dl = null; try { dl = await claude.use('downloads'); } catch(err){}
   if (!dl){ $('aStatus').textContent = 'Downloads are not available in this view.'; return; }
-  try { await dl.save({filename: 'Supersun 2027 weekly cash flow.csv', data: csv}); } catch(err){ if (err && err.code!=='declined') $('aStatus').textContent = 'The download did not go through (' + (err.code||'error') + ').'; }
+  try { await dl.save({filename: `Supersun 20${y26 ? '26' : '27'} ${y26 && S.period==='M' ? 'monthly' : 'weekly'} cash flow.csv`, data: csv}); } catch(err){ if (err && err.code!=='declined') $('aStatus').textContent = 'The download did not go through (' + (err.code||'error') + ').'; }
 };
 
 renderWhatIf(); renderAll(); show(); initDb();
