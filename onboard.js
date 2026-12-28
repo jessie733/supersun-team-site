@@ -106,16 +106,16 @@
     ['rep', [5,4], 'rep', 'Sync with Jaydah (15 min): referral handoffs, GoHighLevel questions, upcoming bookings', {every: 'weekly', until: [13,5]}],
 
     // ---------------- Jessie: setup and support (My Plan)
-    ['Jessie', [-2,5], 'plan', 'Position Agreement filled in (start date) and signed'],
+    ['Jessie', [-1,5], 'plan', 'Position Agreement filled in (start date) and signed'],
     ['Jessie', [-1,5], 'plan', 'Supersun background playbook ready for the rep: who we are, what we do, how we do it and why'],
     ['Jessie', [13,5], 'plan', 'Day 90: commission on maintained relationships starts. From here the role must cover its own cost (check monthly)'],
     ['Jessie', [17,5], 'plan', 'Day 120 check: is the rep bringing in more than the role costs? If not, decide now'],
-    ['Jessie', [-2,5], 'plan', 'Buy the rep’s phone and laptop'],
-    ['Jessie', [-2,5], 'plan', 'Collect the rep’s driving record and proof of auto insurance'],
-    ['Jessie', [-2,5], 'plan', 'Call the insurance agent: workers’ comp (outside-sales class code) and non-owned auto'],
-    ['Jessie', [-2,5], 'plan', 'QuickBooks Payroll: add the rep, send the self-setup invite, add a commission pay type'],
-    ['Jessie', [-2,5], 'plan', 'Send the rep the list of I-9 documents to bring on Day 1'],
-    ['Jessie', [-2,5], 'plan', 'Ask Femke for the partner list for the walk-throughs'],
+    ['Jessie', [-1,5], 'plan', 'Buy the rep’s phone and laptop'],
+    ['Jessie', [-1,5], 'plan', 'Collect the rep’s driving record and proof of auto insurance'],
+    ['Jessie', [-1,5], 'plan', 'Call the insurance agent: workers’ comp (outside-sales class code) and non-owned auto'],
+    ['Jessie', [-1,5], 'plan', 'QuickBooks Payroll: add the rep, send the self-setup invite, add a commission pay type'],
+    ['Jessie', [-1,5], 'plan', 'Send the rep the list of I-9 documents to bring on Day 1'],
+    ['Jessie', [-1,5], 'plan', 'Ask Femke for the partner list for the walk-throughs'],
     ['Jessie', [-1,5], 'plan', 'Fleet card and company card issued, limits set'],
     ['Jessie', [-1,5], 'plan', 'Ask Bobbi Jo whether commute gas on the fleet card counts as taxable pay'],
     ['Jessie', [-1,5], 'plan', 'Order business cards, name badge and Supersun shirts'],
@@ -137,7 +137,7 @@
     ['Jessie', [10,5], 'plan', 'First commission run (by the 15th of the month after the first paid partner job)'],
     ['Jessie', [13,5], 'plan', 'Day 90 review: performance and pay; confirm benefits'],
     ['Jessie', [1,1], 'day', 'Rep’s Day 1: I-9 Section 1 done, W-4 and direct deposit in QuickBooks'],
-    ['Jessie', [1,2], 'day', 'Walk the rep through the handbook and How We Work Together; collect the sign-offs'],
+    ['Jessie', [1,4], 'day', 'Walk the rep through the handbook and How We Work Together; collect the sign-offs'],
     ['Jessie', [1,1], 'day', 'Hand over the phone, laptop, fleet card and company card; emergency contact on file'],
     ['Jessie', [1,1], 'day', 'Send the partner intro email'],
     ['Jessie', [1,3], 'day', 'I-9 Section 2: check the rep’s original documents in person and file it'],
@@ -187,7 +187,7 @@
         const gid = `onb-${KEY}-${who.toLowerCase()}`;
         if (!s0){ jobs.push(() => DB.collection('goals').doc(gid).delete().catch(() => {})); return; }
         jobs.push(() => DB.collection('goals').doc(gid).set({text: who === 'rep' ? 'Your first 90 days as New Business Development Representative' : 'Onboard the New Business Development Representative',
-          owner: ownerOf(who), area: 'Team', start: ymd(s0 + off(who === 'rep' ? [1,1] : [-2,1]) * DAY), end: ymd(s0 + off([13,5]) * DAY), status: 'Not started', progress: 0, onb: {key: KEY}}));
+          owner: ownerOf(who), area: 'Team', start: ymd(s0 + off(who === 'rep' ? [1,1] : [-1,1]) * DAY), end: ymd(s0 + off([13,5]) * DAY), status: 'Not started', progress: 0, onb: {key: KEY}}));
       });
       T.forEach(([who, when, kind, text, x], i) => {
         const id = `onb-${KEY}-${ids[i]}`, ex = have[id]; delete have[id];
