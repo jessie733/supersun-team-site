@@ -46,10 +46,10 @@
     // ---------------- the rep: day by day, Weeks 1-2
     ['rep', [1,1], 'day', 'Paperwork and I-9', {links: [['Set up your payroll account', 'https://workforce.intuit.com'], ['Which I-9 documents to bring', 'https://www.uscis.gov/i-9-central/form-i-9-acceptable-documents']]}],
     ['rep', [1,1], 'day', 'Watch the Supersun Team app walkthrough video', {links: [['Watch the video', APP_VIDEO]]}],
-    ['rep', [1,1], 'day', 'Log in to Google, GoHighLevel and the phone; turn on 2-step verification', {links: [['Gmail', 'https://mail.google.com'], GHL, ['Turn on 2-step verification', 'https://myaccount.google.com/signinoptions/twosv']]}],
+    ['rep', [1,1], 'day', 'Log in to Google and GoHighLevel; turn on 2-step verification', {links: [['Gmail', 'https://mail.google.com'], GHL, ['Turn on 2-step verification', 'https://myaccount.google.com/signinoptions/twosv']]}],
     ['rep', [1,1], 'day', 'Read and sign the Employee Handbook', {links: [['Read and sign', 'pol:handbook']]}],
     ['rep', [1,1], 'day', 'Read and sign How We Work Together', {links: [['Read and sign', 'pol:howwework']]}],
-    ['rep', [1,1], 'day', 'Pick up the phone, laptop, fleet card and company card'],
+    ['rep', [1,1], 'day', 'Pick up the laptop, fleet card and company card'],
 
     page([1,2], 'About Us', 'about/'),
     page([1,2], 'Our services', 'services/'),
@@ -103,14 +103,15 @@
     ['rep', [3,1], 'rep', `Nothing on the calendar? 1) Go to a community event (${EVENTS}, Chamber of Commerce). 2) Reach out to an existing partner: coffee, presentation or a check-in`, {links: [...EVLINKS, CHAMBER, GHL], every: 'weekdays', until: [8,5]}],
     ['rep', [9,1], 'rep', `Nothing on the calendar? 1) Community event (${EVENTS}, Chamber). 2) Reach out to an existing partner. 3) Find new partner fits and where to find them`, {links: [...EVLINKS, CHAMBER, GHL], every: 'weekdays', until: [13,5]}],
     ['rep', [3,5], 'rep', 'Plan next week: coffees, events and outreach', {links: [CAL], every: 'weekly', until: [13,5]}],
-    ['rep', [5,4], 'rep', 'Sync with Jaydah (15 min): referral handoffs, GoHighLevel questions, upcoming bookings', {every: 'weekly', until: [13,5]}],
 
     // ---------------- Jessie: setup and support (My Plan)
     ['Jessie', [-1,5], 'plan', 'Position Agreement filled in (start date) and signed'],
     ['Jessie', [-1,5], 'plan', 'Supersun background playbook ready for the rep: who we are, what we do, how we do it and why'],
     ['Jessie', [13,5], 'plan', 'Day 90: commission on maintained relationships starts. From here the role must cover its own cost (check monthly)'],
     ['Jessie', [17,5], 'plan', 'Day 120 check: is the rep bringing in more than the role costs? If not, decide now'],
-    ['Jessie', [-1,5], 'plan', 'Buy the rep’s phone and laptop'],
+    ['Jessie', [-1,5], 'plan', 'With Jaydah: Google Workspace account and email signature for the rep'],
+    ['Jessie', [-1,5], 'plan', 'With Jaydah: enroll the rep’s laptop in Mosyle before Day 1'],
+    ['Jessie', [-1,5], 'plan', 'Buy the rep’s laptop'],
     ['Jessie', [-1,5], 'plan', 'Collect the rep’s driving record and proof of auto insurance'],
     ['Jessie', [-1,5], 'plan', 'Call the insurance agent: workers’ comp (outside-sales class code) and non-owned auto'],
     ['Jessie', [-1,5], 'plan', 'QuickBooks Payroll: add the rep, send the self-setup invite, add a commission pay type'],
@@ -138,7 +139,7 @@
     ['Jessie', [13,5], 'plan', 'Day 90 review: performance and pay; confirm benefits'],
     ['Jessie', [1,1], 'day', 'Rep’s Day 1: I-9 Section 1 done, W-4 and direct deposit in QuickBooks'],
     ['Jessie', [1,4], 'day', 'Walk the rep through the handbook and How We Work Together; collect the sign-offs'],
-    ['Jessie', [1,1], 'day', 'Hand over the phone, laptop, fleet card and company card; emergency contact on file'],
+    ['Jessie', [1,1], 'day', 'Hand over the laptop, fleet card and company card; emergency contact on file'],
     ['Jessie', [1,1], 'day', 'Send the partner intro email'],
     ['Jessie', [1,3], 'day', 'I-9 Section 2: check the rep’s original documents in person and file it'],
     ['Jessie', [1,3], 'day', 'Read the rep’s “our story” paragraph and give feedback', {links: [['Open their answers', `person:${REP}|week`]]}],
@@ -152,14 +153,12 @@
     // ---------------- Jaydah
     ['Jaydah', [-1,1], 'plan', 'Put the daily end-of-day check-ins (Jessie + rep) on both calendars'],
     ['Jaydah', [-1,1], 'plan', 'Copy every business development event on Jessie’s calendar to the rep’s calendar'],
-    ['Jaydah', [-1,5], 'plan', 'Google Workspace account and email signature for the rep'],
-    ['Jaydah', [-1,5], 'plan', 'GoHighLevel user for the rep (contacts and conversations, no settings)'],
-    ['Jaydah', [-1,5], 'plan', 'Enroll the rep’s phone and laptop in Mosyle before Day 1'],
+    ['Jaydah', [-1,5], 'plan', 'With Jessie: set up the rep’s Google Workspace account, so you can do the next one'],
+    ['Jaydah', [-1,5], 'plan', 'GoHighLevel user for the rep (contacts and conversations, no settings), with one of our two numbers assigned to them'],
+    ['Jaydah', [-1,5], 'plan', 'With Jessie: enroll the rep’s laptop in Mosyle before Day 1, so you learn how it works'],
     ['Jaydah', [1,5], 'plan', 'Sera view-only access for the rep'],
-    ['Jaydah', [13,5], 'plan', 'Access check: remove anything the rep doesn’t use'],
     ['Jaydah', [1,1], 'day', 'Be on hand 30 minutes for the rep’s logins'],
-    ['Jaydah', [1,4], 'day', 'GoHighLevel session with the rep and Jessie (1 hour): getting around, reaching out to clients'],
-    ['Jaydah', [5,4], 'rep', 'Sync with the rep (15 min)', {every: 'weekly', until: [13,5]}],
+    ['Jaydah', [1,4], 'day', 'GoHighLevel session with the rep and Jessie (1 hour): you teach getting around the system and reaching out to clients'],
   ];
 
   // Stable ids from the content, so editing or reordering the plan never mixes up finished items.
@@ -187,7 +186,7 @@
         const gid = `onb-${KEY}-${who.toLowerCase()}`;
         if (!s0){ jobs.push(() => DB.collection('goals').doc(gid).delete().catch(() => {})); return; }
         jobs.push(() => DB.collection('goals').doc(gid).set({text: who === 'rep' ? 'Your first 90 days as New Business Development Representative' : 'Onboard the New Business Development Representative',
-          owner: ownerOf(who), area: 'Team', start: ymd(s0 + off(who === 'rep' ? [1,1] : [-1,1]) * DAY), end: ymd(s0 + off([13,5]) * DAY), status: 'Not started', progress: 0, onb: {key: KEY}}));
+          owner: ownerOf(who), area: 'Team', start: ymd(s0 + off(who === 'rep' ? [1,1] : [-1,1]) * DAY), end: ymd(s0 + off(who === 'Jaydah' ? [1,5] : [13,5]) * DAY), status: 'Not started', progress: 0, onb: {key: KEY}}));
       });
       T.forEach(([who, when, kind, text, x], i) => {
         const id = `onb-${KEY}-${ids[i]}`, ex = have[id]; delete have[id];
