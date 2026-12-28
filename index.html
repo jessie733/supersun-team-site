@@ -451,7 +451,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
   <section id="c_v-weekly" hidden>
     <h2 id="c_cfTitle">Weekly cash flow 2027</h2>
-    <p class="lede">Pick a year, how to group the columns, and what to compare to. <b>(A)</b> is reconciled to the bank; <b>(P)</b> and grey italics are still projected. Click an underlined number to see the charges behind it. To close a 2027 week, show Weeks with no comparison, tick <b>Actual</b>, then type the real numbers. A week counts in the month it starts.</p>
+    <p class="lede">Pick a year, how to group the columns, and what to compare to. <b>(A)</b> is reconciled to the bank; <b>(P)</b> and grey italics are still projected. Click an underlined number to see the charges behind it. A week closes at the bank's posted balance; anything still pending counts as projected in the next week. To close a 2027 week, show Weeks with no comparison, tick <b>Actual</b>, then type the real numbers. A week counts in the month it starts.</p>
     <div class="gtools">
       <div class="seg" role="group" aria-label="Year"><button id="c_yr26" type="button">2026</button><button id="c_yr27" type="button">2027</button></div>
       <div class="seg" role="group" aria-label="Display columns by"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button><button id="c_perQ" type="button">Quarters</button></div>
@@ -1539,7 +1539,7 @@ function cfVal26(k, idx){
   const only = k.startsWith('o:'), ks = only ? [k.slice(2)] : cfKeys26(k); if (!ks) return null; if (!ks.length) return 0;
   const vs = ks.map(x => cfVal('26', x, idx)); if (vs.every(v => v==null)) return null;
   const pf = () => ['pf_o','pf_t','pf_p'].reduce((s,x) => s + num(cfVal('26', x, idx)), 0);
-  return vs.reduce((s,v) => s + num(v), 0) + (k==='k_out' ? -pf() : k==='k_net' ? pf() : 0);
+  return vs.reduce((s,v) => s + num(v), 0) + (k==='k_out' ? -pf() : k==='k_net' ? pf() : k==='t6200' ? -num(cfVal('26', '6225', idx)) : 0);
 }
 function cfReport(){
   const y = CF.y, W = cfWeeks(y), rq = /^Q\d$/.test(CF.rng) ? +CF.rng[1] : 0, rm = /^M\d+$/.test(CF.rng) ? +CF.rng.slice(1) : 0;
@@ -1576,7 +1576,7 @@ function showDet(b){
   const none = idx.filter(j => !detOf(y, j, k).length && Math.abs(val(j)) > 0.004);
   $('det').innerHTML = `<h3 id="c_detT">${esc(rw ? rw[1] : k)}</h3><p class="dn">${esc(W[idx[0]].lab + (idx.length>1 ? ` to ${W[idx[idx.length-1]].lab}` : ''))}, 20${y}, ${D.length} charge${D.length===1?'':'s'}</p>` +
     D.map(d => `<div class="dr"><span>${esc(d.n)}<small>${esc([d.t, d.p ? 'pending' : '', d.b].filter(Boolean).join(' \u00b7 '))}</small>${d.q ? `<small>${esc(d.q)}</small>` : ''}</span><b>${f2(num(d.a))}</b></div>`).join('') +
-    (Math.abs(gap) > 0.004 ? `<div class="dr"><span>${none.length ? 'Weeks without saved charges' : 'Not itemized'}</span><b>${f2(gap)}</b></div>` : '') +
+    (Math.abs(gap) > 0.004 ? `<div class="dr"><span>${idx.some(j => !W[j].closed) && !none.some(j => W[j].closed) ? 'Rest of the projection' : none.length ? 'Weeks without saved charges' : 'Not itemized'}</span><b>${f2(gap)}</b></div>` : '') +
     `<div class="dr"><b>Total</b><b>${f2(tot)}</b></div><p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>`;
   $('det').showModal();
 }
