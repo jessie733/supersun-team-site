@@ -18,6 +18,14 @@
   #rpDlg input,#rpDlg select,#rpDlg textarea{font:inherit;font-size:16px;width:100%;box-sizing:border-box}
   #rpDlg textarea{min-height:88px;resize:vertical}
   #rpDlg .rp911{border:2px solid var(--sun);border-radius:8px;padding:8px 10px;font-weight:700}
+  .rpit{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:6px;margin-top:6px}
+  .rpit button{min-height:40px;padding:0;font-size:18px}
+  #rpDlg .rpck{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+  #rpDlg .rpck input{width:22px;height:22px;flex:none}
+  .rptop{width:100%;border-collapse:collapse;font-size:14px}
+  .rptop th{text-align:right;font-weight:500;font-size:12px;color:var(--muted);padding:4px 6px}
+  .rptop td{text-align:right;border-top:1px solid var(--line);padding:7px 6px;font-variant-numeric:tabular-nums}
+  .rptop :is(th,td):first-child{text-align:left;overflow-wrap:anywhere;padding-left:0}
   #rpDlg .btns{display:flex;gap:8px;justify-content:flex-end}
   #rpDlg .btns button{min-height:44px}
   `;
@@ -28,6 +36,11 @@
     injury: {btn: 'Report an injury', title: 'Report an injury', row: 'INJURY', ask: 'Who was hurt, and what happened?', ph: 'No time to type? Leave this blank and press Send', to: 'Gabe and Jessie'}
   };
   const NEEDS = ['Today', 'Tomorrow', 'This week', 'No rush'];
+  // Suggestions, so the same item gets the same name each time (it also learns the names this person used before).
+  const COMMON = ['15A breaker', '20A breaker', '30A breaker', '50A breaker', '60A breaker', '15A AFCI breaker', '20A AFCI breaker', '20A GFCI breaker', '15A outlet', '20A outlet', 'GFCI outlet', 'Single pole switch', '3-way switch', 'Dimmer switch', 'Wall plate', 'Single gang box', 'Double gang box', 'Weatherproof box', 'Weatherproof cover', '14/2 Romex', '12/2 Romex', '10/2 Romex', '10/3 Romex', '6/3 Romex', '6 AWG THHN', '4 AWG THHN', 'Ground rod', 'Ground rod clamp', 'Wire nuts', 'Lever connectors', 'Staples', 'Conduit straps', '3/4 in EMT', '1 in EMT', '3/4 in PVC conduit', '1 in PVC conduit', 'Flexible conduit', 'Conduit connector', 'Conduit coupling', 'Recessed light', 'Smoke detector', 'Whole-home surge protector', '50A outlet', '60A disconnect'];
+  // Small spelling differences count as the same item: "20 amp breakers", "20A Breaker".
+  const itemKey = n => String(n).toLowerCase().replace(/(\d+)\s*(?:amps?|a)\b/g, '$1a').replace(/(\d+)\s*(?:inch(?:es)?|in|")(?=\W|$)/g, '$1in').replace(/[^a-z0-9/]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/([^s])s$/, '$1') : w).join(' ');
+  const jobTxt = r => r.jobNo ? 'Job ' + r.jobNo : r.van ? 'Van stock' : r.job;
   let RPS = [], known = null, draft = {}, kind = '', busy = false, note = '';
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
   const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); };
@@ -40,7 +53,7 @@
   // ---------------------------------------------------------------- on Today
   function row(r, act){
     const k = KIND[r.kind] || KIND.problem, u = r.file && window.ssFiles ? ssFiles.url(r.file.path) : '';
-    const sub = [r.job, r.need && !r.done ? 'Needed: ' + r.need : '', when(r.at), r.done ? `Handled by ${r.doneName || 'a leader'}, ${when(r.done)}` : ''].filter(Boolean).map(esc).join(' &middot; ');
+    const sub = [jobTxt(r), r.need && !r.done ? 'Needed: ' + r.need : '', when(r.at), r.done ? `Handled by ${r.doneName || 'a leader'}, ${when(r.done)}` : ''].filter(Boolean).map(esc).join(' &middot; ');
     return `<div class="prow${r.done ? ' isdone' : ''}"><div class="tx"><b>${esc(k.row)}${act ? ' from ' + esc(who(r)) : ''}</b><div class="rpt">${esc(r.text)}</div><div class="note">${sub}</div>
       ${r.file ? (u ? `<a class="rpimg" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo with this report"></a>` : '<div class="note">Loading photo\u2026</div>') : ''}</div>
       ${act ? `<button class="${r.done ? 'link' : 'act'}" type="button" data-rpdone="${esc(r.id)}">${r.done ? 'Reopen' : 'Handled'}</button>` : `<span class="note">${r.done ? '' : 'Sent to ' + esc(k.to)}</span>`}</div>`;
@@ -56,8 +69,20 @@
     h += `<div class="rpbtns" role="group" aria-label="Send a field report">${Object.keys(KIND).map(k => `<button class="ghost" type="button" data-rpnew="${k}">${KIND[k].btn}</button>`).join('')}</div>`;
     if (sent.length) h += `<div class="wk"><h3>Reports I sent</h3>${sent.map(r => row(r)).join('')}</div>`;
     const more = (id, l, rs) => rs.length ? `<details class="rpmore" data-rpmore="${id}"${opened.has(id) ? ' open' : ''}><summary>${l}</summary>${rs.map(r => row(r, true)).join('')}</details>` : '';
-    return h + more('gabe', `Material requests with Gabe (${rest.length})`, rest) + more('past', `Handled field reports (${past.length})`, past.slice(0, 30));
+    return h + topHtml() + more('gabe', `Material requests with Gabe (${rest.length})`, rest) + more('past', `Handled field reports (${past.length})`, past.slice(0, 30));
   };
+  // Leaders: which materials get asked for most, to decide what stays on the van.
+  function topHtml(){
+    if (!EDIT) return '';
+    const since = Date.now() - 90 * 864e5, T = {};
+    RPS.filter(r => r.kind === 'materials' && Date.parse(r.at) > since).forEach(r => {
+      const seen = new Set();
+      (Array.isArray(r.items) ? r.items : []).forEach(i => { const k = itemKey(i.n); if (!k) return; const t = T[k] || (T[k] = {names: {}, times: 0, qty: 0, jobs: new Set()});
+        t.names[i.n] = (t.names[i.n] || 0) + 1; t.qty += +i.q || 1; if (!seen.has(k)){ seen.add(k); t.times++; } if (r.jobNo) t.jobs.add(r.jobNo); }); });
+    const list = Object.values(T).sort((a, b) => b.times - a.times || b.qty - a.qty).slice(0, 25); if (!list.length) return '';
+    return `<details class="rpmore" data-rpmore="top"${opened.has('top') ? ' open' : ''}><summary>Most needed materials, last 90 days</summary><table class="rptop"><thead><tr><th>Item</th><th>Requests</th><th>Jobs</th><th>Total</th></tr></thead><tbody>${
+      list.map(t => `<tr><td>${esc(Object.entries(t.names).sort((a, b) => b[1] - a[1])[0][0])}</td><td>${t.times}</td><td>${t.jobs.size}</td><td>${t.qty}</td></tr>`).join('')}</tbody></table></details>`;
+  }
   const opened = new Set();
   document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.rpmore) d.open ? opened.add(d.dataset.rpmore) : opened.delete(d.dataset.rpmore); }, true);
   let signing = false;
@@ -69,21 +94,29 @@
 
   // ---------------------------------------------------------------- the form
   const dlg = document.createElement('dialog'); dlg.id = 'rpDlg'; dlg.setAttribute('aria-labelledby', 'rpT'); document.body.appendChild(dlg);
-  const D0 = () => draft[kind] || (draft[kind] = {id: newId(), text: '', job: '', need: 'Today', photo: null});
+  const D0 = () => draft[kind] || (draft[kind] = {id: newId(), text: '', job: '', need: 'Today', photo: null, items: [{q: '1', n: ''}], jobNo: '', van: false});
   function draw(){
     const k = KIND[kind], d = D0();
     dlg.innerHTML = `<form><h3 id="rpT">${k.title}</h3>
       ${kind === 'injury' ? '<div class="rp911">Emergency? Call 911 first, then call Gabe or Jessie.</div>' : ''}
-      <label>${k.ask}<textarea id="rpText" maxlength="2000" placeholder="${esc(k.ph)}">${esc(d.text)}</textarea></label>
-      <label>Job or address (optional)<input type="text" id="rpJob" maxlength="200" value="${esc(d.job)}"></label>
+      ${kind === 'materials' ? `<label>Job number<input type="text" id="rpNo" inputmode="numeric" maxlength="40" value="${esc(d.jobNo)}"${d.van ? ' disabled' : ''}></label>
+      <label class="rpck"><input type="checkbox" id="rpVan"${d.van ? ' checked' : ''}>Not for a job, just van stock</label>
+      <div><div class="note">What do you need?</div>${d.items.map((x, i) => `<div class="rpit"><input type="number" min="1" max="9999" inputmode="numeric" data-rpq="${i}" value="${esc(x.q)}" aria-label="How many, item ${i + 1}"><input type="text" list="rpList" maxlength="120" autocomplete="off" data-rpn="${i}" value="${esc(x.n)}" placeholder="${i ? 'Another item' : 'Item and size'}" aria-label="Item ${i + 1}">${d.items.length > 1 ? `<button class="ghost" type="button" data-rpx="${i}" aria-label="Remove item ${i + 1}">&times;</button>` : ''}</div>`).join('')}
+      ${d.items.length < 20 ? '<button class="link" type="button" data-rpadd style="margin-top:8px">+ Add another item</button>' : ''}<datalist id="rpList">${names().map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <label>Note (optional)<input type="text" id="rpText" maxlength="500" value="${esc(d.text)}"></label>` : `<label>${k.ask}<textarea id="rpText" maxlength="2000" placeholder="${esc(k.ph)}">${esc(d.text)}</textarea></label>
+      <label>Job or address (optional)<input type="text" id="rpJob" maxlength="200" value="${esc(d.job)}"></label>`}
       ${kind === 'materials' ? `<label>When do you need it?<select id="rpNeed">${NEEDS.map(n => `<option${n === d.need ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
       <label>Photo (optional)<input type="file" id="rpPhoto" accept="image/*"></label><div class="note" id="rpPn">${d.photo ? 'Photo added: ' + esc(d.photo.name) : ''}</div>
       <p class="status" id="rpSt" role="status">${esc(note)}</p>
       <div class="btns"><button class="ghost" type="button" data-rpclose>Cancel</button><button class="act" type="submit" id="rpSend"${busy ? ' disabled' : ''}>${busy ? 'Sending\u2026' : 'Send to ' + k.to}</button></div></form>`;
   }
-  const keep = () => { const d = D0(); if ($('rpText')) d.text = $('rpText').value; if ($('rpJob')) d.job = $('rpJob').value; if ($('rpNeed')) d.need = $('rpNeed').value; };
+  const names = () => { const m = new Map(); [...RPS.filter(r => r.items).flatMap(r => r.items.map(i => i.n)), ...COMMON].forEach(n => { const k = itemKey(n); if (k && !m.has(k)) m.set(k, n); }); return [...m.values()]; };
+  const keep = () => { const d = D0(); if ($('rpNo')){ d.jobNo = $('rpNo').value; d.van = $('rpVan').checked; dlg.querySelectorAll('[data-rpn]').forEach(x => { d.items[+x.dataset.rpn].n = x.value; }); dlg.querySelectorAll('[data-rpq]').forEach(x => { d.items[+x.dataset.rpq].q = x.value; }); } if ($('rpText')) d.text = $('rpText').value; if ($('rpJob')) d.job = $('rpJob').value; if ($('rpNeed')) d.need = $('rpNeed').value; };
   const state = (b, m) => { busy = b; note = m; const s = $('rpSend'); if (s){ s.disabled = b; s.textContent = b ? 'Sending\u2026' : 'Send to ' + KIND[kind].to; } if ($('rpSt')) $('rpSt').textContent = m; };
-  dlg.addEventListener('input', keep);
+  dlg.addEventListener('input', () => { keep(); if (!busy && note){ note = ''; $('rpSt').textContent = ''; } });
+  dlg.addEventListener('change', e => { if (e.target.id === 'rpVan'){ keep(); $('rpNo').disabled = e.target.checked; } });
+  dlg.addEventListener('click', e => { const x = e.target.closest('[data-rpx],[data-rpadd]'); if (!x || busy) return; keep(); const d = D0();
+    if (x.dataset.rpx !== undefined) d.items.splice(+x.dataset.rpx, 1); else d.items.push({q: '1', n: ''}); draw(); const n = dlg.querySelectorAll('[data-rpn]'); n[n.length - 1].focus(); });
   dlg.addEventListener('change', e => { if (e.target.id !== 'rpPhoto') return; const f = e.target.files[0]; if (!f) return;
     if (!/^image\//.test(ssFiles.typeOf(f)) || f.size > ssFiles.MAXB){ note = 'That photo can\'t be sent. Try another one.'; $('rpSt').textContent = note; e.target.value = ''; return; }
     D0().photo = f; $('rpPn').textContent = 'Photo added: ' + f.name; });
@@ -94,6 +127,14 @@
     if (busy) return; keep();
     const d = D0(), k = KIND[kind]; let text = d.text.trim();
     if (!text && kind === 'injury') text = 'Someone was hurt. No details yet.';
+    let extra = {};
+    if (kind === 'materials'){
+      const items = d.items.map(x => ({q: Math.min(9999, Math.max(1, Math.round(+x.q) || 1)), n: x.n.trim().replace(/\s+/g, ' ')})).filter(x => x.n), no = d.van ? '' : d.jobNo.trim();
+      if (!no && !d.van){ state(false, 'Add the job number, or check "just van stock".'); $('rpNo').focus(); return; }
+      if (!items.length){ state(false, d.photo ? 'Name the item in the photo.' : 'Add at least one item.'); dlg.querySelector('[data-rpn]').focus(); return; }
+      extra = {items, jobNo: no, van: !!d.van, need: d.need};
+      text = (items.map(x => `${x.q} x ${x.n}`).join('\n') + (text ? '\nNote: ' + text : '')).slice(0, 2000);
+    }
     if (!text && d.photo) text = 'See photo.';
     if (!text){ state(false, k.ask); $('rpText').focus(); return; }
     if (!DB || !ME_ID){ state(false, 'Still connecting. Try again in a moment.'); return; }
@@ -108,7 +149,7 @@
         if (error) throw error;
         file = d.sent = {path, name: p.name, type: p.type, size: p.blob.size};
       }
-      const rep = {kind, text, job: d.job.trim(), by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), done: '', ...(kind === 'materials' ? {need: d.need} : {}), ...(file ? {file} : {})};
+      const rep = {kind, text, job: d.job.trim(), by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), done: '', ...extra, ...(file ? {file} : {})};
       // If the answer got lost on a weak signal, check whether it really did save before calling it failed.
       try { await ref.set(rep); } catch(err){ const got = await ref.get().catch(() => null); if (!got || !got.exists) throw err; }
       delete draft[kind]; state(false, ''); dlg.close(); toast('Sent to ' + k.to + '.');
@@ -117,7 +158,7 @@
 
   document.addEventListener('click', async e => {
     const n = e.target.closest('[data-rpnew]'), b = e.target.closest('[data-rpdone]');
-    if (n){ kind = n.dataset.rpnew; note = ''; draw(); dlg.showModal(); $('rpText').focus(); return; }
+    if (n){ kind = n.dataset.rpnew; note = ''; draw(); dlg.showModal(); $(kind === 'materials' ? (D0().van ? 'rpVan' : 'rpNo') : 'rpText').focus(); return; }
     if (e.target.closest('[data-rpclose]')){ if (!busy) dlg.close(); return; }
     if (!b || !EDIT) return;
     const r = RPS.find(x => x.id === b.dataset.rpdone); if (!r) return;
