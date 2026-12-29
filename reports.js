@@ -1,0 +1,145 @@
+// Field reports: need materials, report a problem, report an injury (collection "reports").
+// Materials go to Gabe; problems and injuries go to every leader. Each person sees only what they sent, and the database
+// enforces that (supabase/34_field_reports.sql). The phone alert is sent by the "push" function.
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+  .rpbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;max-width:640px}
+  .rpbtns button{padding:10px 6px;line-height:1.2;font-weight:600;white-space:normal}
+  .rpimg{display:block;margin-top:6px}
+  .rpimg img{max-width:160px;max-height:160px;width:auto;height:auto;border-radius:8px;display:block}
+  .rpt{white-space:pre-wrap;overflow-wrap:anywhere}
+  .rpmore summary{cursor:pointer;font-size:13px;color:var(--muted);padding:8px 0}
+  #rpDlg{border:0;border-radius:12px;padding:0;width:min(480px,94vw);max-height:92dvh;background:var(--panel);color:var(--ink)}
+  #rpDlg::backdrop{background:rgba(0,0,0,.45)}
+  #rpDlg form{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
+  #rpDlg h3{margin:0}
+  #rpDlg label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+  #rpDlg input,#rpDlg select,#rpDlg textarea{font:inherit;font-size:16px;width:100%;box-sizing:border-box}
+  #rpDlg textarea{min-height:88px;resize:vertical}
+  #rpDlg .rp911{border:2px solid var(--sun);border-radius:8px;padding:8px 10px;font-weight:700}
+  #rpDlg .btns{display:flex;gap:8px;justify-content:flex-end}
+  #rpDlg .btns button{min-height:44px}
+  `;
+  document.head.appendChild(css);
+  const KIND = {
+    materials: {btn: 'Need materials', title: 'Need materials', row: 'Materials', ask: 'What do you need?', ph: 'Item, size and how many', to: 'Gabe'},
+    problem: {btn: 'Report a problem', title: 'Report a problem', row: 'Problem', ask: 'What is going on?', ph: 'What happened, and what you need from us', to: 'Gabe and Jessie'},
+    injury: {btn: 'Report an injury', title: 'Report an injury', row: 'INJURY', ask: 'Who was hurt, and what happened?', ph: 'No time to type? Leave this blank and press Send', to: 'Gabe and Jessie'}
+  };
+  const NEEDS = ['Today', 'Tomorrow', 'This week', 'No rush'];
+  let RPS = [], known = null, draft = {}, kind = '', busy = false, note = '';
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+  const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); };
+  const who = r => (typeof MEMBERS !== 'undefined' && (MEMBERS.find(m => m.email === r.by) || {}).person) || r.byName || 'A teammate';
+  const forMe = r => EDIT && (r.kind !== 'materials' || myPerson === 'Gabe');
+  function toast(m){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = m; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000); }
+  const redraw = () => { if (V.view === 'me' && (V.mt || 'today') === 'today') renderMe(); };
+
+  // ---------------------------------------------------------------- on Today
+  function row(r, act){
+    const k = KIND[r.kind] || KIND.problem, u = r.file && window.ssFiles ? ssFiles.url(r.file.path) : '';
+    const sub = [r.job, r.need && !r.done ? 'Needed: ' + r.need : '', when(r.at), r.done ? `Handled by ${r.doneName || 'a leader'}, ${when(r.done)}` : ''].filter(Boolean).map(esc).join(' &middot; ');
+    return `<div class="prow${r.done ? ' isdone' : ''}"><div class="tx"><b>${esc(k.row)}${act ? ' from ' + esc(who(r)) : ''}</b><div class="rpt">${esc(r.text)}</div><div class="note">${sub}</div>
+      ${r.file ? (u ? `<a class="rpimg" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo with this report"></a>` : '<div class="note">Loading photo\u2026</div>') : ''}</div>
+      ${act ? `<button class="${r.done ? 'link' : 'act'}" type="button" data-rpdone="${esc(r.id)}">${r.done ? 'Reopen' : 'Handled'}</button>` : `<span class="note">${r.done ? '' : 'Sent to ' + esc(k.to)}</span>`}</div>`;
+  }
+  window.ssReportsHtml = () => {
+    if (window.ssCoach || !ME_ID) return '';
+    const by = (a, b) => (b.kind === 'injury') - (a.kind === 'injury') || String(b.at).localeCompare(String(a.at)), recent = Date.now() - 7 * 864e5;
+    const open = RPS.filter(r => !r.done), mine = open.filter(forMe).sort(by), rest = EDIT ? open.filter(r => !forMe(r)).sort(by) : [];
+    const past = EDIT ? RPS.filter(r => r.done).sort((a, b) => String(b.done).localeCompare(String(a.done))) : [];
+    const sent = RPS.filter(r => r.by === ME_ID && !EDIT && (!r.done || Date.parse(r.done) > recent)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    paths([...mine, ...rest, ...past.slice(0, 30), ...sent]);
+    let h = mine.length ? `<div class="wk newfor" id="rpOpen"><h3>Field reports</h3>${mine.map(r => row(r, true)).join('')}</div>` : '';
+    h += `<div class="rpbtns" role="group" aria-label="Send a field report">${Object.keys(KIND).map(k => `<button class="ghost" type="button" data-rpnew="${k}">${KIND[k].btn}</button>`).join('')}</div>`;
+    if (sent.length) h += `<div class="wk"><h3>Reports I sent</h3>${sent.map(r => row(r)).join('')}</div>`;
+    const more = (id, l, rs) => rs.length ? `<details class="rpmore" data-rpmore="${id}"${opened.has(id) ? ' open' : ''}><summary>${l}</summary>${rs.map(r => row(r, true)).join('')}</details>` : '';
+    return h + more('gabe', `Material requests with Gabe (${rest.length})`, rest) + more('past', `Handled field reports (${past.length})`, past.slice(0, 30));
+  };
+  const opened = new Set();
+  document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.rpmore) d.open ? opened.add(d.dataset.rpmore) : opened.delete(d.dataset.rpmore); }, true);
+  let signing = false;
+  function paths(rs){
+    if (signing || !window.ssFiles) return;
+    const need = rs.map(r => r.file && r.file.path).filter(p => p && !ssFiles.url(p)); if (!need.length) return;
+    signing = true; ssFiles.signUrls(need).then(() => { signing = false; if (need.some(p => ssFiles.url(p))) redraw(); }, () => { signing = false; });
+  }
+
+  // ---------------------------------------------------------------- the form
+  const dlg = document.createElement('dialog'); dlg.id = 'rpDlg'; dlg.setAttribute('aria-labelledby', 'rpT'); document.body.appendChild(dlg);
+  const D0 = () => draft[kind] || (draft[kind] = {id: newId(), text: '', job: '', need: 'Today', photo: null});
+  function draw(){
+    const k = KIND[kind], d = D0();
+    dlg.innerHTML = `<form><h3 id="rpT">${k.title}</h3>
+      ${kind === 'injury' ? '<div class="rp911">Emergency? Call 911 first, then call Gabe or Jessie.</div>' : ''}
+      <label>${k.ask}<textarea id="rpText" maxlength="2000" placeholder="${esc(k.ph)}">${esc(d.text)}</textarea></label>
+      <label>Job or address (optional)<input type="text" id="rpJob" maxlength="200" value="${esc(d.job)}"></label>
+      ${kind === 'materials' ? `<label>When do you need it?<select id="rpNeed">${NEEDS.map(n => `<option${n === d.need ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+      <label>Photo (optional)<input type="file" id="rpPhoto" accept="image/*"></label><div class="note" id="rpPn">${d.photo ? 'Photo added: ' + esc(d.photo.name) : ''}</div>
+      <p class="status" id="rpSt" role="status">${esc(note)}</p>
+      <div class="btns"><button class="ghost" type="button" data-rpclose>Cancel</button><button class="act" type="submit" id="rpSend"${busy ? ' disabled' : ''}>${busy ? 'Sending\u2026' : 'Send to ' + k.to}</button></div></form>`;
+  }
+  const keep = () => { const d = D0(); if ($('rpText')) d.text = $('rpText').value; if ($('rpJob')) d.job = $('rpJob').value; if ($('rpNeed')) d.need = $('rpNeed').value; };
+  const state = (b, m) => { busy = b; note = m; const s = $('rpSend'); if (s){ s.disabled = b; s.textContent = b ? 'Sending\u2026' : 'Send to ' + KIND[kind].to; } if ($('rpSt')) $('rpSt').textContent = m; };
+  dlg.addEventListener('input', keep);
+  dlg.addEventListener('change', e => { if (e.target.id !== 'rpPhoto') return; const f = e.target.files[0]; if (!f) return;
+    if (!/^image\//.test(ssFiles.typeOf(f)) || f.size > ssFiles.MAXB){ note = 'That photo can\'t be sent. Try another one.'; $('rpSt').textContent = note; e.target.value = ''; return; }
+    D0().photo = f; $('rpPn').textContent = 'Photo added: ' + f.name; });
+  dlg.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+  dlg.addEventListener('submit', e => { e.preventDefault(); send(); });
+  window.addEventListener('popstate', () => { if (dlg.open && !busy) dlg.close(); });
+  async function send(){
+    if (busy) return; keep();
+    const d = D0(), k = KIND[kind]; let text = d.text.trim();
+    if (!text && kind === 'injury') text = 'Someone was hurt. No details yet.';
+    if (!text && d.photo) text = 'See photo.';
+    if (!text){ state(false, k.ask); $('rpText').focus(); return; }
+    if (!DB || !ME_ID){ state(false, 'Still connecting. Try again in a moment.'); return; }
+    state(true, '');
+    const ref = DB.collection('reports').doc(d.id);
+    try {
+      let file = d.sent;
+      if (d.photo && !file){
+        const uid = await ssFiles.myUid(); if (!uid) throw new Error('no user');
+        const p = await ssFiles.prepare(d.photo), path = `reports/${uid}/${newId()}/${p.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'photo'}`;
+        const { error } = await SS.client.storage.from(ssFiles.BUCKET).upload(path, p.blob, {contentType: p.type, upsert: false});
+        if (error) throw error;
+        file = d.sent = {path, name: p.name, type: p.type, size: p.blob.size};
+      }
+      const rep = {kind, text, job: d.job.trim(), by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), done: '', ...(kind === 'materials' ? {need: d.need} : {}), ...(file ? {file} : {})};
+      // If the answer got lost on a weak signal, check whether it really did save before calling it failed.
+      try { await ref.set(rep); } catch(err){ const got = await ref.get().catch(() => null); if (!got || !got.exists) throw err; }
+      delete draft[kind]; state(false, ''); dlg.close(); toast('Sent to ' + k.to + '.');
+    } catch(err){ state(false, 'That did not send. Your words are still here: check your signal and press Send again.' + (kind === 'injury' ? ' If you can\'t get through, call Gabe or Jessie.' : '')); }
+  }
+
+  document.addEventListener('click', async e => {
+    const n = e.target.closest('[data-rpnew]'), b = e.target.closest('[data-rpdone]');
+    if (n){ kind = n.dataset.rpnew; note = ''; draw(); dlg.showModal(); $('rpText').focus(); return; }
+    if (e.target.closest('[data-rpclose]')){ if (!busy) dlg.close(); return; }
+    if (!b || !EDIT) return;
+    const r = RPS.find(x => x.id === b.dataset.rpdone); if (!r) return;
+    b.disabled = true;
+    try { await DB.collection('reports').doc(r.id).update(r.done ? {done: '', doneBy: '', doneName: ''} : {done: new Date().toISOString(), doneBy: ME_ID, doneName: myPerson || ''}); }
+    catch(err){ b.disabled = false; toast('That did not save. Try again.'); }
+  });
+
+  // ---------------------------------------------------------------- live list
+  (async () => {
+    const db = await claude.use('db'); if (!db) return;
+    db.collection('reports').onSnapshot(s => {
+      RPS = s.docs.map(d => ({id: d.id, ...d.data()}));
+      tell();
+    }, () => {});
+  })();
+  function tell(){
+    if (!loginsReady){ setTimeout(tell, 500); return; }
+    const open = RPS.filter(r => !r.done && forMe(r));
+    if (known) open.filter(r => !known.has(r.id) && r.by !== ME_ID).forEach(r => toast(r.kind === 'materials' ? `${who(r)} needs materials` : r.kind === 'injury' ? `INJURY reported by ${who(r)}` : `${who(r)} reported a problem`));
+    known = new Set(RPS.map(r => r.id));
+    window.ssBadges = {...(window.ssBadges || {}), reports: open.length}; document.dispatchEvent(new Event('ss:badges'));
+    redraw();
+  }
+})();

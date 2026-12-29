@@ -233,7 +233,7 @@
     location.reload(); });
   function drawTabs(){
     const t = curTab(), b = window.ssBadges || {};
-    const n = {today: b.tasks || 0, msgs: b.chat || 0};
+    const n = {today: (b.tasks || 0) + (b.reports || 0), msgs: b.chat || 0};
     nav.innerHTML = `<div class="brand"><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M8 0 0 13h5l-2 9 11-14H8z" fill="var(--sun)"/></svg>Supersun</div>` + (myPerson ? `<div class="whoami"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span><span>${esc(myPerson)}</span></div>` : '') +
       TABS.filter(([k]) => COACH ? ['team','lead','me'].includes(k) : (k !== 'lead' || EDIT)).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('') + REF;
   }
@@ -241,7 +241,7 @@
   sub.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(curTab(), b.dataset.sub); });
   document.addEventListener('ss:badges', drawTabs);
   // The number on the home-screen icon: new tasks plus unread messages.
-  document.addEventListener('ss:badges', () => { const b = window.ssBadges || {}, n = (b.tasks || 0) + (b.chat || 0);
+  document.addEventListener('ss:badges', () => { const b = window.ssBadges || {}, n = (b.tasks || 0) + (b.reports || 0) + (b.chat || 0);
     try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){}
     try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ssBadge: n}); } catch(e){} });
 

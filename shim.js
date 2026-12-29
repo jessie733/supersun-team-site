@@ -87,7 +87,7 @@
     const email = String((session.user && session.user.email) || '').toLowerCase();
     // Ask for the lists every screen needs at the same time as the team-list check, instead of after it.
     // Nothing is shown until that check passes, and the database only returns what this person may see.
-    ['progress', 'goals', 'tasks', 'settings', 'daily', 'seats', 'hrdocs', 'policy', 'signoffs', 'ideas', 'chat', 'dm'].forEach(load);
+    ['progress', 'goals', 'tasks', 'settings', 'daily', 'seats', 'hrdocs', 'policy', 'signoffs', 'ideas', 'chat', 'dm', 'reports'].forEach(load);
     const { data, error } = await sb.from('members').select('email,person,role,active').eq('email', email).maybeSingle();
     if (error || !data || !data.active) {
       await sb.auth.signOut(); Object.keys(stores).forEach(c => { delete stores[c]; });
@@ -264,7 +264,7 @@
   // silently stopped (only new ones are downloaded), and a dead connection is rebuilt.
   setInterval(() => {
     if (document.hidden || !ME.email) return;
-    catchUp(['chat', 'dm']);
+    catchUp(['chat', 'dm', 'reports']);
     if (!sb.realtime.isConnected()) resume(true);
   }, 20000);
   // A phone alert for a new message also tells the open app to load it straight away.

@@ -120,6 +120,7 @@
     return {blob: f, type: t, name: f.name};
   }
   async function myUid(){ try { const { data } = await SS.client.auth.getSession(); return data && data.session && data.session.user && data.session.user.id; } catch(e){ return null; } }
+  window.ssFiles = {prepare, myUid, signUrls, typeOf, MAXB, BUCKET, url: p => hasUrl(p) ? URLS[p].url : ''};   // field reports (reports.js) send photos the same way
   function addFiles(list){
     let bad = '';
     [...list].forEach(f => {

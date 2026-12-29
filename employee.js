@@ -191,7 +191,7 @@
     h += `</div>`;
     if (!em){ h += `<p class="note">${esc(p)} isn't on the team list yet, so only the everyone items show.</p>`; return h; }
     if (own) h += addTaskHtml(key);
-    if (own) h = waitingHtml() + newForHtml() + h + sentHtml();
+    if (own) h = (window.ssReportsHtml ? window.ssReportsHtml() : '') + waitingHtml() + newForHtml() + h + sentHtml();
     return h;
   }
 
