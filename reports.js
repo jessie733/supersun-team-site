@@ -1,5 +1,6 @@
-// Field reports: need materials, report a problem, report an injury (collection "reports").
-// Materials go to Gabe; problems and injuries go to every leader. Each person sees only what they sent, and the database
+// Field reports: job materials, report a problem, report an injury (collection "reports").
+// Job materials is a log of what every job used, and what was not on the van, so leaders know what to keep on the vans.
+// Materials go to Gabe (an alert only if something was not on the van or is needed now); problems and injuries go to every leader. Each person sees only what they sent, and the database
 // enforces that (supabase/34_field_reports.sql). The phone alert is sent by the "push" function.
 (() => {
   const css = document.createElement('style');
@@ -20,6 +21,7 @@
   #rpDlg textarea{min-height:88px;resize:vertical}
   #rpDlg .rp911{border:2px solid var(--sun);border-radius:8px;padding:8px 10px;font-weight:700}
   .rpit{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:6px;margin-top:6px}
+  .rpit .rpm{grid-column:2/-1;margin:-2px 0 4px}
   .rpit button{min-height:40px;padding:0;font-size:18px}
   #rpDlg .rpck{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
   #rpDlg .rpck input{width:22px;height:22px;flex:none}
@@ -32,22 +34,22 @@
   `;
   document.head.appendChild(css);
   const KIND = {
-    materials: {btn: 'Need materials', title: 'Need materials', row: 'Materials', ask: 'What do you need?', ph: 'Item, size and how many', to: 'Gabe'},
+    materials: {btn: 'Job materials', title: 'Job materials', row: 'Materials', to: 'Gabe'},
     problem: {btn: 'Report a problem', title: 'Report a problem', row: 'Problem', ask: 'What is going on?', ph: 'What happened, and what you need from us', to: 'Gabe and Jessie'},
     injury: {btn: 'Report an injury', title: 'Report an injury', row: 'INJURY', ask: 'Who was hurt, and what happened?', ph: 'No time to type? Leave this blank and press Send', to: 'Gabe and Jessie'}
   };
-  const NEEDS = ['Today', 'Tomorrow', 'This week', 'No rush'];
   // Suggestions, so the same item gets the same name each time (it also learns the names this person used before).
   const COMMON = ['15A breaker', '20A breaker', '30A breaker', '50A breaker', '60A breaker', '15A AFCI breaker', '20A AFCI breaker', '20A GFCI breaker', '15A outlet', '20A outlet', 'GFCI outlet', 'Single pole switch', '3-way switch', 'Dimmer switch', 'Wall plate', 'Single gang box', 'Double gang box', 'Weatherproof box', 'Weatherproof cover', '14/2 Romex', '12/2 Romex', '10/2 Romex', '10/3 Romex', '6/3 Romex', '6 AWG THHN', '4 AWG THHN', 'Ground rod', 'Ground rod clamp', 'Wire nuts', 'Lever connectors', 'Staples', 'Conduit straps', '3/4 in EMT', '1 in EMT', '3/4 in PVC conduit', '1 in PVC conduit', 'Flexible conduit', 'Conduit connector', 'Conduit coupling', 'Recessed light', 'Smoke detector', 'Whole-home surge protector', '50A outlet', '60A disconnect'];
   // Small spelling differences count as the same item: "20 amp breakers", "20A Breaker".
   const itemKey = n => String(n).toLowerCase().replace(/(\d+)\s*(?:amps?|a)\b/g, '$1a').replace(/(\d+)\s*(?:inch(?:es)?|in|")(?=\W|$)/g, '$1in').replace(/[^a-z0-9/]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/([^s])s$/, '$1') : w).join(' ');
   const jobTxt = r => r.jobNo ? 'Job ' + r.jobNo : r.shop ? 'Shop' : r.job;
-  const WHY = {restock: 'Restock: used on this job', missing: 'Should have been on the van', special: 'Special item for this job'};
   let RPS = [], known = null, draft = {}, kind = '', busy = false, note = '';
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
   const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); };
   const who = r => (typeof MEMBERS !== 'undefined' && (MEMBERS.find(m => m.email === r.by) || {}).person) || r.byName || 'A teammate';
-  const forMe = r => EDIT && (r.kind !== 'materials' || myPerson === 'Gabe');
+  const missing = r => (Array.isArray(r.items) ? r.items : []).some(i => i.miss);
+  // An everyday log waits in the restock list. It only goes to the top of Gabe's page if something was missing or is needed now.
+  const forMe = r => EDIT && (r.kind !== 'materials' || (myPerson === 'Gabe' && (r.urgent || missing(r))));
   function toast(m){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = m; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 7000); }
   const redraw = () => { if (V.view === 'me' && (V.mt || 'today') === 'today') renderMe(); };
@@ -55,10 +57,10 @@
   // ---------------------------------------------------------------- on Today
   function row(r, act){
     const k = KIND[r.kind] || KIND.problem, u = r.file && window.ssFiles ? ssFiles.url(r.file.path) : '';
-    const sub = [jobTxt(r), r.why === 'missing' ? 'Should have been on the van' : r.why === 'restock' ? 'Restock' : r.why === 'special' ? 'Special item' : '', r.need && !r.done ? 'Needed: ' + r.need : '', when(r.at), r.done ? `Handled by ${r.doneName || 'a leader'}, ${when(r.done)}` : ''].filter(Boolean).map(esc).join(' &middot; ');
+    const sub = [jobTxt(r), r.urgent && !r.done ? 'Needed now' : '', when(r.at), r.done ? `${r.kind === 'materials' ? 'Restocked' : 'Handled'} by ${r.doneName || 'a leader'}, ${when(r.done)}` : ''].filter(Boolean).map(esc).join(' &middot; ');
     return `<div class="prow${r.done ? ' isdone' : ''}"><div class="tx"><b>${esc(k.row)}${act ? ' from ' + esc(who(r)) : ''}</b><div class="rpt">${esc(r.text)}</div><div class="note">${sub}</div>
       ${r.file ? (u ? `<a class="rpimg" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo with this report"></a>` : '<div class="note">Loading photo\u2026</div>') : ''}</div>
-      ${act ? `<button class="${r.done ? 'link' : 'act'}" type="button" data-rpdone="${esc(r.id)}">${r.done ? 'Reopen' : 'Handled'}</button>` : `<span class="note">${r.done ? '' : 'Sent to ' + esc(k.to)}</span>`}</div>`;
+      ${act ? `<button class="${r.done ? 'link' : 'act'}" type="button" data-rpdone="${esc(r.id)}">${r.done ? 'Reopen' : r.kind === 'materials' ? 'Restocked' : 'Handled'}</button>` : `<span class="note">${r.done ? '' : 'Sent to ' + esc(k.to)}</span>`}</div>`;
   }
   window.ssReportsHtml = () => {
     if (window.ssCoach || !ME_ID) return '';
@@ -69,23 +71,24 @@
     paths([...mine, ...rest, ...past.slice(0, 30), ...sent]);
     let h = mine.length ? `<div class="wk newfor" id="rpOpen"><h3>Field reports</h3>${mine.map(r => row(r, true)).join('')}</div>` : '';
     h += `<div class="rpbtns" role="group" aria-label="Send a field report">${Object.keys(KIND).map(k => `<button class="ghost" type="button" data-rpnew="${k}">${KIND[k].btn}</button>`).join('')}</div>`;
-    if (sent.length) h += `<div class="wk"><h3>Reports I sent</h3>${sent.map(r => row(r)).join('')}</div>`;
-    const more = (id, l, rs) => rs.length ? `<details class="rpmore" data-rpmore="${id}"${opened.has(id) ? ' open' : ''}><summary>${l}</summary>${rs.map(r => row(r, true)).join('')}</details>` : '';
-    return h + topHtml() + more('gabe', `Material requests with Gabe (${rest.length})`, rest) + more('past', `Handled field reports (${past.length})`, past.slice(0, 30));
+    const logs = sent.filter(r => r.kind === 'materials' && !r.urgent), reps = sent.filter(r => !logs.includes(r));
+    if (reps.length) h += `<div class="wk"><h3>Reports I sent</h3>${reps.map(r => row(r)).join('')}</div>`;
+    const more = (id, l, rs, act = true) => rs.length ? `<details class="rpmore" data-rpmore="${id}"${opened.has(id) ? ' open' : ''}><summary>${l}</summary>${rs.map(r => row(r, act)).join('')}</details>` : '';
+    return h + more('logs', `Job materials I logged (${logs.length})`, logs, false) + topHtml() + more('gabe', `Jobs to restock (${rest.length})`, rest) + more('past', `Handled field reports (${past.length})`, past.slice(0, 30));
   };
-  // Leaders: which materials get asked for most, to decide what stays on the van.
+  // Leaders: what the jobs used, to decide what stays on the vans.
   function topHtml(){
     if (!EDIT) return '';
-    const since = Date.now() - 90 * 864e5, T = {}, P = {};
+    const since = Date.now() - 90 * 864e5, T = {}, P = {}, J = new Set();
     RPS.filter(r => r.kind === 'materials' && Date.parse(r.at) > since).forEach(r => {
-      const seen = new Set(), p = P[who(r)] || (P[who(r)] = {all: 0, short: 0, shop: 0}); p.all++; if (r.why === 'missing') p.short++; if (r.shop) p.shop++;
+      const seen = new Set(), p = P[who(r)] || (P[who(r)] = {jobs: new Set(), short: 0, shop: 0}); if (r.jobNo){ J.add(r.jobNo); p.jobs.add(r.jobNo); } if (missing(r)) p.short++; if (r.shop) p.shop++;
       (Array.isArray(r.items) ? r.items : []).forEach(i => { const k = itemKey(i.n); if (!k) return; const t = T[k] || (T[k] = {names: {}, times: 0, qty: 0, short: 0, jobs: new Set()});
-        t.names[i.n] = (t.names[i.n] || 0) + 1; t.qty += +i.q || 1; if (!seen.has(k)){ seen.add(k); t.times++; if (r.why === 'missing') t.short++; } if (r.jobNo) t.jobs.add(r.jobNo); }); });
-    const list = Object.values(T).sort((a, b) => b.times - a.times || b.qty - a.qty).slice(0, 25); if (!list.length) return '';
-    return `<details class="rpmore" data-rpmore="top"${opened.has('top') ? ' open' : ''}><summary>Most needed materials, last 90 days</summary><table class="rptop"><thead><tr><th>Item</th><th>Requests</th><th>Jobs</th><th>Total</th><th>Van short</th></tr></thead><tbody>${
-      list.map(t => `<tr><td>${esc(Object.entries(t.names).sort((a, b) => b[1] - a[1])[0][0])}</td><td>${t.times}</td><td>${t.jobs.size}</td><td>${t.qty}</td><td>${t.short || ''}</td></tr>`).join('')}</tbody></table>
-      <table class="rptop" style="margin-top:14px"><thead><tr><th>Who asked</th><th>Requests</th><th>Van short</th><th>Shop</th></tr></thead><tbody>${Object.entries(P).sort((a, b) => b[1].short - a[1].short || b[1].all - a[1].all).map(([n, p]) => `<tr><td>${esc(n)}</td><td>${p.all}</td><td>${p.short || ''}</td><td>${p.shop || ''}</td></tr>`).join('')}</tbody></table>
-      <p class="note">Van short: they said it should have been on the van. That can mean a missed restock or missing material.</p></details>`;
+        t.names[i.n] = (t.names[i.n] || 0) + 1; t.qty += +i.q || 1; if (!seen.has(k)){ seen.add(k); t.times++; if ((r.items || []).some(x => x.miss && itemKey(x.n) === k)) t.short++; } if (r.jobNo) t.jobs.add(r.jobNo); }); });
+    const list = Object.values(T).sort((a, b) => b.jobs.size - a.jobs.size || b.qty - a.qty).slice(0, 50); if (!list.length) return '';
+    return `<details class="rpmore" data-rpmore="top"${opened.has('top') ? ' open' : ''}><summary>Materials used, last 90 days (${J.size} job${J.size === 1 ? '' : 's'})</summary><table class="rptop"><thead><tr><th>Item</th><th>Jobs</th><th>% of jobs</th><th>Total used</th><th>Not on van</th></tr></thead><tbody>${
+      list.map(t => `<tr><td>${esc(Object.entries(t.names).sort((a, b) => b[1] - a[1])[0][0])}</td><td>${t.jobs.size}</td><td>${J.size ? Math.round(t.jobs.size / J.size * 100) + '%' : ''}</td><td>${t.qty}</td><td>${t.short || ''}</td></tr>`).join('')}</tbody></table>
+      <table class="rptop" style="margin-top:14px"><thead><tr><th>Who logged</th><th>Jobs</th><th>Not on van</th><th>Shop</th></tr></thead><tbody>${Object.entries(P).sort((a, b) => b[1].short - a[1].short || b[1].jobs.size - a[1].jobs.size).map(([n, p]) => `<tr><td>${esc(n)}</td><td>${p.jobs.size}</td><td>${p.short || ''}</td><td>${p.shop || ''}</td></tr>`).join('')}</tbody></table>
+      <p class="note">Not on van: how many times someone needed it and it was not there. That can mean a missed restock, missing material, or something the vans don't carry yet.</p></details>`;
   }
   const opened = new Set();
   document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.rpmore) d.open ? opened.add(d.dataset.rpmore) : opened.delete(d.dataset.rpmore); }, true);
@@ -98,30 +101,32 @@
 
   // ---------------------------------------------------------------- the form
   const dlg = document.createElement('dialog'); dlg.id = 'rpDlg'; dlg.setAttribute('aria-labelledby', 'rpT'); document.body.appendChild(dlg);
-  const D0 = () => draft[kind] || (draft[kind] = {id: newId(), text: '', job: '', need: 'Today', photo: null, items: [{q: '1', n: ''}], jobNo: '', shop: false, why: ''});
+  const noteAsk = d => d.urgent ? 'What do you need brought to you?' : d.shop ? 'What is it for?' : 'Note (optional)';
+  const sendTxt = () => kind === 'materials' && !D0().urgent ? 'Save materials' : 'Send to ' + KIND[kind].to;
+  const D0 = () => draft[kind] || (draft[kind] = {id: newId(), text: '', job: '', photo: null, items: [{q: '1', n: '', miss: false}], jobNo: '', shop: false, urgent: false});
   function draw(){
     const k = KIND[kind], d = D0();
     dlg.innerHTML = `<form><h3 id="rpT">${k.title}</h3>
       ${kind === 'injury' ? '<div class="rp911">Emergency? Call 911 first, then call Gabe or Jessie.</div>' : ''}
       ${kind === 'materials' ? `<label>Job number<input type="text" id="rpNo" inputmode="numeric" maxlength="40" value="${esc(d.jobNo)}"${d.shop ? ' disabled' : ''}></label>
       <label class="rpck"><input type="checkbox" id="rpShop"${d.shop ? ' checked' : ''}>For the shop, not a job</label>
-      <label id="rpWhyL"${d.shop ? ' hidden' : ''}>Why do you need it?<select id="rpWhy"><option value="">Choose one</option>${Object.keys(WHY).map(w => `<option value="${w}"${w === d.why ? ' selected' : ''}>${WHY[w]}</option>`).join('')}</select></label>
-      <div><div class="note">What do you need?</div>${d.items.map((x, i) => `<div class="rpit"><input type="number" min="1" max="9999" inputmode="numeric" data-rpq="${i}" value="${esc(x.q)}" aria-label="How many, item ${i + 1}"><input type="text" list="rpList" maxlength="120" autocomplete="off" data-rpn="${i}" value="${esc(x.n)}" placeholder="${i ? 'Another item' : 'Item and size'}" aria-label="Item ${i + 1}">${d.items.length > 1 ? `<button class="ghost" type="button" data-rpx="${i}" aria-label="Remove item ${i + 1}">&times;</button>` : ''}</div>`).join('')}
-      ${d.items.length < 20 ? '<button class="link" type="button" data-rpadd style="margin-top:8px">+ Add another item</button>' : ''}<datalist id="rpList">${names().map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
-      <label><span id="rpNl">${d.shop ? 'What is it for?' : 'Note (optional)'}</span><input type="text" id="rpText" maxlength="500" value="${esc(d.text)}"></label>` : `<label>${k.ask}<textarea id="rpText" maxlength="2000" placeholder="${esc(k.ph)}">${esc(d.text)}</textarea></label>
+      <div><div class="note">What did you use?</div>${d.items.map((x, i) => `<div class="rpit"><input type="number" min="1" max="9999" inputmode="numeric" data-rpq="${i}" value="${esc(x.q)}" aria-label="How many, item ${i + 1}"><input type="text" list="rpList" maxlength="120" autocomplete="off" data-rpn="${i}" value="${esc(x.n)}" placeholder="${i ? 'Another item' : 'Item and size'}" aria-label="Item ${i + 1}">${d.items.length > 1 ? `<button class="ghost" type="button" data-rpx="${i}" aria-label="Remove item ${i + 1}">&times;</button>` : ''}<label class="rpck rpm"><input type="checkbox" data-rpm="${i}"${x.miss ? ' checked' : ''}>Was not on the van</label></div>`).join('')}
+      ${d.items.length < 40 ? '<button class="link" type="button" data-rpadd style="margin-top:8px">+ Add another item</button>' : ''}<datalist id="rpList">${names().map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <label><span id="rpNl">${noteAsk(d)}</span><input type="text" id="rpText" maxlength="500" value="${esc(d.text)}"></label>
+      <label class="rpck"><input type="checkbox" id="rpUrg"${d.urgent ? ' checked' : ''}>I still need something brought to me</label>` : `<label>${k.ask}<textarea id="rpText" maxlength="2000" placeholder="${esc(k.ph)}">${esc(d.text)}</textarea></label>
       <label>Job or address (optional)<input type="text" id="rpJob" maxlength="200" value="${esc(d.job)}"></label>`}
-      ${kind === 'materials' ? `<label>When do you need it?<select id="rpNeed">${NEEDS.map(n => `<option${n === d.need ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
       <label>Photo (optional)<input type="file" id="rpPhoto" accept="image/*"></label><div class="note" id="rpPn">${d.photo ? 'Photo added: ' + esc(d.photo.name) : ''}</div>
       <p class="status" id="rpSt" role="status">${esc(note)}</p>
-      <div class="btns"><button class="ghost" type="button" data-rpclose>Cancel</button><button class="act" type="submit" id="rpSend"${busy ? ' disabled' : ''}>${busy ? 'Sending\u2026' : 'Send to ' + k.to}</button></div></form>`;
+      <div class="btns"><button class="ghost" type="button" data-rpclose>Cancel</button><button class="act" type="submit" id="rpSend"${busy ? ' disabled' : ''}>${busy ? 'Sending\u2026' : sendTxt()}</button></div></form>`;
   }
   const names = () => { const m = new Map(); [...RPS.filter(r => r.items).flatMap(r => r.items.map(i => i.n)), ...COMMON].forEach(n => { const k = itemKey(n); if (k && !m.has(k)) m.set(k, n); }); return [...m.values()]; };
-  const keep = () => { const d = D0(); if ($('rpNo')){ d.jobNo = $('rpNo').value; d.shop = $('rpShop').checked; d.why = $('rpWhy').value; dlg.querySelectorAll('[data-rpn]').forEach(x => { d.items[+x.dataset.rpn].n = x.value; }); dlg.querySelectorAll('[data-rpq]').forEach(x => { d.items[+x.dataset.rpq].q = x.value; }); } if ($('rpText')) d.text = $('rpText').value; if ($('rpJob')) d.job = $('rpJob').value; if ($('rpNeed')) d.need = $('rpNeed').value; };
-  const state = (b, m) => { busy = b; note = m; const s = $('rpSend'); if (s){ s.disabled = b; s.textContent = b ? 'Sending\u2026' : 'Send to ' + KIND[kind].to; } if ($('rpSt')) $('rpSt').textContent = m; };
+  const keep = () => { const d = D0(); if ($('rpNo')){ d.jobNo = $('rpNo').value; d.shop = $('rpShop').checked; d.urgent = $('rpUrg').checked; dlg.querySelectorAll('[data-rpn]').forEach(x => { d.items[+x.dataset.rpn].n = x.value; }); dlg.querySelectorAll('[data-rpq]').forEach(x => { d.items[+x.dataset.rpq].q = x.value; }); dlg.querySelectorAll('[data-rpm]').forEach(x => { d.items[+x.dataset.rpm].miss = x.checked; }); } if ($('rpText')) d.text = $('rpText').value; if ($('rpJob')) d.job = $('rpJob').value; };
+  const state = (b, m) => { busy = b; note = m; const s = $('rpSend'); if (s){ s.disabled = b; s.textContent = b ? 'Sending\u2026' : sendTxt(); } if ($('rpSt')) $('rpSt').textContent = m; };
   dlg.addEventListener('input', () => { keep(); if (!busy && note){ note = ''; $('rpSt').textContent = ''; } });
-  dlg.addEventListener('change', e => { if (e.target.id === 'rpShop'){ const on = e.target.checked; keep(); $('rpNo').disabled = on; $('rpWhyL').hidden = on; $('rpNl').textContent = on ? 'What is it for?' : 'Note (optional)'; } });
+  dlg.addEventListener('change', e => { if (e.target.id === 'rpShop'){ const on = e.target.checked; keep(); $('rpNo').disabled = on; $('rpNl').textContent = noteAsk(D0()); }
+    if (e.target.id === 'rpUrg'){ keep(); $('rpNl').textContent = noteAsk(D0()); $('rpSend').textContent = sendTxt(); if (e.target.checked) $('rpText').focus(); } });
   dlg.addEventListener('click', e => { const x = e.target.closest('[data-rpx],[data-rpadd]'); if (!x || busy) return; keep(); const d = D0();
-    if (x.dataset.rpx !== undefined) d.items.splice(+x.dataset.rpx, 1); else d.items.push({q: '1', n: ''}); draw(); const n = dlg.querySelectorAll('[data-rpn]'); n[n.length - 1].focus(); });
+    if (x.dataset.rpx !== undefined) d.items.splice(+x.dataset.rpx, 1); else d.items.push({q: '1', n: '', miss: false}); draw(); const n = dlg.querySelectorAll('[data-rpn]'); n[n.length - 1].focus(); });
   dlg.addEventListener('change', e => { if (e.target.id !== 'rpPhoto') return; const f = e.target.files[0]; if (!f) return;
     if (!/^image\//.test(ssFiles.typeOf(f)) || f.size > ssFiles.MAXB){ note = 'That photo can\'t be sent. Try another one.'; $('rpSt').textContent = note; e.target.value = ''; return; }
     D0().photo = f; $('rpPn').textContent = 'Photo added: ' + f.name; });
@@ -134,13 +139,14 @@
     if (!text && kind === 'injury') text = 'Someone was hurt. No details yet.';
     let extra = {};
     if (kind === 'materials'){
-      const items = d.items.map(x => ({q: Math.min(9999, Math.max(1, Math.round(+x.q) || 1)), n: x.n.trim().replace(/\s+/g, ' ')})).filter(x => x.n), no = d.shop ? '' : d.jobNo.replace(/[^\w-]/g, '');
+      const items = d.items.map(x => ({q: Math.min(9999, Math.max(1, Math.round(+x.q) || 1)), n: x.n.trim().replace(/\s+/g, ' '), ...(x.miss ? {miss: true} : {})})).filter(x => x.n), no = d.shop ? '' : d.jobNo.replace(/[^\w-]/g, '');
       if (!d.shop && !/\d{4}/.test(no)){ state(false, 'Add the job number this is for.'); $('rpNo').focus(); return; }
-      if (!d.shop && !WHY[d.why]){ state(false, 'Choose why you need it.'); $('rpWhy').focus(); return; }
-      if (!items.length){ state(false, d.photo ? 'Name the item in the photo.' : 'Add at least one item.'); dlg.querySelector('[data-rpn]').focus(); return; }
-      if (d.shop && !text){ state(false, 'Say what the shop needs it for.'); $('rpText').focus(); return; }
-      extra = {items, jobNo: no, shop: !!d.shop, why: d.shop ? '' : d.why, note: text, need: d.need};
-      text = (items.map(x => `${x.q} x ${x.n}`).join('\n') + (text ? '\nNote: ' + text : '')).slice(0, 2000);
+      if (d.urgent && !text){ state(false, 'Say what you need brought to you.'); $('rpText').focus(); return; }
+      if (!items.length && !d.urgent){ state(false, d.photo ? 'Name the item in the photo.' : 'Add at least one item.'); dlg.querySelector('[data-rpn]').focus(); return; }
+      if (d.shop && !text){ state(false, 'Say what the shop used it for.'); $('rpText').focus(); return; }
+      extra = {items, jobNo: no, shop: !!d.shop, urgent: !!d.urgent, note: text};
+      text = (d.urgent ? 'NEEDS NOW: ' + text + '\n' : '') + (items.map(x => `${x.q} x ${x.n}${x.miss ? ' (not on the van)' : ''}`).join('\n') + (text && !d.urgent ? '\nNote: ' + text : ''));
+      text = text.trim().slice(0, 2000);
     }
     if (!text && d.photo) text = 'See photo.';
     if (!text){ state(false, k.ask); $('rpText').focus(); return; }
@@ -159,7 +165,7 @@
       const rep = {kind, text, job: d.job.trim(), by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), done: '', ...extra, ...(file ? {file} : {})};
       // If the answer got lost on a weak signal, check whether it really did save before calling it failed.
       try { await ref.set(rep); } catch(err){ const got = await ref.get().catch(() => null); if (!got || !got.exists) throw err; }
-      delete draft[kind]; state(false, ''); dlg.close(); toast('Sent to ' + k.to + '.');
+      delete draft[kind]; state(false, ''); dlg.close(); toast(kind === 'materials' && !rep.urgent && !missing(rep) ? 'Materials saved.' : 'Sent to ' + k.to + '.');
     } catch(err){ state(false, 'That did not send. Your words are still here: check your signal and press Send again.' + (kind === 'injury' ? ' If you can\'t get through, call Gabe or Jessie.' : '')); }
   }
 
@@ -185,7 +191,7 @@
   function tell(){
     if (!loginsReady){ setTimeout(tell, 500); return; }
     const open = RPS.filter(r => !r.done && forMe(r));
-    if (known) open.filter(r => !known.has(r.id) && r.by !== ME_ID).forEach(r => toast(r.kind === 'materials' ? `${who(r)} needs materials` : r.kind === 'injury' ? `INJURY reported by ${who(r)}` : `${who(r)} reported a problem`));
+    if (known) open.filter(r => !known.has(r.id) && r.by !== ME_ID).forEach(r => toast(r.kind === 'materials' ? `${who(r)} ${r.urgent ? 'needs materials now' : 'was missing materials'}` : r.kind === 'injury' ? `INJURY reported by ${who(r)}` : `${who(r)} reported a problem`));
     known = new Set(RPS.map(r => r.id));
     window.ssBadges = {...(window.ssBadges || {}), reports: open.length}; document.dispatchEvent(new Event('ss:badges'));
     redraw();
