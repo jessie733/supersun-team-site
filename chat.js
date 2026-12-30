@@ -96,11 +96,14 @@
   const fileIcon = t => /pdf/.test(t) ? '&#128196;' : /sheet|excel|csv/.test(t) ? '&#128202;' : /video/.test(t) ? '&#127909;' : /image/.test(t) ? '&#128247;' : '&#128206;';
   const URLS = {};           // path -> {url, until}
   const hasUrl = p => URLS[p] && URLS[p].until > Date.now();
+  // A photo already on screen keeps the same address for most of an hour, so the phone reuses its copy instead of downloading it again.
+  const SHOWN = {}, retried = {};
+  const picUrl = p => SHOWN[p] && SHOWN[p].until > Date.now() ? SHOWN[p].url : '';
   async function signUrls(paths){
     const need = [...new Set(paths)].filter(p => p && !hasUrl(p)); if (!need.length) return false;
     try {
       const { data } = await SS.client.storage.from(BUCKET).createSignedUrls(need, 900);
-      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) URLS[r.path] = {url: r.signedUrl, until: Date.now() + 12 * 60000}; });
+      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) { URLS[r.path] = {url: r.signedUrl, until: Date.now() + 12 * 60000}; if (!picUrl(r.path)) SHOWN[r.path] = {url: r.signedUrl, until: Date.now() + 50 * 60000}; } });
       return true;
     } catch(e){ return false; }
   }
@@ -121,6 +124,7 @@
   }
   async function myUid(){ try { const { data } = await SS.client.auth.getSession(); return data && data.session && data.session.user && data.session.user.id; } catch(e){ return null; } }
   window.ssFiles = {prepare, myUid, signUrls, typeOf, MAXB, BUCKET, url: p => hasUrl(p) ? URLS[p].url : ''};   // field reports (reports.js) send photos the same way
+  window.ssUnsent = () => FILES.length > 0 || Object.values(drafts).some(t => String(t || '').trim());   // so an automatic update never loses a draft
   function addFiles(list){
     let bad = '';
     [...list].forEach(f => {
@@ -138,7 +142,7 @@
   function attHtml(m){
     const f = m.file; if (!f || !f.path) return '';
     const u = hasUrl(f.path) ? URLS[f.path].url : '';
-    if (isImg(f.type)) return `<a class="att" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><img class="chimg" ${u ? `src="${esc(u)}"` : ''} alt="${esc(f.name || 'Photo')}"${f.w && f.h ? ` width="${+f.w}" height="${+f.h}"` : ''}></a>`;
+    if (isImg(f.type)) return `<a class="att" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><img class="chimg" data-pic="${esc(f.path)}"${f.w && f.h ? ` loading="lazy" width="${+f.w}" height="${+f.h}"` : ''} ${picUrl(f.path) ? `src="${esc(picUrl(f.path))}"` : ''} alt="${esc(f.name || 'Photo')}"></a>`;
     // Videos play right in the conversation (iPhone and computer). The file link underneath still saves it.
     if (/^video\//.test(f.type || '')) return `<div class="att chvid">${u ? `<video controls playsinline preload="metadata" src="${esc(u)}#t=0.1" aria-label="${esc(f.name || 'Video')}"></video>` : '<div class="chvload">Loading video\u2026</div>'}
       <a class="chvname" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}">${esc(f.name || 'Video')}${f.size ? ' &middot; ' + sizeTxt(f.size) : ''}</a></div>`;
@@ -267,7 +271,12 @@
     if (toBottom || nearBottom) box.scrollTop = box.scrollHeight;
     box.querySelectorAll('video').forEach(v => { const go = () => { if (drawLater) drawList(false); }; v.addEventListener('pause', go); v.addEventListener('ended', go); });
     box.querySelectorAll('img.chimg').forEach(i => i.addEventListener('load', () => { if (toBottom || nearBottom) box.scrollTop = box.scrollHeight; }, {once: true}));
-    const missing = list.filter(m => m.file && m.file.path && !hasUrl(m.file.path)).map(m => m.file.path);
+    // A photo's address ran out before it was scrolled into view: get a new one (once a minute at most).
+    box.querySelectorAll('img.chimg').forEach(i => i.addEventListener('error', () => { const p = i.dataset.pic;
+      if (!p || Date.now() - (retried[p] || 0) < 60000) return;
+      retried[p] = Date.now(); delete SHOWN[p]; delete URLS[p];
+      signUrls([p]).then(ok => { if (ok && picUrl(p) && i.isConnected) i.src = picUrl(p); }); }));
+    const missing = list.filter(m => m.file && m.file.path && !(isImg(m.file.type) ? picUrl(m.file.path) : hasUrl(m.file.path))).map(m => m.file.path);
     if (missing.length) signUrls(missing).then(ok => { if (ok && $('chatList') === box) drawList(false); });
     $('chatSt').textContent = msg;
   }

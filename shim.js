@@ -118,7 +118,7 @@
   const FAST = ['progress', 'tasks', 'chat', 'dm'];   // shown on screen right away, before the database confirms
   const stores = {};                 // collection -> {rows, max, loaded, loading, dirty, subs, errs, touched}
   const docSubs = {};                // 'collection/id' -> Set of refresh functions (single documents, e.g. the cash plan)
-  const storeOf = c => stores[c] || (stores[c] = { c, rows: new Map(), max: '', loaded: false, loading: null, dirty: false, subs: new Set(), errs: new Set(), touched: new Map(), note: null });
+  const storeOf = c => stores[c] || (stores[c] = { c, rows: new Map(), max: '', loaded: false, loading: null, dirty: false, subs: new Set(), errs: new Set(), touched: new Map(), note: null, idsAt: 0 });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const newer = (a, b) => !b || (a && Date.parse(a) >= Date.parse(b));
@@ -154,7 +154,7 @@
         try {
           const rows = await pages(() => sb.from('docs').select('id,data,updated_at').eq('collection', c).order('id'));
           rows.forEach(r => put(s, r));
-          s.loaded = true; s.loading = null; notify(s);
+          s.loaded = true; s.loading = null; s.idsAt = Date.now(); notify(s);
           if (s.dirty) { s.dirty = false; catchUp([c]); }
           return;
         } catch (e) {
@@ -166,7 +166,9 @@
     })();
     return s.loading;
   }
-  // "What did I miss?": rows changed since the newest one we have, plus the list of ids (to notice deleted ones).
+  // "What did I miss?": rows changed since the newest one we have. The full list of ids (to notice deleted ones) is a much
+  // bigger download, so it is only fetched every few minutes, or when asked for (reconnecting, a failed save).
+  const IDS_EVERY = 300000;
   const sinceOf = s => {
     if (!s.max) return `collection.eq.${s.c}`;
     // Recent changes can reach the database slightly out of order, so look back a little when the newest one is recent.
@@ -174,7 +176,8 @@
     return `and(collection.eq.${s.c},updated_at.${recent ? 'gte' : 'gt'}."${recent ? new Date(Date.parse(s.max) - 120000).toISOString() : s.max}")`;
   };
   let catching = null, again = null;
-  function catchUp(cs) {
+  function catchUp(cs, full) {
+    if (full) cs.forEach(c => { if (stores[c]) stores[c].idsAt = 0; });
     if (catching) { again = new Set([...(again || []), ...cs]); return catching; }
     catching = runCatchUp(cs).catch(() => false).then(ok => { catching = null; const a = again; again = null; if (a) return catchUp([...a]); return ok; });
     return catching;
@@ -183,17 +186,18 @@
     const list = cs.map(c => stores[c]).filter(s => s && s.loaded);
     cs.forEach(c => { const s = stores[c]; if (s && !s.loaded) { if (s.loading) s.dirty = true; else if (s.subs.size) load(c); } });
     if (!list.length) return true;
-    const t0 = performance.now(), names = list.map(s => s.c);
+    const t0 = performance.now(), at = Date.now(), whole = list.filter(s => at - s.idsAt >= IDS_EVERY), names = whole.map(s => s.c);
+    whole.forEach(s => { s.idsAt = at; });
     const [rows, ids] = await Promise.all([
       pages(() => sb.from('docs').select('collection,id,data,updated_at').or(list.map(sinceOf).join(',')).order('collection').order('id')),
-      pages(() => sb.from('docs').select('collection,id').in('collection', names).order('collection').order('id'))
-    ]);
+      whole.length ? pages(() => sb.from('docs').select('collection,id').in('collection', names).order('collection').order('id')) : []
+    ]).catch(e => { whole.forEach(s => { s.idsAt = 0; }); throw e; });
     const changed = new Set(), have = {}; names.forEach(c => { have[c] = new Set(); });
     const mine = (s, id) => (s.touched.get(id) || 0) >= t0;     // we changed it ourselves since this check began
     rows.forEach(r => { const s = stores[r.collection]; if (!mine(s, r.id) && put(s, r)) changed.add(s); });
     ids.forEach(r => have[r.collection].add(r.id));
     const missing = [];
-    list.forEach(s => {
+    whole.forEach(s => {
       [...s.rows].forEach(([id, r]) => { if (!have[s.c].has(id) && !r.pending && !mine(s, id)) { s.rows.delete(id); changed.add(s); } });
       have[s.c].forEach(id => { if (!s.rows.has(id) && !mine(s, id)) missing.push([s, id]); });
       s.touched.forEach((t, id) => { if (t < t0) s.touched.delete(id); });
@@ -210,7 +214,7 @@
     return true;
   }
   const soon = {};                   // a short, shared delay before checking a list again
-  const checkSoon = (c, ms = 400) => { clearTimeout(soon[c]); soon[c] = setTimeout(() => catchUp([c]), ms); };
+  const checkSoon = (c, ms = 400, full) => { if (full && stores[c]) stores[c].idsAt = 0; clearTimeout(soon[c]); soon[c] = setTimeout(() => catchUp([c]), ms); };
 
   // One live channel for everything. The database only sends each person the rows they may see.
   let chan = null, chanDown = false;
@@ -219,7 +223,7 @@
     const ds = docSubs[c + '/' + row.id]; if (ds) ds.forEach(f => f());
     if (!s) return;
     if (!s.loaded) { s.dirty = true; return; }
-    if (p.eventType === 'DELETE') { if (!row.id) return checkSoon(c); s.touched.set(row.id, performance.now()); if (s.rows.delete(row.id)) notify(s); return; }
+    if (p.eventType === 'DELETE') { if (!row.id) return checkSoon(c, 400, true); s.touched.set(row.id, performance.now()); if (s.rows.delete(row.id)) notify(s); return; }
     if (!row.data || (p.errors && p.errors.length)) return checkSoon(c);     // too big to send live: fetch it
     if (put(s, row)) notify(s);
   }
@@ -230,7 +234,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, onEvent)
       .subscribe(status => {
         if (chan !== ch) return;
-        if (status === 'SUBSCRIBED') { chanDown = false; catchUp(Object.keys(stores)); }
+        if (status === 'SUBSCRIBED') { chanDown = false; catchUp(Object.keys(stores), true); }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           if (chanDown) return; chanDown = true;
           setTimeout(() => { chanDown = false; if (chan === ch && !document.hidden) openChan(); }, 3000);
@@ -261,9 +265,19 @@
     if (away > 2000) resume(away > 60000);
   });
   // Safety net: while the app is open, messages are re-checked every 20 seconds even if the live connection
-  // silently stopped (only new ones are downloaded), and a dead connection is rebuilt.
+  // silently stopped (only new ones are downloaded), and a dead connection is rebuilt. A screen nobody has touched
+  // for 5 minutes is checked every 2 minutes instead, and straight away when someone touches it again.
+  let usedAt = Date.now(), polledAt = 0;
+  const IDLE = 300000;
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => {
+    const was = usedAt; usedAt = Date.now();
+    if (usedAt - was > IDLE && ME.email) { polledAt = usedAt; catchUp(['chat', 'dm', 'reports']); }
+  }, { passive: true, capture: true }));
+  window.ssIdleFor = () => Date.now() - usedAt;
   setInterval(() => {
     if (document.hidden || !ME.email) return;
+    if (Date.now() - usedAt > IDLE && Date.now() - polledAt < 115000 && sb.realtime.isConnected()) return;
+    polledAt = Date.now();
     catchUp(['chat', 'dm', 'reports']);
     if (!sb.realtime.isConnected()) resume(true);
   }, 20000);
@@ -290,7 +304,7 @@
       if (!s || !s.loaded) return null;
       const cur = s.rows.get(id), data = next(cur ? cur.data : null);
       s.touched.set(id, performance.now());
-      if (data === undefined) { checkSoon(c, 0); return null; }
+      if (data === undefined) { checkSoon(c, 0, true); return null; }
       if (data === null) s.rows.delete(id);
       else s.rows.set(id, { data, u: cur ? cur.u : '', pending, good: pending ? good : undefined });
       notify(s); return s.rows.get(id) || 'gone';
@@ -302,7 +316,7 @@
         if (mark) {
           const cur = s.rows.get(id);
           if (cur === mark || (mark === 'gone' && !cur)) { good ? s.rows.set(id, good) : s.rows.delete(id); s.touched.set(id, performance.now()); notify(s); }
-          checkSoon(c);
+          checkSoon(c, 400, true);
         }
         throw err(error, 'write_failed');
       }

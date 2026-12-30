@@ -390,9 +390,9 @@
   // Phones keep the app open in the background for days. When it comes back to the front, check whether
   // a newer version was published and, if so, reload (unless the person is in the middle of typing).
   (() => {
-    const FILES = ['index.html', 'shim.js', 'employee.js', 'homework.js', 'library.js', 'lion.js', 'onboard.js', 'chat.js', 'nav.js', 'push.js'];
-    const stamp = () => Promise.all(FILES.map(f => fetch(f, {method: 'HEAD', cache: 'no-cache'})
-      .then(r => r.headers.get('etag') || r.headers.get('last-modified') || '').catch(() => ''))).then(a => a.every(Boolean) ? a.join('|') : '');
+    // index.html names the exact version of every script, so it changes whenever anything does.
+    const stamp = () => fetch('index.html', {method: 'HEAD', cache: 'no-cache'})
+      .then(r => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') || '' : '').catch(() => '');
     let first = '', hiddenAt = 0;
     stamp().then(s => { first = s; });
     document.addEventListener('visibilitychange', async () => {
@@ -400,8 +400,15 @@
       if (!first || Date.now() - hiddenAt < 60000) return;
       const now = await stamp(), a = document.activeElement;
       const typing = a && a.matches && a.matches('input,textarea') && a.value;
-      if (now && now !== first && !typing) location.reload();
+      if (now && now !== first && !typing && !(window.ssUnsent && ssUnsent()) && !(window.ssUnsentReport && ssUnsentReport())) location.reload();
     });
+    // A computer that shows the app all day never "comes back", so look every half hour too. Reload only if nobody has
+    // touched it for 10 minutes and nothing is half-typed, half-changed, open or playing.
+    const quiet = () => (window.ssIdleFor ? ssIdleFor() : 0) > 600000 && !(window.ssUnsent && ssUnsent()) && !(window.ssUnsentReport && ssUnsentReport())
+      && !document.querySelector('dialog[open]') && ![...document.querySelectorAll('video')].some(v => !v.paused)
+      && ![...document.querySelectorAll('textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])')].some(i => i.offsetParent && i.value !== i.defaultValue);
+    window.ssUpdateCheck = async () => { if (!first){ first = await stamp(); return false; } if (!quiet()) return false; const now = await stamp(); if (!now || now === first || !quiet()) return false; location.reload(); return true; };
+    setInterval(() => { if (!document.hidden) ssUpdateCheck(); }, 1800000);
   })();
 
   // Everyone lands on Today when the app opens. If sign-in already finished, init() has set the page (or put back the one from before a refresh).

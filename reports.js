@@ -105,6 +105,7 @@
   const dlg = document.createElement('dialog'); dlg.id = 'rpDlg'; dlg.setAttribute('aria-labelledby', 'rpT'); document.body.appendChild(dlg);
   const noteAsk = d => d.shop ? 'What is it for?' : 'Note (optional)';
   const sendTxt = () => KIND[kind].send || 'Send to ' + KIND[kind].to;
+  window.ssUnsentReport = () => busy || Object.values(draft).some(d => d.photo || [d.text, d.job, d.jobNo, d.note, ...d.items.map(i => i.n)].some(t => String(t || '').trim()));   // so an automatic update never loses a draft
   const D0 = () => draft[kind] || (draft[kind] = {id: newId(), text: '', job: '', photo: null, items: [{q: '1', n: '', miss: false}], jobNo: '', shop: false, need: 'Today'});
   function draw(){
     const k = KIND[kind], d = D0();
