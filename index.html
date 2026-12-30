@@ -390,7 +390,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   #cashView table.cards tr{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin:0 0 10px}
   #cashView table.cards td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-top:1px solid var(--line);padding:8px 0;white-space:normal;text-align:right;font-size:14px;box-shadow:none!important;min-width:0}
   #cashView table.cards td::before{content:attr(data-l);color:var(--muted);text-align:left;flex:0 1 auto;font-size:13px} #cashView table.cards td:not([data-l])::before{content:none}
-  #cashView table.cards td:empty{display:none!important} #cashView table.cards td.ttl{order:-1;border-top:0;font-weight:600;font-size:15.5px;text-align:left;display:block} #cashView table.cards td.ttl::before{content:none}
+  #cashView table.cards td:empty{display:none!important} #cashView table.cards td.ttl{order:-1;border-top:0;font-weight:600;font-size:15.5px;text-align:left;display:block} #cashView table.cards td.ttl::before{content:none} #cashView table.cards td.ttl button.link{margin-left:2px}
   #cashView table.cards tr.cur{border-left:4px solid var(--team)} #cashView table.cards tr.new{border-left:4px solid var(--sun)}
   #cashView table.cards input[type=number]{width:120px} #cashView table.cards input.sm{width:78px} #cashView table.cards input[type=text]{width:100%!important} #cashView table.cards input[type=date]{width:155px} #cashView table.cards select{max-width:200px}
   #cashView table.cards td.stk{display:block;text-align:left} #cashView table.cards td.stk::before{display:block;margin-bottom:4px} #cashView table.cards td.note{display:block;text-align:left} #cashView table.cards td.note::before{margin-right:8px}
@@ -1708,12 +1708,15 @@ function scrollCf(){ if (cfOne()) return; const w = $('cf').parentElement, t = $
 function phoneBar(R, one){
   if (!PHQ.matches){ $('ph').innerHTML = ''; return; }
   const {cols, y} = R, i = cols.indexOf(one), m = k => one ? R.cur(k, one) : null;
-  const box = (l, v) => `<div><small>${l}</small><b class="${v<-0.5?'neg':''}">${v==null ? '-' : fmt$(v)}</b></div>`;
+  const box = (l, v, sub) => `<div><small>${l}</small><b class="${v<-0.5?'neg':''}">${v==null ? '-' : fmt$(v)}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  // Money out = what was spent. The 2026 sheet nets transfers between accounts into its total, so take them back out and say them separately.
+  const out = one ? y==='26' ? cfVal26('k_out', one.idx) : m('k_out') : null, pf = one ? ['pf_o','pf_t','pf_p'].reduce((a,k) => a + num(m(k)), 0) : 0;
+  const mv = Math.abs(pf)<0.5 ? '' : pf>0 ? `after ${fmt$(pf)} moved to savings, taxes and owner's comp` : `after ${fmt$(-pf)} moved in from your other accounts`;
   const secs = R.rows.filter(r => r[0]==='sec').map(r => r[1]), anyOpen = secs.some(x => PH.open[x]);
   $('ph').innerHTML = (one ? `<div class="cfph"><button class="ghost" type="button" data-phs="-1" aria-label="Earlier"${i<1?' disabled':''}>&lsaquo;</button>
-      <select id="c_phSel" aria-label="Which ${{W:'week', M:'month', Q:'quarter'}[CF.per]}">${cols.map((c,j) => `<option value="${j}"${j===i?' selected':''}>${esc(c.total ? c.lab.replace('TOTAL','Total') : c.lab + ', 20' + y + (c.open ? ' (projected)' : ' (actual)'))}</option>`).join('')}</select>
+      <select id="c_phSel" aria-label="Which ${{W:'week', M:'month', Q:'quarter'}[CF.per]}">${cols.map((c,j) => `<option value="${j}"${j===i?' selected':''}>${esc(c.total ? c.lab.replace('TOTAL','Total') : c.lab + (c.open ? ' (projected)' : ' (actual)'))}</option>`).join('')}</select>
       <button class="ghost" type="button" data-phs="1" aria-label="Later"${i>=cols.length-1?' disabled':''}>&rsaquo;</button></div>
-      <div class="cfsum">${box('Money in', m('t_inc'))}${box('Money out', m('k_out'))}${box('Checking at the end', m('b_chk'))}${box('All accounts at the end', m('k_bal'))}</div>` : '')
+      <div class="cfsum">${box('Money in', m('t_inc'))}${box('Money out', out)}${box('Checking at the end', m('b_chk'), mv)}${box('All accounts at the end', m('k_bal'))}</div>` : '')
     + `<div class="cfbtns">${one ? `<button class="ghost" type="button" data-pho="1">${anyOpen ? 'Close all' : 'Open all'}</button>${CF.cmp==='N' || y==='26' && CF.cmp==='Y' ? `<button class="ghost" type="button" data-phe="1">${PH.empty ? 'Hide' : 'Show'} empty lines</button>` : ''}` : ''}<button class="ghost" type="button" data-phw="1">${PH.wide ? 'Show one at a time' : `See all ${{W:'weeks', M:'months', Q:'quarters'}[CF.per]}`}</button></div>`;
 }
 $('ph').addEventListener('change', e => { if (e.target.id==='c_phSel'){ PH.at = CFR.cols[+e.target.value].lab; renderWeekly(); } });
