@@ -377,7 +377,8 @@
     let h = `<div class="planhd" style="margin-top:0">${seg}${window.ssQuarterPctHtml ? '' : sumBar(ts)}</div>`;
     if (rvH) return h + rvH;
     if (window.ssQuarterPctHtml){ const ws = qWeeks(q); if (ws.length) h += window.ssQuarterPctHtml(p, gs, ts, ws[0].s, ws[ws.length-1].e + DAY); }
-    if (!gs.length && !ts.length) return h + `<div class="empty">No goals or tasks of yours run in ${QL[q-1].split(' (')[0]}.</div>`;
+    const pathQ = window.ssPathQHtml ? window.ssPathQHtml(p, q) : ''; h += pathQ;
+    if (!gs.length && !ts.length) return pathQ ? h : h + `<div class="empty">No goals or tasks of yours run in ${QL[q-1].split(' (')[0]}.</div>`;
     const now = w => t0 >= w.s && t0 <= w.e ? ' class="now"' : '';
     h += `<div class="qg"><table><thead><tr><th scope="col">Goal</th>${wks.map(w => `<th scope="col"${now(w)}>${md(w.s)}</th>`).join('')}</tr></thead><tbody>`;
     h += gs.map(g => { const s = gS(g), e = gE(g) ?? s;
@@ -480,7 +481,7 @@
     const sdocs = seatsOf(p).flatMap(x => [['jd', 'Job description', x], ['pa', 'Position agreement', x]]);
     const srow = ([w, k, x]) => w === 'pa' && POL['pa_' + x.id] ? polRow('pa_' + x.id, p, em) : `<div class="hrrow"><div class="tx"><b>${esc(k)}: ${esc(x.title)}</b><div class="note">${esc(k)} &middot; kept current from the org chart</div></div>
         <button class="link open" type="button" data-posdoc="${esc(x.id)}|${w}|${esc(p)}">Open</button></div>`;
-    let h = positionHtml(p, locked, em);
+    let h = (window.ssPathHtml ? window.ssPathHtml(p) : '') + positionHtml(p, locked, em);
     h += `<p class="note" style="max-width:80ch">${locked ? 'Your documents from Supersun. They open in Google Drive; if one says you need access, tell Jessie.' : `What ${esc(p)} sees under HR files: the company documents plus their own.`}</p>`;
     h += `<div class="wk hrsec"><h3>${locked ? 'My documents' : esc(p) + "'s documents"}</h3>${sdocs.map(srow).join('')}${mine.length ? group(mine) : sdocs.length ? '' : `<div class="note">${em ? 'Nothing here yet.' : esc(p) + " isn't on the team list yet."}</div>`}</div>`;
     const pols = POLKEYS.filter(k => POL[k]);
