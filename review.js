@@ -16,7 +16,7 @@
     .rvs{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
     .rvs .m{color:var(--muted);font-size:13px;text-align:right}.rvs .y{color:var(--good);font-weight:700}
     .rvr{border-top:1px solid var(--line);padding:12px 0}.rvr:first-of-type{border-top:0}.rvr .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-    body.ssnav .seg [data-qrev]{flex:1;white-space:normal;line-height:1.15;padding:6px 4px;font-size:13px}
+    body.ssnav .seg [data-qrev]{flex:1;white-space:normal;line-height:1.15;padding:6px 10px;font-size:13px}
     @media (max-width:600px){.rvs{grid-template-columns:20px minmax(0,1fr)}.rvs .m{grid-column:2;text-align:left}}`;
   document.head.appendChild(css);
   const busy = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('.rv') && /TEXTAREA|SELECT/.test(a.tagName)); };
@@ -28,7 +28,7 @@
     DB.doc('lion/' + sId(em)).onSnapshot(s => { SH[em] = s.exists ? JSON.parse(JSON.stringify(s.data())) : null; draw(); }, () => {});
   }
   const lines = t => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-  const bold = t => { const m = /^([^:]{2,40}): (.+)$/.exec(t); return m ? `<b>${esc(m[1])}.</b> ${esc(m[2])}` : esc(t); };
+  const bold = t => { const m = /^([^:]{2,40}): (.+)$/.exec(t); return m ? `<b>${esc(m[1])}:</b> ${esc(m[2])}` : esc(t); };
   const list = (r, k, ed, hint) => ed ? `<textarea data-rv="${k}" rows="${Math.max(3, lines(r[k]).length + 1)}" aria-label="${esc(hint)}" placeholder="One per line">${esc(r[k] || '')}</textarea>`
     : lines(r[k]).length ? `<ul>${lines(r[k]).map(x => `<li>${bold(x)}</li>`).join('')}</ul>` : '<p class="note">Nothing here yet.</p>';
   const when = d => /^\d{4}-/.test(d || '') ? md(D(d)) : '';
@@ -50,7 +50,7 @@
     const r = can ? draft : (shared || draft); if (!r) return '';
     const ed = can && editing, it = skills(r), done = it.filter(i => i[2]).length, first = String(p).split(' ')[0];
     let h = '<div class="rv">';
-    if (can) h += `<div class="rvb"><p class="note">${shared ? `Shared with ${esc(first)} ${esc(new Date(shared.sharedAt).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}))}. Changes you make here stay in your draft until you share again.` : `Draft. Only you and Gabe can see this until you share it.`}${msg ? ` <b role="status">${esc(msg)}</b>` : ''}</p>
+    if (can) h += `<div class="rvb"><p class="note">${shared ? `Shared with ${esc(first)} ${esc(new Date(shared.sharedAt).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}))}. Changes you make here stay in your draft until you share again.` : `Draft. Only leaders and your business coach can open this until you share it.`}${msg ? ` <b role="status">${esc(msg)}</b>` : ''}</p>
         <button class="ghost" type="button" data-rvedit>${ed ? 'Done editing' : 'Edit the words'}</button><button class="act" type="button" data-rvshare>${shared ? 'Share the changes' : 'Share with ' + esc(first)}</button></div>`;
     else if (!shared && draft) h += `<div class="rvb"><p class="note">Draft. ${esc(first)} can't see this yet. Open Leader tools to edit, rate and share it.</p></div>`;
     h += `<div class="wk qpace"><h3>Q4 2026 in review: October 5 to December 31</h3>

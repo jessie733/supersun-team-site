@@ -38,7 +38,11 @@
   .cmsg .meta button{font-size:11px}
   #chatForm{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
   #chatText{flex:1;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;resize:none;min-height:44px;max-height:160px;background:var(--panel);color:var(--ink)}
-  #chatSend{min-height:44px} #chStart:disabled{opacity:.45;cursor:default}
+  #chatSend{min-height:44px;touch-action:manipulation} #chatSend:disabled{opacity:.55;cursor:default}
+  .chmic{padding:0;font:inherit} .chmic[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff;animation:chmic 1.6s ease-in-out infinite}
+  @keyframes chmic{50%{opacity:.65}} @media (prefers-reduced-motion:reduce){.chmic[aria-pressed=true]{animation:none}}
+  @media (max-width:899px){#chatForm .chmic{display:none}}
+  #chStart:disabled{opacity:.45;cursor:default}
   .chclip{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;cursor:pointer;color:var(--navy)}
   .chclip:focus-within{outline:2px solid var(--navy)} .chclip input{position:absolute;width:1px;height:1px;opacity:0}
   .chclip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -72,6 +76,8 @@
   let cur = null;            // null = conversation list, 'new' = picking people, 'team' or a conversation key
   const pending = {};        // conversations started but with no messages yet: key -> member emails
   let FILES = [];            // files picked for the next message
+  const drafts = {};         // half-typed messages, kept per conversation while the app is open
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   // Reactions: the database keeps them on the message as reacts = {like: [emails], ...} (see supabase/22_reactions.sql).
   const RX = [['like','\u{1F44D}','Like'],['love','\u2764\uFE0F','Love'],['haha','\u{1F602}','Haha'],['wow','\u{1F62E}','Wow'],['party','\u{1F389}','Celebrate'],['thanks','\u{1F64F}','Thanks']];
   let pickFor = null;        // message id whose reaction picker is open
@@ -90,11 +96,14 @@
   const fileIcon = t => /pdf/.test(t) ? '&#128196;' : /sheet|excel|csv/.test(t) ? '&#128202;' : /video/.test(t) ? '&#127909;' : /image/.test(t) ? '&#128247;' : '&#128206;';
   const URLS = {};           // path -> {url, until}
   const hasUrl = p => URLS[p] && URLS[p].until > Date.now();
+  // A photo already on screen keeps the same address for most of an hour, so the phone reuses its copy instead of downloading it again.
+  const SHOWN = {}, retried = {};
+  const picUrl = p => SHOWN[p] && SHOWN[p].until > Date.now() ? SHOWN[p].url : '';
   async function signUrls(paths){
     const need = [...new Set(paths)].filter(p => p && !hasUrl(p)); if (!need.length) return false;
     try {
       const { data } = await SS.client.storage.from(BUCKET).createSignedUrls(need, 900);
-      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) URLS[r.path] = {url: r.signedUrl, until: Date.now() + 12 * 60000}; });
+      (data || []).forEach(r => { if (r && r.signedUrl && !r.error) { URLS[r.path] = {url: r.signedUrl, until: Date.now() + 12 * 60000}; if (!picUrl(r.path)) SHOWN[r.path] = {url: r.signedUrl, until: Date.now() + 50 * 60000}; } });
       return true;
     } catch(e){ return false; }
   }
@@ -114,6 +123,8 @@
     return {blob: f, type: t, name: f.name};
   }
   async function myUid(){ try { const { data } = await SS.client.auth.getSession(); return data && data.session && data.session.user && data.session.user.id; } catch(e){ return null; } }
+  window.ssFiles = {prepare, myUid, signUrls, typeOf, MAXB, BUCKET, url: p => hasUrl(p) ? URLS[p].url : ''};   // field reports (reports.js) send photos the same way
+  window.ssUnsent = () => FILES.length > 0 || Object.values(drafts).some(t => String(t || '').trim());   // so an automatic update never loses a draft
   function addFiles(list){
     let bad = '';
     [...list].forEach(f => {
@@ -131,7 +142,7 @@
   function attHtml(m){
     const f = m.file; if (!f || !f.path) return '';
     const u = hasUrl(f.path) ? URLS[f.path].url : '';
-    if (isImg(f.type)) return `<a class="att" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><img class="chimg" ${u ? `src="${esc(u)}"` : ''} alt="${esc(f.name || 'Photo')}"${f.w && f.h ? ` width="${+f.w}" height="${+f.h}"` : ''}></a>`;
+    if (isImg(f.type)) return `<a class="att" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}"><img class="chimg" data-pic="${esc(f.path)}"${f.w && f.h ? ` loading="lazy" width="${+f.w}" height="${+f.h}"` : ''} ${picUrl(f.path) ? `src="${esc(picUrl(f.path))}"` : ''} alt="${esc(f.name || 'Photo')}"></a>`;
     // Videos play right in the conversation (iPhone and computer). The file link underneath still saves it.
     if (/^video\//.test(f.type || '')) return `<div class="att chvid">${u ? `<video controls playsinline preload="metadata" src="${esc(u)}#t=0.1" aria-label="${esc(f.name || 'Video')}"></video>` : '<div class="chvload">Loading video\u2026</div>'}
       <a class="chvname" ${u ? `href="${esc(u)}"` : ''} target="_blank" rel="noopener" data-att="${esc(f.path)}">${esc(f.name || 'Video')}${f.size ? ' &middot; ' + sizeTxt(f.size) : ''}</a></div>`;
@@ -227,12 +238,14 @@
       ${cur === TEAMKEY ? '<div class="chwho2">Everyone on the team sees these messages.</div>' : `<div class="chwho2">Private: only ${o.length > 1 ? 'you, ' + esc(titleOf(cur)) : 'you and ' + esc(titleOf(cur))} can see this.</div>`}
       <div id="chatList" aria-live="polite"></div>
       <form id="chatForm" autocomplete="off"><label class="sr-only" for="chatText">Message</label>
-        <textarea id="chatText" rows="1" maxlength="2000" placeholder="Message ${esc(cur === TEAMKEY ? 'the team' : titleOf(cur))}"></textarea>
         <label class="chclip" title="Attach a photo or file"><input type="file" id="chFile" multiple accept="${ACCEPT}" aria-label="Attach a photo or file">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.6 20a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.6 7.4"/></svg></label>
+        ${Speech ? `<button class="chclip chmic" type="button" id="chMic" aria-pressed="false" aria-label="Dictate a message" title="Dictate a message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>` : ''}
+        <textarea id="chatText" rows="1" maxlength="2000" placeholder="Message ${esc(cur === TEAMKEY ? 'the team' : titleOf(cur))}"></textarea>
         <button class="act" type="submit" id="chatSend">Send</button></form>
       <div id="chFiles"></div>
-      <p class="status" id="chatSt"></p>`;
+      <p class="status" id="chatSt" role="status"></p>`;
+    if (drafts[cur]){ $('chatText').value = drafts[cur]; grow(); }
   }
   let drawLater = false;
   function drawList(toBottom){
@@ -251,14 +264,19 @@
       h += `<div class="cmsg${mine ? ' me' : ''}">${group && !mine && m.by !== lastBy ? `<div class="cwho">${esc(m.byName || nameOf(m.by))}</div>` : ''}
         ${attHtml(m)}${m.text ? `<div class="bub">${esc(m.text)}</div>` : ''}
         ${reactsHtml(m)}
-        <div class="meta">${esc(when(m.at))} &middot; <button class="link" type="button" data-rpick="${esc(m.id)}" aria-expanded="${pickFor === m.id}">${pickFor === m.id ? 'Close' : 'React'}</button>${canDel ? ` &middot; <button class="link" type="button" data-chdel="${esc(m.id)}">Delete</button>` : ''}</div></div>`;
+        <div class="meta">${m.pending ? 'Sending&hellip;' : esc(when(m.at))} &middot; <button class="link" type="button" data-rpick="${esc(m.id)}" aria-expanded="${pickFor === m.id}">${pickFor === m.id ? 'Close' : 'React'}</button>${canDel ? ` &middot; <button class="link" type="button" data-chdel="${esc(m.id)}">Delete</button>` : ''}</div></div>`;
       lastBy = m.by;
     });
     box.innerHTML = h;
     if (toBottom || nearBottom) box.scrollTop = box.scrollHeight;
     box.querySelectorAll('video').forEach(v => { const go = () => { if (drawLater) drawList(false); }; v.addEventListener('pause', go); v.addEventListener('ended', go); });
     box.querySelectorAll('img.chimg').forEach(i => i.addEventListener('load', () => { if (toBottom || nearBottom) box.scrollTop = box.scrollHeight; }, {once: true}));
-    const missing = list.filter(m => m.file && m.file.path && !hasUrl(m.file.path)).map(m => m.file.path);
+    // A photo's address ran out before it was scrolled into view: get a new one (once a minute at most).
+    box.querySelectorAll('img.chimg').forEach(i => i.addEventListener('error', () => { const p = i.dataset.pic;
+      if (!p || Date.now() - (retried[p] || 0) < 60000) return;
+      retried[p] = Date.now(); delete SHOWN[p]; delete URLS[p];
+      signUrls([p]).then(ok => { if (ok && picUrl(p) && i.isConnected) i.src = picUrl(p); }); }));
+    const missing = list.filter(m => m.file && m.file.path && !(isImg(m.file.type) ? picUrl(m.file.path) : hasUrl(m.file.path))).map(m => m.file.path);
     if (missing.length) signUrls(missing).then(ok => { if (ok && $('chatList') === box) drawList(false); });
     $('chatSt').textContent = msg;
   }
@@ -282,10 +300,10 @@
     if (error){ m.reacts = before; msg = 'That reaction did not save.'; drawList(false); }
   }
   function open(key, push){
-    cur = key; msg = ''; shown = ''; FILES = []; pickFor = null;
+    stopMic(); cur = key; msg = ''; shown = ''; FILES = []; pickFor = null;
     // Keep at most ONE back step for an open conversation. Opening another chat (from the list, the Messages tab or an alert)
     // replaces that step instead of stacking a new one, so Back always lands on the list in one tap and never on an older chat.
-    if (push !== false){ if (history.state && history.state.ssChat) history.replaceState({ssChat: key}, ''); else history.pushState({ssChat: key}, ''); }
+    if (push !== false){ if (history.state && history.state.ssChat) history.replaceState(ssStep({ssChat: key}), ''); else history.pushState(ssStep({ssChat: key}), ''); }
     draw(true); window.scrollTo(0, 0);
     if (key !== null && key !== 'new'){ const t = $('chatText'); if (t && matchMedia('(min-width:900px)').matches) t.focus(); }
   }
@@ -295,11 +313,12 @@
     const k = (e.state && e.state.ssChat) || null;
     // Back (or forward) never opens a conversation, it only ever returns to the list. Older app versions left extra
     // chat steps behind; landing on one of those used to reopen a different person's chat.
-    if (k) history.replaceState(null, '');
+    if (k) history.replaceState(ssStep(), '');
     if (cur !== null) open(null, false);
   });
+  window.ssChatHome = () => { stopMic(); cur = null; shown = ''; };   // Back to Messages from another section: the list
   // Tapping the Messages tab always goes back to the conversation list.
-  document.addEventListener('click', e => { if (e.target.closest('[data-tab="msgs"]')){ cur = null; shown = ''; if (history.state && history.state.ssChat) history.back(); } }, true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-tab="msgs"]')){ stopMic(); cur = null; shown = ''; if (history.state && history.state.ssChat) history.back(); } }, true);
 
   view.addEventListener('click', async e => {
     const o = e.target.closest('[data-open]'); if (o) return open(o.dataset.open);
@@ -309,7 +328,7 @@
       if (!picked.size) return;
       const key = keyOf([ME_ID, ...picked]);
       if (!msgsIn(key).length) pending[key] = membersOf(key);
-      cur = key; shown = ''; FILES = []; history.replaceState({ssChat: key}, ''); draw(true);
+      cur = key; shown = ''; FILES = []; history.replaceState(ssStep({ssChat: key}), ''); draw(true);
       const t = $('chatText'); if (t) t.focus(); return;
     }
     const rp = e.target.closest('[data-rpick]'); if (rp){ pickFor = pickFor === rp.dataset.rpick ? null : rp.dataset.rpick; drawList(false); return; }
@@ -384,11 +403,11 @@
     const db = await claude.use('db'); if (!db) return;
     SS.client.rpc('team_people').then(r => { PEOPLE = (r && r.data) || []; if (isChat()) draw(false); }, () => {});
     db.collection('chat').onSnapshot(s => {
-      TEAMMSG = s.docs.map(d => ({id: d.id, uid: 'c:' + d.id, key: TEAMKEY, ...d.data()})).filter(m => m.text || m.file).sort(byTime);
+      TEAMMSG = s.docs.map(d => ({pending: d.pending, id: d.id, uid: 'c:' + d.id, key: TEAMKEY, ...d.data()})).filter(m => m.text || m.file).sort(byTime);
       gotTeam = true; changed();
     }, () => { gotTeam = true; if (isChat() && $('chatList')) $('chatList').innerHTML = '<p class="note">Messages could not load. Check your connection and reopen the app.</p>'; });
     db.collection('dm').onSnapshot(s => {
-      DMS = s.docs.map(d => { const x = d.data(); return {id: d.id, uid: 'd:' + d.id, ...x, key: keyOf(x.members || [])}; })
+      DMS = s.docs.map(d => { const x = d.data(); return {pending: d.pending, id: d.id, uid: 'd:' + d.id, ...x, key: keyOf(x.members || [])}; })
         .filter(m => (m.text || m.file) && (m.members || []).includes(ME_ID)).sort(byTime);
       gotDm = true; changed();
     }, () => { gotDm = true; changed(); });
@@ -396,38 +415,93 @@
   })();
   document.addEventListener('visibilitychange', markRead);
 
-  let sending = false;
+  let sending = false;       // files are on their way
+  const newMsg = (key, extra) => ({text: '', by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), ...(key === TEAMKEY ? {} : {members: membersOf(key)}), ...extra});
+  const collOf = key => key === TEAMKEY ? 'chat' : 'dm';
+  function setText(key, text){ if (text) drafts[key] = text; else delete drafts[key]; if (cur === key && $('chatText')){ $('chatText').value = text; grow(); } }
+  function say(key, t){ if (cur !== key) return; msg = t; if ($('chatSt')) $('chatSt').textContent = t; }
+  // Text shows in the conversation the moment Send is pressed ("Sending..." until it is saved). If it fails, the words come back to the box.
+  function sendText(key, text){
+    setText(key, ''); say(key, '');
+    DB.collection(collOf(key)).add(newMsg(key, {text})).then(() => {}, () => {
+      const now = drafts[key] || ''; setText(key, now ? text + '\n' + now : text);
+      if (cur === key) say(key, 'That message did not send. It is back in the box: check your connection and try again.');
+      else toast('A message did not send. Open that conversation to try again.'); });
+  }
   async function send(){
     const ta = $('chatText'), text = ta.value.trim(), key = cur;
     if ((!text && !FILES.length) || !key || sending) return;
-    if (!ME_ID){ $('chatSt').textContent = 'Sign in to send messages.'; return; }
-    sending = true; $('chatSend').disabled = true; msg = '';
-    const team = key === TEAMKEY, coll = team ? 'chat' : 'dm';
-    const post = extra => DB.collection(coll).add({text: '', by: ME_ID, byName: myPerson || ME_ID, at: new Date().toISOString(), ...(team ? {} : {members: membersOf(key)}), ...extra});
+    if (!ME_ID || !DB){ $('chatSt').textContent = ME_ID ? 'Still connecting. Try again in a moment.' : 'Sign in to send messages.'; return; }
+    stopMic(); ta.focus();
+    if (!FILES.length){ sendText(key, text); drawList(true); return; }
+    sending = true; $('chatSend').disabled = true;
+    const files = FILES; let words = text, bad = null;
     try {
-      if (FILES.length){
-        const uid = await myUid(); if (!uid) throw new Error('no user');
-        const files = FILES.slice(); let first = true;
-        for (const f of files){
-          $('chatSt').textContent = `Sending ${f.name}...`;
-          const p = await prepare(f), rnd = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
-          const path = `${team ? 'team' : 'dm'}/${uid}/${rnd}/${p.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file'}`;
-          const { error } = await SS.client.storage.from(BUCKET).upload(path, p.blob, {contentType: p.type, upsert: false});
-          if (error) throw error;
-          const file = {path, name: p.name, type: p.type, size: p.blob.size}; if (p.w) { file.w = p.w; file.h = p.h; }
-          await post({file, ...(first && text ? {text} : {})});
-          FILES.splice(FILES.indexOf(f), 1); drawFiles();
-          if (first && text){ ta.value = ''; ta.style.height = ''; } first = false;
-        }
+      const uid = await myUid(); if (!uid) throw new Error('no user');
+      while (files.length){
+        const f = bad = files[0]; say(key, `Sending ${f.name}...`);
+        const p = await prepare(f), rnd = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+        const path = `${key === TEAMKEY ? 'team' : 'dm'}/${uid}/${rnd}/${p.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file'}`;
+        const { error } = await SS.client.storage.from(BUCKET).upload(path, p.blob, {contentType: p.type, upsert: false});
+        if (error) throw error;
+        const file = {path, name: p.name, type: p.type, size: p.blob.size}; if (p.w) { file.w = p.w; file.h = p.h; }
+        await DB.collection(collOf(key)).add(newMsg(key, {file, ...(words ? {text: words} : {})}));
+        files.shift(); bad = null; if (FILES === files) drawFiles();
+        // Keep anything typed while the file was going out.
+        if (words){ const d = cur === key && $('chatText') ? $('chatText').value : drafts[key] || ''; setText(key, d.trim() === words ? '' : d.startsWith(words) ? d.slice(words.length).trim() : d); words = ''; }
       }
-      if (ta.value.trim()){ await post({text: ta.value.trim()}); ta.value = ''; ta.style.height = ''; }
-    } catch(e){ msg = FILES.length ? `${FILES[0].name} did not send. Check your connection and try again.` : 'That message did not send. Try again.'; }
-    sending = false; $('chatSend').disabled = false; $('chatSt').textContent = msg; drawFiles();
-    if (cur === key) ta.focus();
+      say(key, '');
+    } catch(e){ const t = `${bad ? bad.name : 'That file'} did not send. Check your connection and try again.`; if (cur === key) say(key, t); else toast(t); }
+    sending = false; if ($('chatSend')) $('chatSend').disabled = false; if (FILES === files) drawFiles();
   }
   view.addEventListener('submit', e => { e.preventDefault(); send(); });
   view.addEventListener('keydown', e => { if (e.target.id === 'chatText' && e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
-  view.addEventListener('input', e => { if (e.target.id !== 'chatText') return; const t = e.target; t.style.height = ''; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; });
+  view.addEventListener('input', e => { if (e.target.id !== 'chatText') return; stopMic(); drafts[cur] = e.target.value; grow(); });
+  // Pressing Send must not close the phone's keyboard first: that moves the page, and the tap can land on something else.
+  view.addEventListener('mousedown', e => { if (e.target.closest('#chatSend')) e.preventDefault(); });
+
+  // ---------------------------------------------------------------- dictation (computers)
+  // Click the mic, talk, check the words, then Send. Nothing is sent until Send.
+  // Where the browser can turn speech into text on the computer itself, that is always used, so no audio leaves it.
+  // Other browsers use their maker's speech service (Google for older Chrome, Apple for Safari).
+  function grow(){ const t = $('chatText'); if (!t) return; t.style.height = ''; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; t.scrollTop = t.scrollHeight; }
+  let mic = null, micBusy = false;
+  async function micLocal(lang){   // 'yes' = on this computer, 'no' = this browser can't, 'wait' = its language file is not ready
+    if (typeof Speech.available !== 'function') return 'no';
+    const o = {langs: [lang], processLocally: true};
+    try {
+      const a = await Speech.available(o);
+      if (a === 'available') return 'yes'; if (a === 'unavailable') return 'no';
+      micSay('Getting dictation ready on this computer. This happens once...');
+      return await Speech.install(o) ? 'yes' : 'wait';
+    } catch(e){ return 'no'; }
+  }
+  function micLook(on){ const b = $('chMic'); if (!b) return; b.setAttribute('aria-pressed', on); b.title = on ? 'Stop dictating' : 'Dictate a message'; b.setAttribute('aria-label', b.title); }
+  function micSay(t){ msg = t; const s = $('chatSt'); if (s) s.textContent = t; }
+  // drop = ignore anything still being worked out (the message was sent, edited or left)
+  function stopMic(drop = true){ const r = mic; if (!r) return; if (drop){ mic = null; r.drop = true; micLook(false); micSay(''); } try { drop ? r.abort() : r.stop(); } catch(e){} }
+  async function startMic(){
+    const key = cur, lang = navigator.language || 'en-US'; if (micBusy) return;
+    micBusy = true; const how = await micLocal(lang); micBusy = false;
+    const ta = $('chatText'); if (!ta || cur !== key) return;
+    if (how === 'wait') return micSay('Dictation is not ready on this computer yet. Try again in a few minutes.');
+    const r = new Speech(); mic = r; r.lang = lang; if (how === 'yes') r.processLocally = true; r.continuous = true; r.interimResults = true;
+    const before = ta.value.slice(0, ta.selectionStart), after = ta.value.slice(ta.selectionEnd);
+    r.onresult = e => {
+      if (r.drop || cur !== key) return;
+      const said = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join(' ').replace(/ ([.,!?])/g, '$1'), t = $('chatText'); if (!t) return;
+      const a = before + (before && !/\s$/.test(before) && said ? ' ' : '') + said;
+      t.value = (a + (after && !/^\s/.test(after) && said ? ' ' : '') + after).slice(0, 2000);
+      t.selectionStart = t.selectionEnd = Math.min(a.length, t.value.length); drafts[key] = t.value; grow();
+    };
+    r.onerror = e => { if (r.drop) return; r.bad = {'not-allowed': 'The microphone is blocked. Allow it for this site in your browser settings, then try again.', 'service-not-allowed': 'Dictation is turned off in this browser.',
+      'audio-capture': 'No microphone was found.', network: 'Dictation needs an internet connection.', 'no-speech': "Didn't hear anything. Click the mic to try again."}[e.error] || 'Dictation stopped. Click the mic to try again.'; };
+    r.onend = () => { if (mic === r) mic = null; if (r.drop) return; micLook(false); micSay(r.bad || ''); };
+    try { r.start(); micLook(true); micSay('Listening. Click the mic again when you are done.'); ta.focus(); }
+    catch(e){ mic = null; micLook(false); micSay('Dictation could not start. Try again.'); }
+  }
+  view.addEventListener('click', e => { if (!e.target.closest('#chMic')) return; mic ? stopMic(false) : startMic(); });
+  view.addEventListener('keydown', e => { if (e.key === 'Escape' && mic){ e.preventDefault(); stopMic(false); } });
 
   if (isChat()) renderMe();
 })();

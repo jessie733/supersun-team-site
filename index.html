@@ -440,7 +440,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div class="tiles" id="c_tiles"></div>
     <div class="grid2">
       <div class="panel"><h3 style="margin-top:0">Cash at the end of each week</h3><div id="c_chart"></div>
-        <div class="legend"><span><i style="background:var(--navy)"></i>Total cash, all 4 accounts</span><span><i style="background:var(--sun)"></i>Checking (goal: stay at $20K)</span><span><i style="background:var(--good)"></i>Profit (MMA)</span><span><i style="background:var(--bad)"></i>Cushion</span></div>
+        <div class="legend"><span><i style="background:var(--navy)"></i>Total cash, all 4 accounts</span><span><i style="background:var(--sun)"></i><span id="c_chkGoal">Checking</span></span><span><i style="background:var(--good)"></i>Profit (MMA)</span><span><i style="background:var(--bad)"></i>Cushion</span></div>
       </div>
       <div class="panel"><h3 style="margin-top:0">Plan vs goal by quarter</h3><div class="scroll" style="border:0"><table id="c_qtable"></table></div>
         <p class="note">Profit = net operating profit (P&amp;L view): sales minus job costs and expenses. Loans, vehicle down payments, owner draws and taxes are left out.</p></div>
@@ -500,7 +500,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <p class="note" style="margin-top:0">Finds the price increase that lands net operating profit on your goal. It raises service sales from each date (not the big project or Hive), and materials and card fees rise with it.</p>
       <div class="solver">
         <label class="tog" for="c_solveGoal">Profit goal $ <input type="number" id="c_solveGoal" step="5000"></label>
-        <div class="seg" role="group" aria-label="Price increase timing"><button type="button" id="c_stp3">3 steps: Jan 4, Apr 5, Jul 5</button><button type="button" id="c_stp1">1 step: Jan 4</button></div>
+        <div class="seg" role="group" aria-label="Price increase timing"><button type="button" id="c_stp3">3 steps</button><button type="button" id="c_stp1">1 step</button></div>
         <button class="act" type="button" id="c_solve">Set price increases</button>
         <div class="res" id="c_solveRes"></div>
       </div>
@@ -523,7 +523,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="config.js?v=b35ec931"></script>
-<script src="shim.js?v=7f3c9057"></script>
+<script src="shim.js?v=c7670363"></script>
 <script>
 const DAY = 86400000;
 const D = s => { const [y,m,d] = String(s).split('-').map(Number); return Date.UTC(y, m-1, d); };
@@ -616,7 +616,10 @@ const gS = g => g.start ? D(g.start) : null, gE = g => g.end ? D(g.end) : gS(g);
 function groupOf(g){ if (g.top) return 'top'; const s = gS(g), e = gE(g); if (s==null) return 'off';
   if (e!=null && (e-s)/DAY >= 300) return 'all'; return 'q' + Math.ceil(M(Math.max(s, D('2027-01-01')))/3); }
 const GROUPS = [['top','TOP GOALS 2027'],['q1','Q1  JAN - MAR'],['q2','Q2  APR - JUN'],['q3','Q3  JUL - SEP'],['q4','Q4  OCT - DEC'],['all','ALL YEAR'],['off','NO DATES YET']];
+let ganttOld = false;   // the goals page changed while it was off screen; it is drawn when someone opens it
 function renderGantt(){
+  if ($('goalsView').hidden){ ganttOld = true; return; }
+  ganttOld = false;
   const zoom = V.zoom;
   $('zoom').innerHTML = ['Year','Q1','Q2','Q3','Q4'].map((l,i) => `<button type="button" data-z="${i}" aria-pressed="${zoom===i}">${l}${i?' by week':''}</button>`).join('');
   const owners = [...new Set(POS.concat(allGoals().map(g=>g.owner).filter(Boolean)))];
@@ -749,6 +752,7 @@ function renderMe(){
   const me = locked ? myPerson : (V.me || ''), on = vv==='me', org = vv==='org', gl = vv==='goals', cash = vv==='cash', all = vv==='all', tm = !on && !org && !gl && !cash && !all;
   $('vTeam').setAttribute('aria-pressed', tm); $('vGoals').setAttribute('aria-pressed', gl); $('vMe').setAttribute('aria-pressed', on); $('vOrg').setAttribute('aria-pressed', org); $('vCash').setAttribute('aria-pressed', cash); $('vAll').setAttribute('aria-pressed', all);
   $('meWrap').hidden = !on || locked; $('teamView').hidden = !tm; $('goalsView').hidden = !gl; $('meView').hidden = !on; $('orgView').hidden = !org; $('cashView').hidden = !cash; $('allView').hidden = !all;
+  if (gl && ganttOld) renderGantt();
   document.querySelector('.vm').style.display = (cash || all || on) ? 'none' : '';
   if (cash){ loadCash(); return; }
   if (org){ renderOrg(); return; }
@@ -894,9 +898,9 @@ async function loadCash(){
   if (cashLoading || !DB || !SEE) return; cashLoading = true;
   const note = document.getElementById('c_loadNote'); note.textContent = 'Loading the cash plan...';
   const tm = setTimeout(() => { if (!CASH) note.textContent = "Can't reach the cash plan yet. Check your connection."; }, 10000);
-  try { const s = await DB.doc('exec/model').get(); clearTimeout(tm);
-    if (!s.exists){ note.textContent = 'The cash plan has not been loaded into this board yet.'; cashLoading = false; return; }
-    note.textContent = ''; CASH = startCash(JSON.parse(s.data().json)); }
+  try { const [s, r] = await Promise.all([DB.doc('exec/model').get(), DB.doc('exec/rules').get()]); clearTimeout(tm);
+    if (!s.exists || !r.exists){ note.textContent = 'The cash plan has not been loaded into this board yet.'; cashLoading = false; return; }
+    note.textContent = ''; CASH = startCash(JSON.parse(s.data().json), JSON.parse(r.data().json)); }
   catch(e){ clearTimeout(tm); note.textContent = 'The cash plan is only open to Jessie and Gabe.'; cashLoading = false; }
 }
 // ------------------------------------------------------------- org chart: 2027 career ladder
@@ -1117,7 +1121,12 @@ init();
 
 // ======================= cash plan (leaders only; model comes from the db)
 let CASH = null;
-function startCash(MODEL){
+function startCash(MODEL, RULES){
+// RULES (exec/rules, leaders only): pay rules, account names, targets and wording that must never be written in this public file.
+const BD = RULES.bd, TXT = RULES.text;
+// [[up to, value], ...]: the value for the first step that n fits in. A null limit means no limit.
+const stepVal = (steps, n) => (steps.find(([lim]) => lim==null || n<=lim) || [0, 0])[1];
+const tierPay = (tiers, n) => { let sum = 0, from = 0; for (const [lim, each] of tiers){ const to = lim==null ? Infinity : lim; sum += Math.max(0, Math.min(n, to) - from)*each; from = to; } return sum; };
 
 
 const DAY = 86400000;
@@ -1152,9 +1161,9 @@ function save(){ try { localStorage.setItem('ss27', JSON.stringify({v:5, state:S
 S = fitBills(load() || freshState());
 // A bill's dated changes: the ones set in the app, else the ones from the Excel model.
 const billCh = i => (S.bills[i] && Array.isArray(S.bills[i].ch)) ? S.bills[i].ch : (BASE.bills[i].changes || []);
-// Dec 2026: the BD seat is final as the New Business Development Representative, $50K base (per-job pay is estimated in 6107).
-(() => { const fix = list => (list || []).forEach(p => { if (/business development/i.test(p.name || '') && !p._bd2){ p.name = 'New Business Development Representative'; p.rate = 50000; p._bd2 = 1;
-  p.note = 'Start tied to a trigger (large project signed, or cash $30K above the floor). $50K base, reviewed at Day 90. Pay per result estimated on line 6107. Fleet card for gas.'; } });
+// The Business Development seat's final name, base pay and note.
+(() => { const fix = list => (list || []).forEach(p => { if (/business development/i.test(p.name || '') && !p._bd2){ p.name = 'New Business Development Representative'; p.rate = BD.rate; p._bd2 = 1;
+  p.note = TXT.bdNote; } });
   fix(S.people); fix(BASE.people); })();
 
 // ------------------------------------------------------------------ engine (mirrors the Excel formulas)
@@ -1181,13 +1190,12 @@ function compute(over, act){
                    w.hol = 1 - hol.reduce((s,[d,f]) => s + ((d>=w.ws && d<=w.we) ? 1-f : 0), 0); });
   const daysEmp = (p,w) => !p.start ? 0 : (p.start<=w.ws ? w.n : (p.start<=w.we ? (w.we-p.start)/DAY+1 : 0));
   const ramp = (p,w) => { const r = p.ramp||1; const x = (w.ws-p.start)/DAY/(r*365/12); return Math.min(1, x); };
-  // New Business Development Rep: targets are CLOSED jobs a week from the partners they run (months 1-3 shadowing: not counted,
-  // 4-6: 6 a week, 7-9: 8, 10+: 11, the middle of 10-12). Partners already send about 7 a week, and that's in the base sales,
-  // so only jobs above that baseline count as new revenue here ($2,700 average ticket). Their pay (line 6107) counts every job.
-  const bdJobs = k => k <= 3 ? 0 : k <= 6 ? 6 : k <= 9 ? 8 : 11;
+  // New Business Development Rep: closed jobs a week by month in the seat. Jobs their partners already send are in the base
+  // sales, so only jobs above that baseline count as new revenue. Their pay (line 6107) counts every job.
+  const bdJobs = k => stepVal(BD.jobs, k);
   const isBD = p => /business development/i.test(p.name || '');
   const bdMonth = (p,w) => Math.floor((w.ws - p.start)/DAY/(365/12)) + 1;
-  const hireSales = (p,w) => isBD(p) ? Math.max(0, bdJobs(bdMonth(p,w)) - num(I.bd_base ?? 7)) * num(I.bd_ticket ?? 2700) : p.sales*ramp(p,w);
+  const hireSales = (p,w) => isBD(p) ? Math.max(0, bdJobs(bdMonth(p,w)) - num(I.bd_base ?? BD.base)) * num(I.bd_ticket ?? BD.ticket) : p.sales*ramp(p,w);
   const sHire = W.map(w => P.reduce((s,p) => s + ((p.start && p.start<=w.ws) ? hireSales(p,w) : 0), 0) * w.n/7);
   const cs = W.map(w => P.reduce((s,p) => s + ((p.start && p.start<=w.ws && p.comm) ? hireSales(p,w) : 0), 0) * w.n/7);
   const baseAnnual = num(I.goal) - sHire.reduce((a,b)=>a+b,0);
@@ -1259,11 +1267,10 @@ function compute(over, act){
   (I.extras || []).forEach(x => { const t = D(x.d), j = W.findIndex(w => t>=w.ws && t<=w.we); if (j>=0 && R[x.k] && !closed(j)) R[x.k][j] += num(x.a); });
   const mSales = new Array(12).fill(0); W.forEach((w,j) => mSales[w.mo-1] += R.s_sales[j]);
   // New Business Development Rep pay per result (estimate), paid weekly for jobs completed and collected the week before.
-  // Weekly ladder: jobs 1-15 $100 each, 16-25 $250 each, 26+ $350 each. Months 1-3 shadowing: only self-generated jobs pay
-  // (not estimated here). Construction projects: 3% of the contract (about 2 x $40K in year one), half at first draw, half at final.
+  // A weekly per-job ladder, plus a share of construction contracts, half at first draw and half at final.
   const bdP = P.find(x => /business development/i.test(x.name || '')), bdStart = bdP && bdP.on && bdP.start ? bdP.start : 0;
-  const bdTier = n => Math.min(n, 15)*100 + Math.max(0, Math.min(n, 25) - 15)*250 + Math.max(0, n - 25)*350;
-  const bdGC = k => [8, 10, 11, 13].includes(k) ? num(I.bd_gc_val ?? 40000) * 0.03 / 2 : 0;
+  const bdTier = n => tierPay(BD.tiers, n);
+  const bdGC = k => BD.gcMonths.includes(k) ? num(I.bd_gc_val ?? BD.gcVal) * BD.gcPct / 2 : 0;
   const day15 = w => { for (let t = w.ws; t <= w.we; t += DAY) if (new Date(t).getUTCDate() === 15) return t; return 0; };
   W.forEach((w,j) => {
     row('c5210')[j] = w.d1 ? num(I.proc)*(M(w.d1)===1 ? num(I.dec26) : mSales[M(w.d1)-2]) : 0;
@@ -1341,27 +1348,28 @@ const BL = k => { const b = BASE.bills.find(x => x.key===k); const sfx = b.cashO
 var LAYOUT_ = null;
 const LAYOUT = [
  ['sec','INCOME'], ['s_sales','4000 - Sales (service work, all crews, incl. price increases)',''], ['s_proj','4020 - Big project draws (Big projects tab)',''], ['t_inc','Total Income','tot'],
- ['sec','COST OF GOODS SOLD'], BL('5000'), BL('5005'), BL('5010'), ['c5015','5015 - Supplies & materials (16% of sales)','V'], ['c5016','5016 - Big project materials + rented labor','V'], BL('5055'),
-   ['c5060','5060 - Wages (field: Gabe, Gary, Aiden + new field hires)','V'], ['c5065','5065 - Taxes (field payroll)','V'], BL('5200'), ['c5210','5210 - Processing Fee (pulls 1st)','R'], BL('6825'), ['t_cogs','Total Cost Of Goods Sold','tot'],
+ ['sec','COST OF GOODS SOLD'], BL('5000'), BL('5005'), BL('5010'), ['c5015',"5015 - Supplies & materials",'V'], ['c5016','5016 - Big project materials + rented labor','V'], BL('5055'),
+   ['c5060',"5060 - Wages (field)",'V'], ['c5065','5065 - Taxes (field payroll)','V'], BL('5200'), ['c5210','5210 - Processing Fee (pulls 1st)','R'], BL('6825'), ['t_cogs','Total Cost Of Goods Sold','tot'],
  ['gp','GROSS PROFIT','key'],
- ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105','6105 - Officer Salary (Jessie)','V'], ['e6106','6106 - Admin Wages (Jaydah + New Business Development Rep + CSR)','V'], ['e6107','6107 - New Business Development pay per result (weekly ladder $100/$250/$350 per closed job + 3% of construction)','V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
- ['sec','6200 - AUTO EXPENSES'], BL('6210'), BL('6215'), ['e6216','6216 - Fuel / mileage - new hires','V'], BL('6220'), ['e6221','6221 - Insurance - new van + Gabe Tesla (pulls 16th)','R'], BL('6230'), ['e6232','6232 - Gabe sales vehicle (Tesla) (pulls 5th)','R'], BL('6240'), BL('6245'), BL('6227'), BL('6228'), ['e6229','6229 - New service van loan  [CASH ONLY, starts 30 days after hire]','R'], ['e6250','6250 - Van wrap ($5K) + vehicle down payments  [CASH ONLY]','R'], ['t6200','Total 6200 - Auto Expenses','tot'],
+ ['sec',"6100 - OFFICER'S & WAGE EXPENSES"], ['e6105',"6105 - Officer Salary",'V'], ['e6106',"6106 - Admin Wages",'V'], ['e6107',"6107 - Pay per result",'V'], ['e6108','6108 - Payroll Taxes (officer + office)','V'], ['e6109',"6109 - Workers' comp on new hires",'V'], ['e6110','6110 - Team bonus + party','R'], ['e_hl','Health Insurance - all employees (pulls 29th)','R'], ['t6100',"Total 6100 - Officer's & Wage Expenses",'tot'],
+ ['sec','6200 - AUTO EXPENSES'], BL('6210'), BL('6215'), ['e6216','6216 - Fuel / mileage - new hires','V'], BL('6220'), ['e6221',"6221 - Insurance - vehicles",'R'], BL('6230'), ['e6232',"6232 - Sales vehicle",'R'], BL('6240'), BL('6245'), BL('6227'), BL('6228'), ['e6229',"6229 - New service van loan",'R'], ['e6250',"6250 - Vehicle down payments",'R'], ['t6200','Total 6200 - Auto Expenses','tot'],
  ['sec','6300 - ADVERTISING AND BUSINESS DEVELOPMENT'], BL('6305'), BL('6310'), ['e6316','6316 - PT50 sponsorship (quarterly, pulls 1st)','R'], BL('6315'), BL('6320'), BL('6330'), ['t6300','Total 6300 - Advertising and Business Development','tot'],
  ['sec','6400 - BUSINESS DEVELOPMENT'], BL('6403'), BL('6405'), BL('6406'), BL('6410'), ['t6400','Total 6400 - Business Development','tot'],
  ['sec','6600 - OFFICE & GENERAL BUSINESS EXPENSES'], BL('6615'), BL('6620'), BL('6630'), BL('6635'), BL('6640a'), BL('6640c'), BL('6640d'), BL('6640e'), BL('6640f'), BL('6640g'), BL('6640h'), BL('6640i'), BL('6640j'),
-   ['e6640k','6640k - Technology: laptops + tablets (new hires)','R'], ['e6640l','6640l - AT&T lines + software seats (new hires)','R'], BL('6645'), BL('6650'), BL('6660'), BL('6670a'), BL('6670b'), BL('6670c'), BL('6670d'), BL('6675'), BL('6680'), BL('6685'), ['e6685n','6685a - Uniforms - new field hires ($200 each)','R'],
+   ['e6640k','6640k - Technology: laptops + tablets (new hires)','R'], ['e6640l','6640l - AT&T lines + software seats (new hires)','R'], BL('6645'), BL('6650'), BL('6660'), BL('6670a'), BL('6670b'), BL('6670c'), BL('6670d'), BL('6675'), BL('6680'), BL('6685'), ['e6685n',"6685a - Uniforms - new field hires",'R'],
    ['e6690','6690 - New-hire one-time costs','R'], BL('6830'), BL('6835'), BL('6840'), BL('6840a'), BL('6655'), BL('6665'), BL('6846'), BL('6847'), BL('6848'), BL('6849'), BL('6850'), BL('6845'), ['t6600','Total 6600 - Office & General Business Expenses','tot'],
  ['sec','6900 - UTILITIES, REPAIRS & MAINTENANCE'], BL('6905'), BL('6920'), ['t6900','Total 6900 - Utilities, Repairs & Maintenance','tot'],
  ['sec','CASH ONLY - NOT ON P&L'], BL('3125'), ['x3126',"3126 - Owner draw from owner's comp (type it in when you take one)",'R'], BL('2100'), BL('2101'), ['x2200','2200 - Estimated tax payments (from tax account)','R'], BL('RENT'),
-   ['pf_o',"Owner's Comp transfer to Fifth Third (negative = back to checking, last resort)",'O'], ['pf_t','Tax set-aside transfer to 5/3 (negative = back to checking, only if savings is empty)','O'], ['pf_p','Transfer to MMA / Profit (negative = MMA to checking)','O'],
+   ['pf_o',"Owner's Comp transfer",'O'], ['pf_t',"Tax set-aside transfer",'O'], ['pf_p',"Profit transfer",'O'],
  ['sec','TOTALS & BALANCES'], ['k_out','TOTAL MONEY LEAVING ACCOUNT','key'], ['k_net','NET WEEKLY CASH FLOW','key'],
-   ['b_chk','CHECKING - Bus Complete x7311 (end of week)','bal'], ['b_prof','SAVINGS - MMA / Profit','bal'], ['b_tax','TAXES - 5/3 x2395','bal'], ['b_own',"OWNER'S COMP - Fifth Third x6019",'bal'], ['k_bal','TOTAL CASH - ALL ACCOUNTS','key'],
+   ['b_chk',"CHECKING",'bal'], ['b_prof','SAVINGS - MMA / Profit','bal'], ['b_tax',"TAXES",'bal'], ['b_own',"OWNER'S COMP",'bal'], ['k_bal','TOTAL CASH - ALL ACCOUNTS','key'],
    ['np','Net operating profit (P&L view)','tot'], ['hc','People on payroll','cnt'],
-];
+].map(r => RULES.labels[r[0]] ? [r[0], RULES.labels[r[0]], r[2]] : r);
 
 // ------------------------------------------------------------------ rendering
 let OUT;
 const $ = id => document.getElementById('c_' + id);
+[['stp3', TXT.btn3], ['stp1', TXT.btn1], ['chkGoal', TXT.chkGoal]].forEach(([id, words]) => { $(id).textContent = words; });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const qSum = (k, q) => OUT.W.reduce((s,w,j) => s + (w.qt===q ? OUT.R[k][j] : 0), 0);
 const qEnd = (k, q) => { let v = 0; OUT.W.forEach((w,j) => { if (w.qt===q) v = OUT.R[k][j]; }); return v; };
@@ -1375,18 +1383,18 @@ function renderOverview(){
     <div class="big">${fmtK(np)} <small>of ${fmtK(goal)}</small></div>
     <div class="meter" role="img" aria-label="${Math.round(pctg*100)}% of goal"><i style="width:${(pctg*100).toFixed(1)}%;background:${np>=goal?'var(--good)':'var(--warn)'}"></i></div>
     <div class="note">${np>=goal ? '<span class="pill good">On plan</span> Price increases cover the gap.' : `<span class="pill bad">${fmtK(goal-np)} short</span> Set price increases on the What-ifs &amp; pricing tab to close it.`}</div>`;
-  const I = S.inputs, steps = [[I.p1,'Jan 4 (New Business Development Rep start)'],[I.p2,'Apr 5 (Journeyman #1)'],[I.p3,'Jul 5 (Journeyman #2)']].filter(([p])=>num(p)>0);
+  const I = S.inputs, steps = [[I.p1,TXT.steps[0]],[I.p2,TXT.steps[1]],[I.p3,TXT.steps[2]]].filter(([p])=>num(p)>0);
   const comp = [I.p1,I.p2,I.p3].reduce((f,p)=>f*(1+num(p)),1)-1;
   $('heroPrice').innerHTML = `<div class="k">Pricing baked into this plan</div>
-    <div class="big">${steps.length ? '+'+pct(comp) : 'None'} <small>${steps.length ? 'by July' : ''}</small></div>
+    <div class="big">${steps.length ? '+'+pct(comp) : 'None'} <small>${steps.length ? TXT.stepBy : ''}</small></div>
     <div class="note" style="margin-top:8px">${steps.length ? steps.map(([p,l])=>`+${pct(num(p))} from ${l}`).join('<br>') : 'No price increase yet.'}</div>
     <div class="note">Service work: ${fmtK(num(I.goal))} at today's prices.</div>`;
   const low = k => { const v = Math.min(...OUT.R[k]); return [v, 'week of ' + md(OUT.W[OUT.R[k].indexOf(v)].ws)]; };
   const [loC, loCw] = low('b_chk'), [loT, loTw] = low('k_bal'), flr = num(S.inputs.pf_floor), under = OUT.R.b_chk.filter(v => v < flr - 1).length;
   const tiles = [
-    ['Revenue 2027', fmtK(rev), rev>=g.rev_lo ? ['good', rev>g.rev_hi?'Above $1.4M':'In $1.2-1.4M range'] : ['bad','Below $1.2M goal'], 'Service sales + big projects'],
+    ['Revenue 2027', fmtK(rev), rev>=g.rev_lo ? ['good', rev>g.rev_hi?TXT.revOver:TXT.revIn] : ['bad',TXT.revUnder], 'Service sales + big projects'],
     ['Total cash Dec 31', fmtK(last('k_bal')), last('k_bal')>=num(S.inputs.cushion) ? ['good','Above cushion'] : ['bad','Below cushion'], 'All four accounts'],
-    ['Profit account Dec 31', fmtK(last('b_prof')), last('b_prof')>=g.kpi_pacct ? ['good','Hits $100K'] : ['warn','Short of $100K'], `MMA / Profit. Lowest ${fmtK(low('b_prof')[0])}, ${low('b_prof')[1]}`],
+    ['Profit account Dec 31', fmtK(last('b_prof')), last('b_prof')>=g.kpi_pacct ? ['good',TXT.acctOk] : ['warn',TXT.acctLow], `MMA / Profit. Lowest ${fmtK(low('b_prof')[0])}, ${low('b_prof')[1]}`],
     ['Lowest checking', fmtK(loC), loC<0 ? ['bad','Overdrawn'] : loC<flr-1 ? ['warn','Below ' + fmtK(flr) + ' goal'] : ['good','At goal all year'], `${loCw}${under ? `. Under the goal ${under} weeks` : ''}`],
     ['Lowest total cash', fmtK(loT), loT<0 ? ['bad','Runs out'] : loT<num(S.inputs.cushion) ? ['warn','Below cushion'] : ['good','OK'], loTw + ', all four accounts'],
     ['People on payroll', String(last('hc')), ['good', '+' + (last('hc') - OUT.R.hc[0]) + ' over the year'], 'by Dec 31'],
@@ -1589,7 +1597,7 @@ function cfReport(){
   return {y, cmp, cols: cols.length>1 ? cols.concat([total]) : cols, rows, cur, was, pctCur: (k,c) => pct(k,c,cur), pctWas: (k,c) => pct(k,c,was), W};
 }
 const cfLabel = (y, r) => { const s0 = y==='27' && {b_chk:'chk0', b_prof:'prof0', b_tax:'tax0', b_own:'own0'}[r[0]];
-  return s0 ? `${r[1].replace(' - Bus Complete x7311 (end of week)', ' x7311')} - started at ${fmt$(num(S.inputs[s0]))}` : r[1]; };
+  return s0 ? `${r[1].replace(/ - .* (x\d+) \(end of week\)$/, ' $1')} - started at ${fmt$(num(S.inputs[s0]))}` : r[1]; };
 // Charges behind a number. 2026: weekly.d[week][line]; 2027: actuals doc .d[line]. Each charge = {t:date, n:name, b:bank text, a:amount, p:pending, q:note}.
 const detOf = (y, j, k) => { const w = y==='26' ? (Y26 && Y26.weekly && Y26.weekly.d || {})[j] : ACT[j] && ACT[j].d;
   if (y==='27' && !isC27(j)) return (S.inputs.extras || []).filter(x => x.k===k && D(x.d)>=OUT.W[j].ws && D(x.d)<=OUT.W[j].we).map(x => ({t: md(D(x.d)), n: x.n, b: 'scheduled', a: x.a}));
@@ -1706,7 +1714,7 @@ function renderTeam(){
   });
   $('teamT').innerHTML = h + '</tbody>';
   const hireRows = [['Payroll cash (all staff: wages + taxes + comp)', ['c5060','c5065','e6105','e6106','e6108','e6109']], ['Benefits (health)', ['e_hl']], ['Technology (laptops, tablets, AT&T lines, seats)', ['e6640k','e6640l']],
-    ['New van + Gabe Tesla (payments, insurance, fuel, wrap, down)', ['e6229','e6221','e6232','e6216','e6250']], ['One-time hiring costs + uniforms', ['e6690','e6685n']], ['New Business Development pay per result', ['e6107']], ['Added sales from new hires', ['s_hire']]];
+    [TXT.vans, ['e6229','e6221','e6232','e6216','e6250']], ['One-time hiring costs + uniforms', ['e6690','e6685n']], ['New Business Development pay per result', ['e6107']], ['Added sales from new hires', ['s_hire']]];
   $('hireQ').innerHTML = '<tr><th class="l"></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>2027</th></tr>' + hireRows.map(([l,ks]) => {
     const v = q => ks.reduce((s,k)=>s+qSum(k,q),0); return `<tr><td class="l">${l}</td>${[1,2,3,4].map(q=>`<td>${fmt$(v(q))}</td>`).join('')}<td><b>${fmt$([1,2,3,4].reduce((s,q)=>s+v(q),0))}</b></td></tr>`; }).join('')
     + `<tr><td class="l" colspan="6"><span class="note">Wages post at ${Math.round(S.inputs.net*100)}% take-home plus ${Math.round(S.inputs.tax*100)}% payroll taxes, calibrated to your Q4 2026 books.</span></td></tr>`;
@@ -1850,7 +1858,7 @@ async function saveEditor(){
 
 const WF = [
  ["Service work 2027 at today's prices ($/yr, all crews)",'goal',10000],
- ['Price increase 1 - Jan 4 (New Business Development Rep start) %','p1',0.1,1], ['Price increase 2 - Apr 5 (Journeyman #1) %','p2',0.1,1], ['Price increase 3 - Jul 5 (Journeyman #2) %','p3',0.1,1],
+ [TXT.stepInputs[0],'p1',0.1,1], [TXT.stepInputs[1],'p2',0.1,1], [TXT.stepInputs[2],'p3',0.1,1],
  ['Supplies & materials % of sales','supp',0.01,1], ['Take-home % of gross pay','net',0.01,1], ['Payroll taxes % of gross','tax',0.01,1],
  ['Checking on Dec 31 $','chk0',100], ['Profit / MMA on Dec 31 $','prof0',100], ['Taxes on Dec 31 $','tax0',100], ["Owner's comp on Dec 31 $",'own0',100],
  ['Checking: split the extra above $','pf_floor',1000], ['Checking: use savings when it would drop below $','pf_low',500], ["Profit First % to owner's comp",'pf_own',0.01,1], ['Profit First % to taxes','pf_tax',0.01,1],
@@ -2005,7 +2013,7 @@ $('solve').onclick = () => {
   if (S.steps===1){ S.inputs.p1 = x; S.inputs.p2 = 0; S.inputs.p3 = 0; } else { S.inputs.p1 = x; S.inputs.p2 = x; S.inputs.p3 = x; }
   renderWhatIf(); renderAll();
   const comp = (1+S.inputs.p1)*(1+S.inputs.p2)*(1+S.inputs.p3)-1;
-  $('solveRes').innerHTML = `<span class="pill good">Set</span> ${S.steps===1 ? `+${pct(x)} on Jan 4` : `+${pct(x)} on Jan 4, Apr 5 and Jul 5 (+${pct(comp)} total by July)`}. Net operating profit is now ${fmtK(npOf(OUT))}. A $3,000 job becomes about ${fmt$(3000*(1+comp))}.`;
+  $('solveRes').innerHTML = `<span class="pill good">Set</span> ${S.steps===1 ? `+${pct(x)} ${TXT.stepOne}` : `+${pct(x)} ${TXT.stepAll} (+${pct(comp)} total ${TXT.stepBy})`}. Net operating profit is now ${fmtK(npOf(OUT))}. A $3,000 job becomes about ${fmt$(3000*(1+comp))}.`;
 };
 $('projT').addEventListener('change', e => {
   const t = e.target, id = t.dataset.pid, f = t.dataset.pf; if (!id || !f) return;
@@ -2060,15 +2068,16 @@ return { show };
 }
 </script>
 
-<script src="employee.js?v=cea93c03"></script>
+<script src="employee.js?v=563242c6"></script>
 <script src="homework.js?v=96d11833"></script>
 <script src="onboard.js?v=8223c73d"></script>
-<script src="chat.js?v=9c4716ca"></script>
+<script src="chat.js?v=b671c8ff"></script>
 <script src="library.js?v=694e4769"></script>
+<script src="reports.js?v=2c3cd8da"></script>
 <script src="goals.js?v=fbb0ff0f"></script>
 <script src="lion.js?v=9b990e45"></script>
-<script src="review.js?v=890d0446"></script>
-<script src="nav.js?v=36222357"></script>
+<script src="review.js?v=e55bebf7"></script>
+<script src="nav.js?v=ca6e178e"></script>
 <script src="push.js?v=15435e37"></script>
 </body>
 </html>

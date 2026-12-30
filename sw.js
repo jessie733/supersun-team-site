@@ -1,13 +1,41 @@
 // Background worker: shows alerts the server pushes (new tasks, messages) even when the app is closed,
-// and keeps the number on the home-screen icon. It does not cache the app itself.
+// and keeps the number on the home-screen icon. It also keeps the app's own files on the device so it opens fast.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
-// Always check for the newest app files (a quick "has it changed?" check, not a full download),
-// so a phone never keeps running an old version after an update.
+// Opening fast without ever running an old version:
+// - index.html is always checked with the server. It names the exact version of every script (?v=<hash>, see tools/stamp.py).
+// - A script with that exact version never changes, so it comes straight from the device. It is only kept if its contents
+//   really match the hash, so a half-finished publish can't leave a wrong file behind.
+// - The database library and fonts are pinned files from elsewhere and are kept the same way.
+// No team data is ever kept here.
+const APP = 'ss-app-1';
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function keep(cache, req, res, match){
+  await cache.put(req, res);
+  for (const k of await cache.keys()) if (k.url !== req.url && match(k.url)) await cache.delete(k);   // drop older versions
+}
+async function versioned(e, r, u){
+  const cache = await caches.open(APP), hit = await cache.match(r.url); if (hit) return hit;
+  const res = await fetch(r.url, {cache: 'no-cache'}), copy = res.clone();
+  if (res.ok) e.waitUntil((async () => {
+    const got = hex(await crypto.subtle.digest('SHA-1', await copy.clone().arrayBuffer()));
+    if (got.startsWith(u.searchParams.get('v'))) await keep(cache, r, copy, x => x.split('?')[0] === r.url.split('?')[0]);
+  })().catch(() => {}));
+  return res;
+}
+async function pinned(e, r){
+  const cache = await caches.open(APP), hit = await cache.match(r.url); if (hit) return hit;
+  const res = await fetch(r.url, {mode: 'cors', credentials: 'omit'}), copy = res.clone();
+  if (res.ok) e.waitUntil(keep(cache, r, copy, x => /supabase-js@/.test(x) && /supabase-js@/.test(r.url)).catch(() => {}));
+  return res;
+}
 self.addEventListener('fetch', e => {
-  const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== self.location.origin) return;
+  const r = e.request; if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.hostname === 'cdn.jsdelivr.net' || u.hostname === 'fonts.gstatic.com' || u.hostname === 'fonts.googleapis.com'){ e.respondWith(pinned(e, r).catch(() => fetch(r))); return; }
+  if (u.origin !== self.location.origin) return;
+  if (/^[0-9a-f]{8}$/.test(u.searchParams.get('v') || '')){ e.respondWith(versioned(e, r, u).catch(() => fetch(r))); return; }
   e.respondWith(fetch(r, {cache: 'no-cache'}).catch(() => fetch(r)));
 });
 

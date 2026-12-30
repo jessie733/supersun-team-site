@@ -233,7 +233,7 @@
     location.reload(); });
   function drawTabs(){
     const t = curTab(), b = window.ssBadges || {};
-    const n = {today: b.tasks || 0, msgs: b.chat || 0};
+    const n = {today: (b.tasks || 0) + (b.reports || 0), msgs: b.chat || 0};
     nav.innerHTML = `<div class="brand"><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M8 0 0 13h5l-2 9 11-14H8z" fill="var(--sun)"/></svg>Supersun</div>` + (myPerson ? `<div class="whoami"><span class="ssav" aria-hidden="true">${esc(myPerson[0])}</span><span>${esc(myPerson)}</span></div>` : '') +
       TABS.filter(([k]) => COACH ? ['team','lead','me'].includes(k) : (k !== 'lead' || EDIT)).map(([k, l]) => `<button type="button" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${svg(k)}<span>${l}</span>${n[k] ? `<span class="bdg" aria-label="${n[k]} new">${n[k] > 9 ? '9+' : n[k]}</span>` : ''}</button>`).join('') + REF;
   }
@@ -241,7 +241,7 @@
   sub.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (b) go(curTab(), b.dataset.sub); });
   document.addEventListener('ss:badges', drawTabs);
   // The number on the home-screen icon: new tasks plus unread messages.
-  document.addEventListener('ss:badges', () => { const b = window.ssBadges || {}, n = (b.tasks || 0) + (b.chat || 0);
+  document.addEventListener('ss:badges', () => { const b = window.ssBadges || {}, n = (b.tasks || 0) + (b.reports || 0) + (b.chat || 0);
     try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e){}
     try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ssBadge: n}); } catch(e){} });
 
@@ -332,6 +332,34 @@
   document.head.appendChild(seatCss);
   const phone = () => matchMedia('(max-width:899px)').matches;
   let shownSeat = null, fromPop = false, chartY = 0;
+
+  // Back (the button or a swipe) steps through the sections someone opened, instead of leaving the app.
+  // Every section change adds one step. A step holds only which page it was, never what was on it.
+  // An open conversation or org chart role is its own step on top (chat.js and renderOrg below).
+  const page = () => { const t = curTab(); return {t, s: curSub(t), view: V.view, mt: V.mt, me: t === 'lead' ? V.me : ''}; };
+  const pageKey = p => p ? [p.t, p.s, p.t === 'lead' ? p.me + '/' + (p.view === 'me' ? p.mt : '') : ''].join('|') : '';
+  window.ssStep = extra => ({...(extra || {}), ssPage: page()});
+  let started = false, popping = false;
+  function trackPage(){
+    if (!loginsReady || popping) return;
+    const st = history.state, now = page();
+    if (!started){ started = true; if (!(st && pageKey(st.ssPage) === pageKey(now))) history.replaceState({ssPage: now}, ''); return; }
+    if (st && pageKey(st.ssPage) === pageKey(now)) return;
+    // Leaving an open conversation or role by tapping a tab: that step is replaced, so Back goes to the list or chart.
+    if (st && (st.ssChat || st.ssSeat)) history.replaceState({ssPage: now}, ''); else history.pushState({ssPage: now}, '');
+  }
+  window.addEventListener('popstate', e => {
+    const p = e.state && e.state.ssPage; if (!p || !loginsReady) return;
+    if (pageKey(p) === pageKey(page())) return;
+    popping = true;
+    try {
+      V.view = p.view; V.mt = p.mt; V.me = p.t === 'lead' ? p.me : myPerson; if (p.t === 'today') V.day = '';
+      if (p.view === 'org'){ selSeat = e.state.ssSeat || null; editSeat = false; fromPop = true; }
+      if (p.view === 'chat' && window.ssChatHome) window.ssChatHome();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      saveV(); renderMe();
+    } finally { popping = false; fromPop = false; }
+  });
   const baseOrg = renderOrg;
   renderOrg = function(){
     const before = shownSeat;
@@ -343,7 +371,7 @@
     ov.classList.toggle('seatside', side);
     if (side) ov.insertAdjacentHTML('beforeend', '<button type="button" id="seatX" aria-label="Close">&times;</button>');
     if (page) ov.insertAdjacentHTML('afterbegin', '<div id="seatBar"><button type="button" id="seatBack">&larr; Org chart</button></div>');
-    if (page && selSeat !== before){ if (!fromPop) history.pushState({ssSeat: selSeat}, ''); window.scrollTo(0, 0); }
+    if (page && selSeat !== before){ if (!fromPop) history.pushState(ssStep({ssSeat: selSeat}), ''); window.scrollTo(0, 0); }
     if (!selSeat && before && phone()){ const el = ov.querySelector(`[data-seat="${CSS.escape(before)}"]`); setTimeout(() => { if (chartY) window.scrollTo(0, chartY); else if (el) el.scrollIntoView({block:'center'}); }, 0); }
     shownSeat = selSeat; fromPop = false;
   };
@@ -357,14 +385,14 @@
     fromPop = true; selSeat = id; editSeat = false; renderOrg();
   });
   const baseRM2 = renderMe;
-  renderMe = function(){ const r = baseRM2(); if (V.view !== 'org') document.body.classList.remove('ssseat'); return r; };
+  renderMe = function(){ const r = baseRM2(); if (V.view !== 'org') document.body.classList.remove('ssseat'); trackPage(); return r; };
 
   // Phones keep the app open in the background for days. When it comes back to the front, check whether
   // a newer version was published and, if so, reload (unless the person is in the middle of typing).
   (() => {
-    const FILES = ['index.html', 'shim.js', 'employee.js', 'homework.js', 'library.js', 'lion.js', 'review.js', 'onboard.js', 'chat.js', 'nav.js', 'push.js'];
-    const stamp = () => Promise.all(FILES.map(f => fetch(f, {method: 'HEAD', cache: 'no-cache'})
-      .then(r => r.headers.get('etag') || r.headers.get('last-modified') || '').catch(() => ''))).then(a => a.every(Boolean) ? a.join('|') : '');
+    // index.html names the exact version of every script, so it changes whenever anything does.
+    const stamp = () => fetch('index.html', {method: 'HEAD', cache: 'no-cache'})
+      .then(r => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') || '' : '').catch(() => '');
     let first = '', hiddenAt = 0;
     stamp().then(s => { first = s; });
     document.addEventListener('visibilitychange', async () => {
@@ -372,8 +400,15 @@
       if (!first || Date.now() - hiddenAt < 60000) return;
       const now = await stamp(), a = document.activeElement;
       const typing = a && a.matches && a.matches('input,textarea') && a.value;
-      if (now && now !== first && !typing) location.reload();
+      if (now && now !== first && !typing && !(window.ssUnsent && ssUnsent()) && !(window.ssUnsentReport && ssUnsentReport())) location.reload();
     });
+    // A computer that shows the app all day never "comes back", so look every half hour too. Reload only if nobody has
+    // touched it for 10 minutes and nothing is half-typed, half-changed, open or playing.
+    const quiet = () => (window.ssIdleFor ? ssIdleFor() : 0) > 600000 && !(window.ssUnsent && ssUnsent()) && !(window.ssUnsentReport && ssUnsentReport())
+      && !document.querySelector('dialog[open]') && ![...document.querySelectorAll('video')].some(v => !v.paused)
+      && ![...document.querySelectorAll('textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])')].some(i => i.offsetParent && i.value !== i.defaultValue);
+    window.ssUpdateCheck = async () => { if (!first){ first = await stamp(); return false; } if (!quiet()) return false; const now = await stamp(); if (!now || now === first || !quiet()) return false; location.reload(); return true; };
+    setInterval(() => { if (!document.hidden) ssUpdateCheck(); }, 1800000);
   })();
 
   // Everyone lands on Today when the app opens. If sign-in already finished, init() has set the page (or put back the one from before a refresh).
