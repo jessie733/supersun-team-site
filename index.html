@@ -352,6 +352,56 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cashView nav.tabs{border-top:0;border-bottom:1px solid var(--line);margin-bottom:6px}
 #cashView nav.tabs button{font-family:var(--f-display);font-weight:600;font-size:16px;letter-spacing:.3px;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;cursor:pointer;white-space:nowrap}
 #cashView nav.tabs button[aria-current="page"]{color:var(--navy);border-bottom-color:var(--sun)}
+/* ---- cash plan on a phone: one period at a time, cards instead of wide tables ---- */
+#cashView .phonly{display:none}
+@media (max-width:700px){
+  #cashView .phonly{display:block} #cashView .xp{display:none}
+  #cashView nav.tabs{display:flex;gap:0;overflow:visible} #cashView nav.tabs button{flex:1 1 auto;font-size:15px;padding:8px 2px;min-height:44px;letter-spacing:0}
+  #cashView .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} #cashView .tile{padding:10px 11px} #cashView .tile .k{font-size:11px;letter-spacing:.2px} #cashView .tile .v{font-size:24px} #cashView .tile .s{font-size:12px}
+  #cashView .panel{padding:12px} #cashView .gtools{gap:8px}
+  #cashView .gtools:not(.all) .opt, #cashView .lede.opt:not(.all){display:none}
+  #cashView .gtools > .seg{display:flex;flex:1 1 100%} #cashView .gtools > .seg button{flex:1}
+  #cashView .gtools > .tog{flex:1 1 100%;display:flex;justify-content:space-between} #cashView .gtools > .tog select{flex:0 1 210px;min-width:0}
+  #cashView .scroll:not(.wide){max-height:none!important;overflow:visible} #cashView .panel .scroll{overflow-x:auto}
+  /* one period */
+  #cashView .cfph{position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0;display:flex;gap:8px;align-items:stretch}
+  #cashView .cfph select{flex:1;min-width:0;font-weight:600;text-align:center} #cashView .cfph button{flex:0 0 48px;font-size:22px;line-height:1;padding:0}
+  #cashView .cfsum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px} #cashView .cfsum div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+  #cashView .cfsum small{display:block;font-size:12px;color:var(--muted)} #cashView .cfsum b{font-family:var(--f-display);font-size:21px;font-variant-numeric:tabular-nums} #cashView .cfsum b.neg{color:var(--bad)}
+  #cashView .cfbtns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px} #cashView .cfbtns button{flex:1 1 auto;font-size:13px;padding:6px 8px}
+  #cashView .cf.one{width:100%;table-layout:fixed;min-width:0} #cashView .cf.one th{position:static;border-radius:0;border-width:0 0 1px;box-shadow:none;margin:0}
+  #cashView .cf.one td,#cashView .cf.one th{padding:10px 10px;font-size:14px;white-space:normal}
+  #cashView .cf.one td:first-child,#cashView .cf.one th:first-child{position:static;max-width:none;width:58%;border-right:0;overflow-wrap:anywhere} #cashView .cf.one .g1{border-left:0;min-width:0;white-space:nowrap}
+  #cashView .cf.one input.av{width:100%;max-width:130px} #cashView .cf.one button.cd{padding:8px 0;margin:-8px 0;min-height:0!important} #cashView .cf.one button.vsb{min-height:0!important}
+  #cashView .cf.one tr.sec td{padding:12px 10px} #cashView .cf.one th.wk{text-align:right} #cashView .cf.one th.wk label{justify-content:flex-end}
+  #cashView .wide .cf td:first-child,#cashView .wide .cf th:first-child{max-width:128px;width:128px;white-space:normal;font-size:12px}
+  /* budget vs actual and vs 2026: one measure at a time */
+  #cashView table.rep{min-width:0;width:100%} #cashView table.rep th,#cashView table.rep td{padding:8px 5px} #cashView table.rep td.l,#cashView table.rep th.l{white-space:normal}
+  #cashView #c_yl{table-layout:fixed} #cashView #c_yl th:first-child{width:36%} #cashView #c_yl td{font-size:12.5px} #cashView #c_yl button.link{text-align:left;overflow-wrap:break-word;margin:-10px 0;padding:10px 0}
+  #cashView table.rep[data-m] tr:first-child{display:none} #cashView table.rep[data-m] .gl{border-left:0}
+  #cashView table.rep[data-m="0"] tr > :nth-child(n+5),#cashView table.rep[data-m="1"] tr > :nth-child(n+8),#cashView table.rep[data-m="1"] tr > :nth-child(n+2):nth-child(-n+4),#cashView table.rep[data-m="2"] tr > :nth-child(n+2):nth-child(-n+7){display:none}
+  #cashView .mpick{display:flex;margin:8px 0} #cashView .mpick button{flex:1}
+  /* quarter tables: the name sits on its own line above the five numbers */
+  #cashView table.st5,#cashView table.st5 tbody{display:block;width:100%;min-width:0} #cashView table.st5 tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line);padding:6px 4px}
+  #cashView table.st5 td,#cashView table.st5 th{border:0;padding:3px 3px;font-size:12.5px;position:static;letter-spacing:-.2px} #cashView table.st5 .l{grid-column:1/-1;white-space:normal;font-size:13.5px} #cashView table.st5 th.l{display:none}
+  /* wide edit tables become cards */
+  #cashView .scroll:has(> table.cards){border:0;background:none}
+  #cashView table.cards,#cashView table.cards tbody{display:block;width:100%;min-width:0} #cashView table.cards thead,#cashView table.cards tr.hdr{display:none!important}
+  #cashView table.cards tr{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin:0 0 10px}
+  #cashView table.cards td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-top:1px solid var(--line);padding:8px 0;white-space:normal;text-align:right;font-size:14px;box-shadow:none!important;min-width:0}
+  #cashView table.cards td::before{content:attr(data-l);color:var(--muted);text-align:left;flex:0 1 auto;font-size:13px} #cashView table.cards td:not([data-l])::before{content:none}
+  #cashView table.cards td:empty{display:none!important} #cashView table.cards td.ttl{order:-1;border-top:0;font-weight:600;font-size:15.5px;text-align:left;display:block} #cashView table.cards td.ttl::before{content:none}
+  #cashView table.cards tr.cur{border-left:4px solid var(--team)} #cashView table.cards tr.new{border-left:4px solid var(--sun)}
+  #cashView table.cards input[type=number]{width:120px} #cashView table.cards input.sm{width:78px} #cashView table.cards input[type=text]{width:100%!important} #cashView table.cards input[type=date]{width:155px} #cashView table.cards select{max-width:200px}
+  #cashView table.cards td.stk{display:block;text-align:left} #cashView table.cards td.stk::before{display:block;margin-bottom:4px} #cashView table.cards td.note{display:block;text-align:left} #cashView table.cards td.note::before{margin-right:8px}
+  #cashView table.cards td.stk .badd{flex-direction:column;align-items:stretch;gap:8px;margin-top:10px} #cashView table.cards .badd label{justify-content:space-between}
+  #cashView table.cards .bch{white-space:normal;padding:6px 0} #cashView table.cards .bch button.link{margin-left:4px}
+  /* bills: name and amount side by side so the long list stays short */
+  #cashView #c_billsT tr{display:grid;grid-template-columns:minmax(0,1fr) 110px;column-gap:10px;align-items:center;padding:8px 12px} #cashView #c_billsT td{border-top:0;padding:2px 0;grid-column:1/-1} #cashView #c_billsT td.ttl{grid-column:1;font-size:14.5px}
+  #cashView #c_billsT td:nth-child(2){grid-column:1;grid-row:2;justify-content:flex-start;gap:5px;font-size:12.5px;color:var(--muted)} #cashView #c_billsT td:nth-child(3){grid-column:2;grid-row:1/3} #cashView #c_billsT td:nth-child(3)::before,#cashView #c_billsT td:nth-child(4)::before,#cashView #c_billsT td:nth-child(5)::before{content:none} #cashView #c_billsT td:nth-child(3) input{width:110px}
+  #cashView #c_billsT td:nth-child(4){padding-top:6px}
+  #cashView #c_teamT tr:not(.opn) td.more, #cashView #c_teamT tr.cur td:first-child{display:none} #cashView #c_teamT td.mb{display:block} #cashView #c_teamT td.mb button{display:block;width:100%}
+}
 .execseg button{border-color:var(--sun)}
 
 [hidden]{display:none!important}
@@ -429,7 +479,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <label class="tog"><input type="checkbox" id="c_projOn"> <span id="c_projLab">Big GC project</span></label>
       <button class="ghost" id="c_reset" type="button">Reset to plan</button>
     </div>
-  <nav class="tabs" aria-label="Cash plan views"><button type="button" data-cv="overview">Overview</button><button type="button" data-cv="weekly">Cash flow (2026 + 2027)</button><button type="button" data-cv="team">Team &amp; hiring</button><button type="button" data-cv="projects">Big projects</button><button type="button" data-cv="whatif">What-ifs &amp; pricing</button></nav>
+  <nav class="tabs" aria-label="Cash plan views"><button type="button" data-cv="overview">Overview</button><button type="button" data-cv="weekly">Cash flow<span class="xp"> (2026 + 2027)</span></button><button type="button" data-cv="team">Team<span class="xp"> &amp; hiring</span></button><button type="button" data-cv="projects"><span class="xp">Big projects</span><span class="phonly">Projects</span></button><button type="button" data-cv="whatif">What-ifs<span class="xp"> &amp; pricing</span></button></nav>
   <p class="status" id="c_loadNote"></p>
   
   <section id="c_v-overview">
@@ -442,15 +492,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <div class="panel"><h3 style="margin-top:0">Cash at the end of each week</h3><div id="c_chart"></div>
         <div class="legend"><span><i style="background:var(--navy)"></i>Total cash, all 4 accounts</span><span><i style="background:var(--sun)"></i><span id="c_chkGoal">Checking</span></span><span><i style="background:var(--good)"></i>Profit (MMA)</span><span><i style="background:var(--bad)"></i>Cushion</span></div>
       </div>
-      <div class="panel"><h3 style="margin-top:0">Plan vs goal by quarter</h3><div class="scroll" style="border:0"><table id="c_qtable"></table></div>
+      <div class="panel"><h3 style="margin-top:0">Plan vs goal by quarter</h3><div class="scroll" style="border:0"><table id="c_qtable" class="st5"></table></div>
         <p class="note">Profit = net operating profit (P&amp;L view): sales minus job costs and expenses. Loans, vehicle down payments, owner draws and taxes are left out.</p></div>
     </div>
     <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">Budget vs actual, month by month</h3>
       <p class="note" style="margin-top:0">Budget is the plan. Actual comes from the weeks closed on the Weekly cash flow tab. A month still in progress compares only the weeks closed so far. Green is good for the business (more revenue or profit, less spending), red is not.</p>
-      <div class="scroll" style="border:0"><table class="rep" id="c_bva"></table></div></div>
+      <div class="phonly"><div class="seg mpick" role="group" aria-label="Show" data-mp="bva"><button type="button" data-mi="0" aria-pressed="true">Revenue</button><button type="button" data-mi="1" aria-pressed="false">Expenses</button><button type="button" data-mi="2" aria-pressed="false">Net profit</button></div></div>
+      <div class="scroll" style="border:0"><table class="rep" id="c_bva" data-m="0"></table></div></div>
     <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">2027 vs 2026</h3>
       <p class="note" style="margin-top:0" id="c_yoyNote"></p>
-      <div class="scroll" style="border:0"><table class="rep" id="c_yoy"></table></div>
+      <div class="phonly"><div class="seg mpick" role="group" aria-label="Show" data-mp="yoy"><button type="button" data-mi="0" aria-pressed="true">Revenue</button><button type="button" data-mi="1" aria-pressed="false">Net profit</button></div></div>
+      <div class="scroll" style="border:0"><table class="rep" id="c_yoy" data-m="0"></table></div>
       <div id="c_ylBox" hidden><h3>Line by line</h3>
       <p class="note" style="margin-top:0">Pick a month to see every line next to last year. Tap a line for all 12 months.</p>
       <label class="tog" for="c_ylM">Show <select id="c_ylM"></select></label>
@@ -460,35 +512,37 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
   <section id="c_v-weekly" hidden>
     <h2 id="c_cfTitle">Weekly cash flow 2027</h2>
-    <p class="lede">Pick a year, how to group the columns, and what to compare to. <b>(A)</b> is reconciled to the bank; <b>(P)</b> and grey italics are still projected. Click an underlined number to see the charges behind it. A week closes at the bank's posted balance; anything still pending counts as projected in the next week. To close a 2027 week, show Weeks with no comparison, tick <b>Actual</b>, then type the real numbers. A week counts in the month it starts.</p>
-    <div class="gtools">
+    <p class="lede opt" id="c_cfLede">Pick a year, how to group the columns, and what to compare to. <b>(A)</b> is reconciled to the bank; <b>(P)</b> and grey italics are still projected. Click an underlined number to see the charges behind it. A week closes at the bank's posted balance; anything still pending counts as projected in the next week. To close a 2027 week, show Weeks with no comparison, tick <b>Actual</b>, then type the real numbers. A week counts in the month it starts.</p>
+    <div class="gtools" id="c_tools">
       <div class="seg" role="group" aria-label="Year"><button id="c_yr26" type="button">2026</button><button id="c_yr27" type="button">2027</button></div>
       <div class="seg" role="group" aria-label="Display columns by"><button id="c_perW" type="button">Weeks</button><button id="c_perM" type="button">Months</button><button id="c_perQ" type="button">Quarters</button></div>
-      <label class="tog" for="c_cmp">Compare to <select id="c_cmp"><option value="N">Nothing</option><option value="P">Projected</option><option value="L">Previous period</option><option value="Y">Last year</option></select></label>
-      <label class="tog" for="c_rng">Period <select id="c_rng"></select></label>
-      <div class="seg" role="group" aria-label="Show"><button id="c_shD" type="button">Dollars</button><button id="c_shI" type="button">% of income</button></div>
-      <button class="ghost" type="button" id="c_csvBtn">Download CSV</button>
-      <div class="legend" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div></div>
+      <label class="tog opt" for="c_cmp">Compare to <select id="c_cmp"><option value="N">Nothing</option><option value="P">Projected</option><option value="L">Previous period</option><option value="Y">Last year</option></select></label>
+      <label class="tog opt" for="c_rng">Period <select id="c_rng"></select></label>
+      <div class="seg opt" role="group" aria-label="Show"><button id="c_shD" type="button">Dollars</button><button id="c_shI" type="button">% of income</button></div>
+      <button class="ghost opt" type="button" id="c_csvBtn">Download CSV</button>
+      <div class="legend opt" style="margin:0"><span><i style="background:var(--blue)"></i>Recurring bill (set day)</span><span><i style="background:var(--green)"></i>Variable / spread</span><span><i style="background:var(--orange)"></i>Profit First transfer (not cash out)</span></div>
+      <button class="ghost phonly" type="button" id="c_moreO" aria-expanded="false" style="width:100%">Compare, filter and help</button></div>
     <p class="cfnote" id="c_rngNote" hidden></p>
     <p class="cfnote" id="c_cmpNote" hidden></p>
     <p class="status" id="c_aStatus"></p>
-    <div class="scroll" style="max-height:75vh"><table class="cf" id="c_cf"></table></div>
+    <div class="phonly" id="c_ph"></div>
+    <div class="scroll" id="c_cfBox" style="max-height:75vh"><table class="cf" id="c_cf"></table></div>
     <dialog id="c_det" aria-labelledby="c_detT"></dialog>
   </section>
 
   <section id="c_v-team" hidden>
     <h2>Team &amp; hiring</h2>
     <p class="lede">Your current team plus the 2027 hires. Change a start date, a pay rate or a raise and every week updates. Untick a new hire to switch them off.</p>
-    <div class="scroll"><table class="team" id="c_teamT"></table></div>
+    <div class="scroll"><table class="team cards" id="c_teamT"></table></div>
     <h3>What the hiring plan costs, by quarter</h3>
-    <div class="scroll"><table id="c_hireQ"></table></div>
+    <div class="scroll"><table id="c_hireQ" class="st5"></table></div>
   </section>
 
   <section id="c_v-projects" hidden>
     <h2>Big projects</h2>
     <p class="lede">Your forecast for larger jobs, since QuickBooks has no projections for them. Each one is paid in three draws (start, mid-point, end) and its materials and labor are spread across the job. Tick Include to put it in the cash flow. Changes save for everyone who uses this page.</p>
     <p class="status" id="c_pStatus"></p>
-    <div class="scroll"><table id="c_projT"></table></div>
+    <div class="scroll"><table id="c_projT" class="cards"></table></div>
     <div style="margin-top:10px"><button class="act" type="button" id="c_addProj">+ Add a project</button></div>
   </section>
 
@@ -510,10 +564,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div class="panel"><div class="form" id="c_wform"></div></div>
     <h3>Pay later</h3>
     <p class="note">Bills you are putting off to protect cash. Until the date, the plan pays only the amount shown (a monthly amount goes out the week the month ends). Everything put off is then paid in one lump the week of the payoff date.</p>
-    <div class="scroll"><table id="c_holdT"></table></div>
+    <div class="scroll"><table id="c_holdT" class="cards"></table></div>
     <h3>Monthly bills</h3>
     <p class="note">Change what a bill costs from Jan 1, or add a change on a date (for example, from Mar 1 it goes from $300 to $450). Every change goes into the plan right away and saves for Jessie and Gabe.</p>
-    <div class="scroll"><table id="c_billsT"></table></div>
+    <div class="scroll"><table id="c_billsT" class="cards"></table></div>
     <p class="status" id="c_billMsg" role="status"></p>
   </section>
 
@@ -1532,6 +1586,16 @@ function drawChart(){
 function niceStep(r){ const p = Math.pow(10, Math.floor(Math.log10(Math.max(r,1)))); const m = r/p; return (m<=1?1:m<=2?2:m<=5?5:10)*p; }
 
 let folded = {};
+// On a phone the cash flow shows one period at a time (or the whole table sideways), and wide tables turn into cards.
+const PHQ = matchMedia('(max-width:700px)'), PH = {at: '', wide: false, empty: false, open: {}}, teamOpen = new Set();
+const cfOne = () => PHQ.matches && !PH.wide;
+PHQ.addEventListener('change', () => { if (OUT) renderWeekly(); });
+// Card labels come from the table's own headings. ttl = the column that names the card.
+function cards(id, ttl, stk){
+  const rs = [...$(id).rows], hd = [...rs[0].cells].map(c => c.textContent.trim()); rs[0].classList.add('hdr');
+  rs.slice(1).forEach(tr => [...tr.cells].forEach((td,i) => { if (td.colSpan>1 || tr.cells.length!==hd.length) return;
+    if (i===ttl) td.classList.add('ttl'); else if (hd[i]) td.dataset.l = hd[i]; if ((stk || []).includes(i)) td.classList.add('stk'); if (!td.innerHTML.trim()) td.textContent = ''; }));
+}
 function weekLab(w, j, closedW){ const a = new Date(w.ws), b = new Date(w.we), mo = d => d.toLocaleString('en-US',{month:'short',timeZone:'UTC'});
   return `<b>${mo(a)} ${a.getUTCDate()}-${a.getUTCMonth()===b.getUTCMonth()?'':mo(b)+' '}${b.getUTCDate()}</b>${closedW?'(A)':'(P)'}`; }
 const isEdit = cls => !['tot','key','bal','cnt'].includes(cls);
@@ -1616,6 +1680,7 @@ function showDet(b){
   $('det').showModal();
 }
 function setCf(o){ if (o.y && o.y!==CF.y) CF.rng = 'Y';   // a new year starts on the full year
+  if (o.y || o.per || o.rng) PH.at = '';
   Object.assign(CF, o); if (CF.y==='26' && CF.cmp==='Y') CF.cmp = 'N'; try { localStorage.setItem('ss_cf', JSON.stringify(CF)); } catch(e){} renderWeekly(); scrollCf(); }
 let CFR = null;
 // The little up/down tag. Percent when it means something; dollars when the sign flips; "new" when there was nothing before.
@@ -1638,7 +1703,29 @@ function showVs(b){
   $('det').innerHTML = h + '<p style="text-align:right;margin:8px 0 0"><button type="button" class="ghost" data-x="1">Close</button></p>'; $('det').showModal();
 }
 // Start at the newest reconciled period.
-function scrollCf(){ const w = $('cf').parentElement, t = $('cf').querySelector('th[data-now]'), a = $('cf').querySelector('th'); w.scrollLeft = t && a ? Math.max(0, t.offsetLeft - a.offsetWidth) : 0; }
+function scrollCf(){ if (cfOne()) return; const w = $('cf').parentElement, t = $('cf').querySelector('th[data-now]'), a = $('cf').querySelector('th'); w.scrollLeft = t && a ? Math.max(0, t.offsetLeft - a.offsetWidth) : 0; }
+// Phone: pick a period, see the four numbers that matter, then open the parts you want.
+function phoneBar(R, one){
+  if (!PHQ.matches){ $('ph').innerHTML = ''; return; }
+  const {cols, y} = R, i = cols.indexOf(one), m = k => one ? R.cur(k, one) : null;
+  const box = (l, v) => `<div><small>${l}</small><b class="${v<-0.5?'neg':''}">${v==null ? '-' : fmt$(v)}</b></div>`;
+  const secs = R.rows.filter(r => r[0]==='sec').map(r => r[1]), anyOpen = secs.some(x => PH.open[x]);
+  $('ph').innerHTML = (one ? `<div class="cfph"><button class="ghost" type="button" data-phs="-1" aria-label="Earlier"${i<1?' disabled':''}>&lsaquo;</button>
+      <select id="c_phSel" aria-label="Which ${{W:'week', M:'month', Q:'quarter'}[CF.per]}">${cols.map((c,j) => `<option value="${j}"${j===i?' selected':''}>${esc(c.total ? c.lab.replace('TOTAL','Total') : c.lab + ', 20' + y + (c.open ? ' (projected)' : ' (actual)'))}</option>`).join('')}</select>
+      <button class="ghost" type="button" data-phs="1" aria-label="Later"${i>=cols.length-1?' disabled':''}>&rsaquo;</button></div>
+      <div class="cfsum">${box('Money in', m('t_inc'))}${box('Money out', m('k_out'))}${box('Checking at the end', m('b_chk'))}${box('All accounts at the end', m('k_bal'))}</div>` : '')
+    + `<div class="cfbtns">${one ? `<button class="ghost" type="button" data-pho="1">${anyOpen ? 'Close all' : 'Open all'}</button>${CF.cmp==='N' || y==='26' && CF.cmp==='Y' ? `<button class="ghost" type="button" data-phe="1">${PH.empty ? 'Hide' : 'Show'} empty lines</button>` : ''}` : ''}<button class="ghost" type="button" data-phw="1">${PH.wide ? 'Show one at a time' : `See all ${{W:'weeks', M:'months', Q:'quarters'}[CF.per]}`}</button></div>`;
+}
+$('ph').addEventListener('change', e => { if (e.target.id==='c_phSel'){ PH.at = CFR.cols[+e.target.value].lab; renderWeekly(); } });
+$('ph').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !CFR) return; const d = b.dataset;
+  if (d.phs){ const n = +$('phSel').value + +d.phs; if (!CFR.cols[n]) return; PH.at = CFR.cols[n].lab; renderWeekly(); const f = $('ph').querySelector(`[data-phs="${d.phs}"]`); if (f && !f.disabled) f.focus({preventScroll: true}); return; }
+  if (d.pho){ const ss = CFR.rows.filter(r => r[0]==='sec').map(r => r[1]), on = !ss.some(x => PH.open[x]); PH.open = {}; if (on) ss.forEach(x => { PH.open[x] = true; }); }
+  if (d.phe) PH.empty = !PH.empty;
+  if (d.phw) PH.wide = !PH.wide;
+  renderWeekly(); if (d.phw) scrollCf(); });
+$('moreO').onclick = () => { const on = $('tools').classList.toggle('all'); $('cfLede').classList.toggle('all', on); $('moreO').setAttribute('aria-expanded', on); $('moreO').textContent = on ? 'Hide these' : 'Compare, filter and help'; };
+document.querySelectorAll('#cashView [data-mp]').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('[data-mi]'); if (!b) return;
+  $(g.dataset.mp).dataset.m = b.dataset.mi; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x===b)); }));
 function renderWeekly(){
   const y = CF.y; ['26','27'].forEach(v => $('yr'+v).setAttribute('aria-pressed', y===v)); ['W','M','Q'].forEach(v => $('per'+v).setAttribute('aria-pressed', CF.per===v)); ['D','I'].forEach(v => $('sh'+v).setAttribute('aria-pressed', CF.show===v));
   if (!$('rng').options.length) $('rng').innerHTML = '<option value="Y">Full year</option>' + [1,2,3,4].map(q => `<option value="Q${q}">Quarter ${q}</option>`).join('') + MON.map((l,m) => `<option value="M${m+1}">${l}</option>`).join('');
@@ -1647,18 +1734,28 @@ function renderWeekly(){
   $('cmp').value = CF.cmp; const ly = $('cmp').querySelector('[value=Y]'); ly.disabled = y==='26'; ly.textContent = y==='26' ? 'Last year (2025 not loaded)' : 'Last year (2026)';
   $('cmp').querySelector('[value=L]').textContent = {W:'Previous week', M:'Previous month', Q:'Previous quarter'}[CF.per];
   $('cfTitle').textContent = `${{W:'Weekly', M:'Monthly', Q:'Quarterly'}[CF.per]} cash flow 20${y}`;
-  if (y==='26' && !cfOk26()){ $('cf').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
+  if (y==='26' && !cfOk26()){ $('cf').innerHTML = ''; $('ph').innerHTML = ''; $('aStatus').textContent = 'Loading 2026...'; return; }
   const R = cfReport(), {cols, cmp} = R, pc = CF.show==='I', wk = CF.per==='W', edit = y==='27' && wk && !pc && cmp==='N', vs = cmp!=='N';
   CFR = R; $('cf').classList.toggle('vs', vs); $('cmpNote').hidden = !vs;
   if (vs) $('cmpNote').innerHTML = `Big number: this period. Small number under it: ${esc({P:'projected', L:$('cmp').selectedOptions[0].textContent.toLowerCase(), Y:'last year'}[cmp])}. <span class="vchip pos">Green</span> is good for the business, <span class="vchip neg">red</span> is not, <span class="vchip">grey</span> is a change under 5%. Tap a number for the full math. Lines with nothing in them are left out.`;
   const closedCols = cols.filter(c => !c.total && !c.open), now = closedCols[closedCols.length-1];
-  let h = `<thead><tr><th>Category / ${{W:'Week', M:'Month', Q:'Quarter'}[CF.per]}</th>` + cols.map(c => {
+  // Phone: which period is on screen. Starts on the week we're in (2027) or the newest reconciled one.
+  const t0 = Date.now(), hasNow = c => y==='27' && !c.total && c.idx.some(j => OUT.W[j].ws <= t0 && t0 < OUT.W[j].we + DAY);
+  const one = cfOne() ? cols.find(c => c.lab===PH.at) || cols.find(hasNow) || (y==='26' && now) || cols[0] : null, keep1 = (x,i) => !one || cols[i]===one;
+  $('cf').classList.toggle('one', !!one); $('cfBox').classList.toggle('wide', PHQ.matches && !one);
+  phoneBar(R, one);
+  const secTot = {}; if (one){ let q = null; R.rows.forEach(r => { if (r[0]==='sec') q = r[1]; else if (q && r[2]==='tot' && r[0]!=='np') secTot[q] = q in secTot ? '' : r[0]; }); }   // the section's own total goes on its heading
+  let h = `<thead><tr><th>${one ? 'Category' : `Category / ${{W:'Week', M:'Month', Q:'Quarter'}[CF.per]}`}</th>` + cols.map(c => {
     const box = y==='27' && wk && !c.total ? `<label><input type="checkbox" data-close="${c.j}" ${c.open?'':'checked'}> Actual</label>` : '';
-    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${vs ? `<span class="vsl">${c.cmp ? 'vs ' + esc(c.cmp.proj ? 'projected' : c.cmp.lab) : ''}</span>` : box}</th>`; }).join('') + '</tr></thead><tbody>';
+    return `<th class="wk g1${y==='27' && wk && !c.total && !c.open ? ' closed' : ''}"${c===now ? ' data-now="1"' : ''}><b>${esc(c.lab)}</b>${c.total ? '' : c.open ? '(P)' : '(A)'}${vs ? `<span class="vsl">${c.cmp ? 'vs ' + esc(c.cmp.proj ? 'projected' : c.cmp.lab) : ''}</span>` : box}</th>`; }).filter(keep1).join('') + '</tr></thead><tbody>';
   let sec = null;
   R.rows.forEach(r => {
-    if (r[0]==='sec'){ sec = r[1]; h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td><td colspan="${cols.length}"></td></tr>`; return; }
-    if (folded[sec] && !['tot','key'].includes(r[2])) return;
+    if (r[0]==='sec'){ sec = r[1];
+      if (one){ const tk = secTot[sec], op = !tk || PH.open[sec], tv = tk && R.cur(tk, one), tp = tk && pc && R.pctCur(tk, one);
+        h += `<tr class="sec" data-sec="${esc(sec)}"${tk ? ` tabindex="0" role="button" aria-expanded="${!!op}"` : ''}><td>${tk ? op ? '&#9662; ' : '&#9656; ' : ''}${esc(sec)}</td><td>${!tk || vs ? '' : pc ? (tp==null ? '-' : (tp*100).toFixed(1) + '%') : tv==null ? '-' : f2(tv)}</td></tr>`; return; }
+      h += `<tr class="sec" data-sec="${esc(sec)}" tabindex="0"><td>${folded[sec]?'&#9656;':'&#9662;'} ${esc(sec)}</td><td colspan="${cols.length}"></td></tr>`; return; }
+    if (one ? secTot[sec] && !PH.open[sec] && r[2]!=='key' && !(vs && r[2]==='tot') : folded[sec] && !['tot','key'].includes(r[2])) return;
+    if (one && !PH.empty && !vs && !['tot','key','bal','cnt'].includes(r[2]) && Math.abs(num(R.cur(r[0], one)))<0.005) return;
     const [k,, cls] = r, lab = cfLabel(y, r), cnt = k==='hc', bal = cfBal(k), good = cls==='O' ? 0 : (sec==='INCOME' || bal || ['gp','np','k_net'].includes(k)) ? 1 : -1;
     const trc = cls==='bal' ? (k==='b_chk' ? 'tot' : 'R') : cls==='cnt' ? '' : (cls || ''), show = v => v==null ? '<span class="mute">-</span>' : cnt ? String(Math.round(v)) : f2(v), pct = p => p==null ? '<span class="mute">-</span>' : Math.abs(p)<0.0005 ? '-' : (p*100).toFixed(1) + '%';
     if (vs && !['tot','key','bal'].includes(cls) && !cols.some(c => Math.abs(num(R.cur(k, c)))>0.004 || Math.abs(num(R.was(k, c)))>0.004)) return;
@@ -1681,7 +1778,7 @@ function renderWeekly(){
       const w = R.was(k, c), n0 = x => cnt ? String(Math.round(x)) : Math.abs(x)<0.5 ? '-' : Math.round(x).toLocaleString('en-US');
       if (Math.abs(num(v))<0.5 && Math.abs(num(w))<0.5) return `<td class="g1 mute">-</td>`;
       return `<td class="g1${v<-0.004?' neg':''}${o}"><button type="button" class="vsb" data-vk="${esc(k)}" data-vc="${cols.indexOf(c)}">${v==null ? '-' : n0(v)}${c.cmp && w!=null ? `<span class="vsl">${Math.abs(w)<0.5 ? '' : n0(w)} ${cfChip(v, w, tone)}</span>` : ''}</button></td>`;
-    }).join('') + '</tr>';
+    }).filter(keep1).join('') + '</tr>';
   });
   const keep = document.activeElement && document.activeElement.id || '';
   $('cf').innerHTML = h + '</tbody>';
@@ -1712,7 +1809,9 @@ function renderTeam(){
       <td>${cur?'':`<input type="checkbox" id="c_uni${i}" data-i="${i}" data-f="uni" ${p.uni?'checked':''} aria-label="Uniforms">`}</td>
       <td>${fmt$(Pi.g||0)}</td><td>${on?fmt$(full):'-'}</td></tr>`;
   });
-  $('teamT').innerHTML = h + '</tbody>';
+  $('teamT').innerHTML = h + '</tbody>'; cards('teamT', 1, [6, 7]);
+  [...$('teamT').tBodies[0].rows].forEach((tr,i) => { const o = teamOpen.has(i); tr.classList.toggle('opn', o); [2,3,6,7,8,9,10,11].forEach(k => tr.cells[k].classList.add('more'));
+    tr.cells[0].dataset.l = S.people[i].status==='Current' ? 'Status' : 'Hire this person'; tr.insertAdjacentHTML('beforeend', `<td class="mb phonly"><button class="ghost" type="button" data-tm="${i}" aria-expanded="${o}" aria-label="${o ? 'Less' : 'More'} about ${esc(S.people[i].name)}">${o ? 'Less' : 'More'}</button></td>`); });
   const hireRows = [['Payroll cash (all staff: wages + taxes + comp)', ['c5060','c5065','e6105','e6106','e6108','e6109']], ['Benefits (health)', ['e_hl']], ['Technology (laptops, tablets, AT&T lines, seats)', ['e6640k','e6640l']],
     [TXT.vans, ['e6229','e6221','e6232','e6216','e6250']], ['One-time hiring costs + uniforms', ['e6690','e6685n']], ['New Business Development pay per result', ['e6107']], ['Added sales from new hires', ['s_hire']]];
   $('hireQ').innerHTML = '<tr><th class="l"></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>2027</th></tr>' + hireRows.map(([l,ks]) => {
@@ -1873,8 +1972,8 @@ function renderWhatIf(){
     return `<tr><td class="l">${esc(b.label)}</td><td>${billWhen(b)}</td><td><input type="number" id="c_bill${i}" data-b="${i}" step="1" value="${S.bills[i].base}" aria-label="${esc(b.label)} from Jan 1"></td>
       <td class="l">${chs}<button class="link" type="button" data-badd="${i}">+ Change from a date</button>
       <span class="badd" id="c_badd${i}" hidden><label>Starting <input type="date" id="c_bd${i}" value="${firstNext}"></label> <label>New $${billPer(b)} <input type="number" id="c_ba${i}" step="1" value="${S.bills[i].base}"></label> <button class="act" type="button" data-bgo="${i}">Push to plan</button></span></td>
-      <td class="l note">${esc(b.note)}</td></tr>`; }).join('');
-  $('holdT').innerHTML = '<tr><th class="l">Put off</th><th class="l">Bill</th><th class="l">Hold through</th><th>Pay meanwhile $</th><th class="l">How often</th><th class="l">Pay it all off</th></tr>' + (S.inputs.holds || []).map((h,i) => `<tr><td class="l"><input type="checkbox" data-h="${i}" data-hf="on" ${h.on?'checked':''} aria-label="Put off ${esc(h.name)}"></td><td class="l">${esc(h.name)}${(h.skip||[]).map(m => `<br><small>${esc(new Date(m+'-15T12:00:00Z').toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}))} minimum skipped: another payment covers it. <button type="button" class="link" data-hsk="${i}:${m}">Put it back</button></small>`).join('')}${Object.entries(h.mv||{}).map(([m,d]) => `<br><span class="note">${new Date(D(m+'-01')).toLocaleDateString('en-US',{month:'long',timeZone:'UTC'})}'s payment moved to ${md(D(d))} <button class="link" type="button" data-hmv="${i}:${esc(m)}">undo</button></span>`).join('')}</td><td class="l"><input type="date" data-h="${i}" data-hf="to" value="${esc(h.to||'')}" aria-label="Hold ${esc(h.name)} through"></td><td><input type="number" step="10" data-h="${i}" data-hf="min" value="${num(h.min)}" aria-label="Minimum for ${esc(h.name)}"></td><td class="l"><select data-h="${i}" data-hf="per" aria-label="How often for ${esc(h.name)}"><option value="">Each time it's due</option><option value="mo" ${h.per==='mo'?'selected':''}>Once a month</option></select></td><td class="l"><input type="date" data-h="${i}" data-hf="pay" value="${esc(h.pay||'')}" aria-label="Pay off ${esc(h.name)}"></td></tr>`).join('');
+      <td class="l note">${esc(b.note)}</td></tr>`; }).join(''); cards('billsT', 0, [3]);
+  $('holdT').innerHTML = '<tr><th class="l">Put off</th><th class="l">Bill</th><th class="l">Hold through</th><th>Pay meanwhile $</th><th class="l">How often</th><th class="l">Pay it all off</th></tr>' + (S.inputs.holds || []).map((h,i) => `<tr><td class="l"><input type="checkbox" data-h="${i}" data-hf="on" ${h.on?'checked':''} aria-label="Put off ${esc(h.name)}"></td><td class="l">${esc(h.name)}${(h.skip||[]).map(m => `<br><small>${esc(new Date(m+'-15T12:00:00Z').toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}))} minimum skipped: another payment covers it. <button type="button" class="link" data-hsk="${i}:${m}">Put it back</button></small>`).join('')}${Object.entries(h.mv||{}).map(([m,d]) => `<br><span class="note">${new Date(D(m+'-01')).toLocaleDateString('en-US',{month:'long',timeZone:'UTC'})}'s payment moved to ${md(D(d))} <button class="link" type="button" data-hmv="${i}:${esc(m)}">undo</button></span>`).join('')}</td><td class="l"><input type="date" data-h="${i}" data-hf="to" value="${esc(h.to||'')}" aria-label="Hold ${esc(h.name)} through"></td><td><input type="number" step="10" data-h="${i}" data-hf="min" value="${num(h.min)}" aria-label="Minimum for ${esc(h.name)}"></td><td class="l"><select data-h="${i}" data-hf="per" aria-label="How often for ${esc(h.name)}"><option value="">Each time it's due</option><option value="mo" ${h.per==='mo'?'selected':''}>Once a month</option></select></td><td class="l"><input type="date" data-h="${i}" data-hf="pay" value="${esc(h.pay||'')}" aria-label="Pay off ${esc(h.name)}"></td></tr>`).join(''); cards('holdT', 1);
   $('solveGoal').value = S.profitGoal;
   $('stp3').setAttribute('aria-pressed', S.steps===3); $('stp1').setAttribute('aria-pressed', S.steps===1);
 }
@@ -1901,7 +2000,7 @@ function renderProjects(){
       <td>${fmt$(prof)}</td><td class="l note">${s ? md(s)+' - '+md(e) : 'no start date'}</td>
       <td class="l">${projMode==='db' && p.id!=='gc250' ? `<button class="link" type="button" data-pdel="${esc(p.id)}">${delProj===p.id?'Click again to remove':'Remove'}</button>` : ''}</td></tr>
       ${p.note ? `<tr><td></td><td class="l note" colspan="9" style="white-space:normal"><div style="max-width:90ch">${esc(p.note)}</div></td></tr>` : ''}`; }).join('');
-  $('projT').innerHTML = '<tr><th class="l">Include</th><th class="l">Project</th><th>Contract $</th><th class="l">Start</th><th>Months</th><th>Materials + labor %</th><th class="l">Draws % (start / mid / end)</th><th>Profit</th><th class="l">Runs</th><th></th></tr>' + (rows || '<tr><td class="l" colspan="10">No big projects yet. Add one to forecast its draws and costs.</td></tr>');
+  $('projT').innerHTML = '<tr><th class="l">Include</th><th class="l">Project</th><th>Contract $</th><th class="l">Start</th><th>Months</th><th>Materials + labor %</th><th class="l">Draws % (start / mid / end)</th><th>Profit</th><th class="l">Runs</th><th></th></tr>' + (rows || '<tr><td class="l" colspan="10">No big projects yet. Add one to forecast its draws and costs.</td></tr>'); cards('projT', 1, [6]);
   $('pStatus').textContent = projMode==='db' ? '' : (projMode==='loading' ? 'Loading saved projects...' : 'Sign in to save project changes. Showing the plan as built.');
 }
 let delProj = null;
@@ -1932,10 +2031,11 @@ $('reset').onclick = () => { const keep = {zoom:S.zoom, areas:S.areas, ownerF:S.
 $('yr26').onclick = () => setCf({y:'26'}); $('yr27').onclick = () => setCf({y:'27'});
 $('perW').onclick = () => setCf({per:'W'});
 $('perM').onclick = () => setCf({per:'M'});
-const toggleSec = tr => { folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
+const toggleSec = tr => { if (cfOne()){ if (!tr.hasAttribute('tabindex')) return; const s = tr.dataset.sec; PH.open[s] = !PH.open[s]; renderWeekly(); const t = [...$('cf').querySelectorAll('tr.sec')].find(x => x.dataset.sec===s); if (t) t.focus({preventScroll: true}); return; } folded[tr.dataset.sec] = !folded[tr.dataset.sec]; renderWeekly(); };
 $('cf').addEventListener('click', e => { const vb = e.target.closest('button.vsb'); if (vb) return showVs(vb); const b = e.target.closest('button.cd'); if (b) return showDet(b); const tr = e.target.closest('tr.sec'); if (tr) toggleSec(tr); });
 $('det').addEventListener('click', e => { if (e.target===$('det') || e.target.closest('[data-x]')) $('det').close(); });
 $('cf').addEventListener('keydown', e => { const tr = e.target.closest('tr.sec'); if (tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); toggleSec(tr); } });
+$('teamT').addEventListener('click', e => { const b = e.target.closest('[data-tm]'); if (!b) return; const i = +b.dataset.tm; teamOpen.has(i) ? teamOpen.delete(i) : teamOpen.add(i); renderTeam(); });
 $('teamT').addEventListener('change', e => {
   const t = e.target, i = +t.dataset.i, f = t.dataset.f, p = S.people[i]; if (!f) return;
   if (f==='on'){ if (t.checked) p.start = p._lastStart || BASE.people[i].start || '2027-07-05'; else { p._lastStart = p.start; p.start = null; } }
