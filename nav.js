@@ -164,7 +164,7 @@
   function say(m){ let t = $('ntToast'); if (!t){ t = document.createElement('div'); t.id = 'ntToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = m; t.hidden = false; clearTimeout(say.tm); say.tm = setTimeout(() => { t.hidden = true; }, 4000); }
   // In the person's view only looking around works. Anything that would save is stopped before it reaches the app.
-  const LOOK = 'a[href],summary,[data-mt],[data-day],[data-pq],[data-lwk],[data-lwkgo],[data-sentwk],[data-opendoc],[data-posdoc],[data-pol],[data-mycareer]';
+  const LOOK = 'a[href],summary,[data-mt],[data-day],[data-pq],[data-qrev],[data-lwk],[data-lwkgo],[data-sentwk],[data-opendoc],[data-posdoc],[data-pol],[data-mycareer]';
   ['click', 'change', 'input'].forEach(ev => window.addEventListener(ev, e => {
     const t = e.target; if (!t || !t.closest || !t.closest('#meView.asperson')) return;
     if (t.closest(LOOK) || !t.closest('button,input,select,textarea,label')) return;
@@ -362,7 +362,7 @@
   // Phones keep the app open in the background for days. When it comes back to the front, check whether
   // a newer version was published and, if so, reload (unless the person is in the middle of typing).
   (() => {
-    const FILES = ['index.html', 'shim.js', 'employee.js', 'homework.js', 'library.js', 'lion.js', 'onboard.js', 'chat.js', 'nav.js', 'push.js'];
+    const FILES = ['index.html', 'shim.js', 'employee.js', 'homework.js', 'library.js', 'lion.js', 'review.js', 'onboard.js', 'chat.js', 'nav.js', 'push.js'];
     const stamp = () => Promise.all(FILES.map(f => fetch(f, {method: 'HEAD', cache: 'no-cache'})
       .then(r => r.headers.get('etag') || r.headers.get('last-modified') || '').catch(() => ''))).then(a => a.every(Boolean) ? a.join('|') : '');
     let first = '', hiddenAt = 0;
